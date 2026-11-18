@@ -5,7 +5,7 @@ import { productAssets, productMedia, productVariantCustomizationMedia, productV
 import { allowedMimeTypes, extensionForMimeType, MAX_ASSET_BYTES } from '../../lib/asset-utils'
 import type { AppEnv } from '../../lib/env'
 import { resolveAssetDimensions } from '../../lib/image-dimensions'
-import { buildCatalogVariantCustomizationBackgroundKey, buildCatalogVariantMediaKey } from '../../lib/r2-media-keys'
+import { buildCatalogVariantCustomizationBackgroundKey, buildCatalogVariantMediaKey } from '../../lib/storage-keys'
 import { jsonError, parseParams } from '../../lib/validation'
 import { readProduct } from './product-reader'
 import { variantParamsSchema } from './product-schemas'

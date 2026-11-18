@@ -9,12 +9,12 @@ import {
   productVariantOptionValues,
   productVariants,
   productVariantAttributes,
-  r2CleanupJobs,
+  storageCleanupJobs,
   products,
 } from '../../db/schema'
 import type { AppEnv } from '../../lib/env'
 import { extensionForMimeType } from '../../lib/asset-utils'
-import { buildCatalogVariantCustomizationBackgroundKey, buildCatalogVariantMediaKey } from '../../lib/r2-media-keys'
+import { buildCatalogVariantCustomizationBackgroundKey, buildCatalogVariantMediaKey } from '../../lib/storage-keys'
 import { jsonError, parseParams } from '../../lib/validation'
 import { syncMisaProductVariants } from './product-misa-sync'
 import { productUsesVariantMode } from './product-publishability'
@@ -23,7 +23,7 @@ import { idParamsSchema } from './product-schemas'
 import { parseAtomicVariantMultipart } from './product-atomic-variant-multipart'
 import { validateVariantSelectionForProduct } from './product-variant-selection'
 import { claimProductRevision, hasActiveCustomizationOperation, requireProductRevision } from './product-revision'
-import { r2CleanupJobValues } from '../../lib/r2-cleanup-outbox'
+import { storageCleanupJobValues } from '../../lib/storage-cleanup-outbox'
 
 const nowIso = () => new Date().toISOString()
 
@@ -213,7 +213,7 @@ export const productAtomicVariantCreateRoute = new Hono<AppEnv>().post('/:id/var
     const cleanup = await Promise.allSettled(writtenObjectKeys.map((objectKey) => c.env.CUSTOMIZATION_ASSETS.delete(objectKey)))
     const failedObjectKeys = writtenObjectKeys.filter((_, index) => cleanup[index]?.status === 'rejected')
     if (failedObjectKeys.length > 0) {
-      await db.insert(r2CleanupJobs).values(r2CleanupJobValues(failedObjectKeys)).catch((cleanupError) => {
+      await db.insert(storageCleanupJobs).values(storageCleanupJobValues(failedObjectKeys)).catch((cleanupError) => {
         console.error('failed to queue atomic variant compensation', { failedObjectKeys, cleanupError })
       })
     }

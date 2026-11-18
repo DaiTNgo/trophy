@@ -51,11 +51,11 @@ describe("order-media-transfer-service", () => {
     expect(result.backgroundSnapshot?.previewUrl).toBe("http://example.com/bg.png");
   });
 
-  it("transfers background and upload media, copies R2 objects, and rewrites URLs", async () => {
-    const mockR2Body = new ReadableStream();
+  it("transfers background and upload media, copies storage objects, and rewrites URLs", async () => {
+    const mockStorageBody = new ReadableStream();
     env.CUSTOMIZATION_ASSETS.get.mockImplementation(async (key: string) => {
       return {
-        body: mockR2Body,
+        body: mockStorageBody,
         httpMetadata: { contentType: "image/webp" },
         customMetadata: {},
       };
@@ -99,13 +99,13 @@ describe("order-media-transfer-service", () => {
 
     expect(env.CUSTOMIZATION_ASSETS.put).toHaveBeenCalledWith(
       expect.stringContaining("orders/ORD-20260906-001-1/items/10/background/"),
-      mockR2Body,
+      mockStorageBody,
       expect.any(Object),
     );
   });
 
   it("handles copy failure gracefully without throwing", async () => {
-    env.CUSTOMIZATION_ASSETS.get.mockRejectedValue(new Error("R2 read error"));
+    env.CUSTOMIZATION_ASSETS.get.mockRejectedValue(new Error("storage read error"));
 
     db.select.mockImplementation(() => ({
       from: vi.fn(() => ({

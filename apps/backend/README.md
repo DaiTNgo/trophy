@@ -17,11 +17,11 @@ pnpm --filter backend build
 pnpm --filter backend check
 ```
 
-Generate and apply database migrations (requires `DATABASE_URL`):
+Apply schema changes to the database (requires `DATABASE_URL`). The repo is in dev mode and keeps no
+migration history, so use `db:push`:
 
 ```txt
-pnpm --filter backend db:generate
-pnpm --filter backend db:migrate
+pnpm --filter backend db:push
 ```
 
 ## First admin

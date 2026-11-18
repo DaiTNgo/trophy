@@ -13,14 +13,14 @@ import {
   productCustomizations,
   productMedia,
   productVariantCustomizationMedia,
-  r2CleanupJobs,
+  storageCleanupJobs,
   products,
 } from '../../db/schema'
 import type { AppEnv } from '../../lib/env'
 import { extensionForMimeType } from '../../lib/asset-utils'
 import { customizationTranslationStatements, prepareCustomizationTranslations } from '../../lib/customization-translation'
-import { r2CleanupJobValues } from '../../lib/r2-cleanup-outbox'
-import { buildCatalogVariantCustomizationBackgroundKey } from '../../lib/r2-media-keys'
+import { storageCleanupJobValues } from '../../lib/storage-cleanup-outbox'
+import { buildCatalogVariantCustomizationBackgroundKey } from '../../lib/storage-keys'
 import { jsonError, parseParams } from '../../lib/validation'
 import {
   CUSTOMIZATION_CATEGORY_HANDLE,
@@ -179,7 +179,7 @@ export const productCustomizationLifecycleRoute = new Hono<AppEnv>()
       const cleanup = await Promise.allSettled(writtenObjectKeys.map((objectKey) => c.env.CUSTOMIZATION_ASSETS.delete(objectKey)))
       const failedObjectKeys = writtenObjectKeys.filter((_, index) => cleanup[index]?.status === 'rejected')
       if (failedObjectKeys.length > 0) {
-        await db.insert(r2CleanupJobs).values(r2CleanupJobValues(failedObjectKeys)).catch((cleanupError) => {
+        await db.insert(storageCleanupJobs).values(storageCleanupJobValues(failedObjectKeys)).catch((cleanupError) => {
           console.error('failed to queue activation compensation', { failedObjectKeys, cleanupError })
         })
       }
@@ -394,7 +394,7 @@ export const productCustomizationLifecycleRoute = new Hono<AppEnv>()
           inArray(catalogTranslations.ownerKey, obsoleteTranslationKeys),
         ))] : []),
         ...(!linkedCategory ? [db.insert(productCategoryLinks).values({ productId: product.id, categoryId: category.id })] : []),
-        ...(previousAssets.length > 0 ? [db.insert(r2CleanupJobs).values(r2CleanupJobValues(previousAssets.map((asset) => asset.objectKey)))] : []),
+        ...(previousAssets.length > 0 ? [db.insert(storageCleanupJobs).values(storageCleanupJobValues(previousAssets.map((asset) => asset.objectKey)))] : []),
       ] as any)
     } catch (error) {
       try {
@@ -405,7 +405,7 @@ export const productCustomizationLifecycleRoute = new Hono<AppEnv>()
       const cleanup = await Promise.allSettled(writtenObjectKeys.map((objectKey) => c.env.CUSTOMIZATION_ASSETS.delete(objectKey)))
       const failedObjectKeys = writtenObjectKeys.filter((_, index) => cleanup[index]?.status === 'rejected')
       if (failedObjectKeys.length > 0) {
-        await db.insert(r2CleanupJobs).values(r2CleanupJobValues(failedObjectKeys)).catch((cleanupError) => {
+        await db.insert(storageCleanupJobs).values(storageCleanupJobValues(failedObjectKeys)).catch((cleanupError) => {
           console.error('failed to queue activation repair compensation', { failedObjectKeys, cleanupError })
         })
       }
@@ -496,7 +496,7 @@ export const productCustomizationLifecycleRoute = new Hono<AppEnv>()
         : []),
       db.delete(productCustomizations).where(eq(productCustomizations.productId, product.id)),
       ...(backgroundObjectKeys.length > 0
-        ? [db.insert(r2CleanupJobs).values(r2CleanupJobValues(backgroundObjectKeys))]
+        ? [db.insert(storageCleanupJobs).values(storageCleanupJobValues(backgroundObjectKeys))]
         : []),
     ]
     await db.batch(statements as any)

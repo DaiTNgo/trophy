@@ -6,7 +6,7 @@ New Gallery Media appends in selected-file order. Gallery Media has no manual re
 
 Customization Background is a single replace-only slot. The admin validates candidate dimensions before requesting replacement, while the backend validates the uploaded bytes and sibling variant dimensions authoritatively before writing the replacement, updating its association, and deleting the old asset.
 
-Product Media is only the thumbnail-selection surface. Operators choose a Variant Gallery Media or Customization Background asset, or upload one product-owned thumbnail asset, without duplicating an R2 object. Removing Variant Media or replacing Customization Background clears a matching thumbnail without selecting a fallback.
+Product Media is only the thumbnail-selection surface. Operators choose a Variant Gallery Media or Customization Background asset, or upload one product-owned thumbnail asset, without duplicating an storage object. Removing Variant Media or replacing Customization Background clears a matching thumbnail without selecting a fallback.
 
 The media manager renders server-confirmed state. A failed upload, replace, reorder, or deletion leaves that state unchanged and exposes an inline retry action rather than optimistic destructive UI.
 

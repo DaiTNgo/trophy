@@ -219,9 +219,9 @@ describe('customization activation route contract', () => {
     expect((env as never as { CUSTOMIZATION_ASSETS: { put: ReturnType<typeof vi.fn> } }).CUSTOMIZATION_ASSETS.put).toHaveBeenCalledTimes(2)
   })
 
-  it('compensates only this request R2 objects when the activation D1 batch fails', async () => {
+  it('compensates only this request storage objects when the activation database batch fails', async () => {
     vi.mocked(readProduct).mockResolvedValue(productWithCustomization())
-    db.batch.mockRejectedValueOnce(new Error('D1 unavailable'))
+    db.batch.mockRejectedValueOnce(new Error('database unavailable'))
 
     const res = await request('/7/customization/activate', {
       method: 'POST',

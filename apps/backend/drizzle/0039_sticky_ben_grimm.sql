@@ -1,1 +1,0 @@
-ALTER TABLE `articles` ADD `featured` integer DEFAULT false NOT NULL;

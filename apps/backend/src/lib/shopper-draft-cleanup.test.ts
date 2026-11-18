@@ -53,10 +53,10 @@ describe("shopper draft cleanup", () => {
     vi.mocked(getDb).mockReturnValue(db as never);
 
     await processExpiredShopperDraftAssets({
-      CUSTOMIZATION_ASSETS: { delete: vi.fn(async () => { throw new Error("R2 unavailable"); }) },
+      CUSTOMIZATION_ASSETS: { delete: vi.fn(async () => { throw new Error("storage unavailable"); }) },
     } as never);
 
     expect(db.deletes).toEqual([]);
-    expect(db.updates).toContainEqual({ cleanupLastError: "R2 unavailable" });
+    expect(db.updates).toContainEqual({ cleanupLastError: "storage unavailable" });
   });
 });

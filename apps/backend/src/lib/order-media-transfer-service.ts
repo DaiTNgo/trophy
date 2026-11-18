@@ -14,7 +14,7 @@ import {
   buildOrderBackgroundKey,
   buildOrderClipartKey,
   buildOrderUploadKey,
-} from "./r2-media-keys";
+} from "./storage-keys";
 import { toAbsoluteAssetUrl } from "./url";
 
 export async function transferOrderItemMedia(
@@ -192,12 +192,12 @@ export async function transferOrderItemMedia(
       status: "pending",
     });
 
-    // Copy in R2
+    // Copy in storage
     if (c.env?.CUSTOMIZATION_ASSETS) {
       try {
         const source = await c.env.CUSTOMIZATION_ASSETS.get(sourceObjectKey);
         if (!source) {
-          throw new Error(`Source object not found in R2: ${sourceObjectKey}`);
+          throw new Error(`Source object not found in storage: ${sourceObjectKey}`);
         }
         await c.env.CUSTOMIZATION_ASSETS.put(targetObjectKey, source.body, {
           httpMetadata: source.httpMetadata,

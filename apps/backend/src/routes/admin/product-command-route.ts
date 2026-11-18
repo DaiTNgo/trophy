@@ -20,7 +20,7 @@ import {
   products,
   productAssets
 } from '../../db/schema'
-import { buildCatalogVariantCustomizationBackgroundKey, buildCatalogVariantMediaKey } from '../../lib/r2-media-keys'
+import { buildCatalogVariantCustomizationBackgroundKey, buildCatalogVariantMediaKey } from '../../lib/storage-keys'
 import type { AppEnv } from '../../lib/env'
 import { jsonError, parseJson, parseParams } from '../../lib/validation'
 import { persistCustomizationTranslations } from '../../lib/customization-translation'

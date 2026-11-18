@@ -36,7 +36,7 @@ function selectableTextOptions(customization: any): Array<{ ownerKey: string; op
 
 /**
  * Converts localized editor values to their stored Vietnamese values and
- * returns the translation mutations for the caller's enclosing D1 batch.
+ * returns the translation mutations for the caller's enclosing database batch.
  */
 export function prepareCustomizationTranslations(customization: any): CustomizationTranslationWrite[] {
   const writes: CustomizationTranslationWrite[] = []

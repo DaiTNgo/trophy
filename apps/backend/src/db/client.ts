@@ -82,11 +82,6 @@ const attachBatch = (target: any) => {
 export const getDb = (
   bindings?: Partial<AppBindings> | null
 ): PostgresJsDatabase<typeof schema> => {
-  if (bindings?.DB) {
-    const db = bindings.DB as PostgresJsDatabase<typeof schema>
-    attachBatch(db)
-    return db
-  }
   if (!dbInstance) {
     const connectionString =
       bindings?.DATABASE_URL ||

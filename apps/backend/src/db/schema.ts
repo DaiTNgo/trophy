@@ -388,7 +388,8 @@ export const productAssets = pgTable(
   (table) => [index("product_assets_owner_key_idx").on(table.ownerKey)],
 );
 
-export const r2CleanupJobs = pgTable(
+// The SQL table keeps its historical `r2_cleanup_jobs` name; renaming it would need a migration.
+export const storageCleanupJobs = pgTable(
   "r2_cleanup_jobs",
   {
     id: text("id").primaryKey(),

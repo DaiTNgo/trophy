@@ -6,7 +6,7 @@ import { brandColors, fontFamilies } from "../../db/schema";
 import type { AppEnv } from "../../lib/env";
 import { jsonError } from "../../lib/validation";
 import { fontResponse } from "../../lib/asset-response";
-import { buildBrandFontKey } from "../../lib/r2-media-keys";
+import { buildBrandFontKey } from "../../lib/storage-keys";
 
 export const adminBrandAssetsRoute = new Hono<AppEnv>()
   .get("/colors", async (c) => {

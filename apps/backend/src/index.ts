@@ -2,7 +2,7 @@ import { serve } from '@hono/node-server'
 import { logger } from './lib/logger'
 import { app } from './app'
 import { PUBLIC_ASSET_CORS_POLICY, createCorsMiddleware } from './lib/cors'
-import { processR2CleanupJobs } from './lib/r2-cleanup-outbox'
+import { processStorageCleanupJobs } from './lib/storage-cleanup-outbox'
 import { processMisaDeletionJobs } from './lib/misa-deletion-outbox'
 import { processExpiredShopperDraftAssets } from './lib/shopper-draft-cleanup'
 import { processScheduledArticlePublishing } from './lib/article-schedule-publish'
@@ -22,7 +22,7 @@ const runScheduledTasks = async () => {
   const env = getAppBindings()
   try {
     await Promise.allSettled([
-      processR2CleanupJobs(env),
+      processStorageCleanupJobs(env),
       processMisaDeletionJobs(env),
       processExpiredShopperDraftAssets(env),
       processScheduledArticlePublishing(env),

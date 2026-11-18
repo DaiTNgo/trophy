@@ -40,7 +40,7 @@ describe("assetsOrdersRoute", () => {
     expect(res.status).toBe(404);
   });
 
-  it("returns 404 if order asset object not found in R2 and fallback fails", async () => {
+  it("returns 404 if order asset object not found in storage and fallback fails", async () => {
     db.select.mockReturnValue({
       from: vi.fn().mockReturnValue({
         where: vi.fn().mockReturnValue({
@@ -58,9 +58,9 @@ describe("assetsOrdersRoute", () => {
     expect(res.status).toBe(404);
   });
 
-  it("serves order asset from targetObjectKey in R2 with cache headers", async () => {
+  it("serves order asset from targetObjectKey in storage with cache headers", async () => {
     const mockBody = new ReadableStream();
-    const mockR2Object = {
+    const mockStorageObject = {
       body: mockBody,
       httpEtag: "etag-target",
       writeHttpMetadata: vi.fn((headers: Headers) => {
@@ -81,7 +81,7 @@ describe("assetsOrdersRoute", () => {
     });
     env.CUSTOMIZATION_ASSETS.get.mockImplementation(async (key: string) => {
       if (key === "orders/1/items/1/background/test.webp") {
-        return mockR2Object;
+        return mockStorageObject;
       }
       return null;
     });
@@ -92,9 +92,9 @@ describe("assetsOrdersRoute", () => {
     expect(res.headers.get("cache-control")).toContain("immutable");
   });
 
-  it("falls back to sourceObjectKey if targetObjectKey is not in R2 yet", async () => {
+  it("falls back to sourceObjectKey if targetObjectKey is not in storage yet", async () => {
     const mockBody = new ReadableStream();
-    const mockR2Object = {
+    const mockStorageObject = {
       body: mockBody,
       httpEtag: "etag-source",
       writeHttpMetadata: vi.fn((headers: Headers) => {
@@ -115,7 +115,7 @@ describe("assetsOrdersRoute", () => {
     });
     env.CUSTOMIZATION_ASSETS.get.mockImplementation(async (key: string) => {
       if (key === "catalog/1/variants/1/test.webp") {
-        return mockR2Object;
+        return mockStorageObject;
       }
       return null;
     });
@@ -127,7 +127,7 @@ describe("assetsOrdersRoute", () => {
 
   it("serves preview from targetPreviewObjectKey or falls back to targetObjectKey", async () => {
     const mockBody = new ReadableStream();
-    const mockR2Object = {
+    const mockStorageObject = {
       body: mockBody,
       httpEtag: "etag-preview",
       writeHttpMetadata: vi.fn((headers: Headers) => {
@@ -149,7 +149,7 @@ describe("assetsOrdersRoute", () => {
     });
     env.CUSTOMIZATION_ASSETS.get.mockImplementation(async (key: string) => {
       if (key === "orders/1/items/1/background/test.preview.webp") {
-        return mockR2Object;
+        return mockStorageObject;
       }
       return null;
     });

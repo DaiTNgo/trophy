@@ -4,7 +4,7 @@ const EXTENSION_PATTERN = /^[a-z0-9]+$/;
 function keySegment(value: string | number) {
   const normalized = String(value).trim();
   if (!normalized || !KEY_SEGMENT_PATTERN.test(normalized)) {
-    throw new Error("R2 key segment contains unsupported characters");
+    throw new Error("storage key segment contains unsupported characters");
   }
   return normalized;
 }
@@ -12,7 +12,7 @@ function keySegment(value: string | number) {
 function extension(value: string) {
   const normalized = value.trim().toLowerCase();
   if (!EXTENSION_PATTERN.test(normalized)) {
-    throw new Error("R2 object extension contains unsupported characters");
+    throw new Error("storage object extension contains unsupported characters");
   }
   return normalized;
 }

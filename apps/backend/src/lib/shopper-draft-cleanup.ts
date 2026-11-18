@@ -5,7 +5,7 @@ import type { AppBindings } from "./env";
 
 const BATCH_SIZE = 50;
 
-/** Removes expired, unprotected uploads. Repeating a source-object deletion is safe in R2. */
+/** Removes expired, unprotected uploads. Repeating a source-object deletion is safe in storage. */
 export async function processExpiredShopperDraftAssets(
   env: AppBindings,
   now = new Date(),

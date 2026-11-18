@@ -28,7 +28,7 @@ function createDb() {
     insert: vi.fn(statement),
     update: vi.fn(statement),
     select: vi.fn(statement),
-    batch: vi.fn(async () => { throw new Error('D1 unavailable') }),
+    batch: vi.fn(async () => { throw new Error('database unavailable') }),
   }
 }
 
@@ -41,7 +41,7 @@ const env = {
   },
 } as never
 
-describe('atomic variant creation D1 failure', () => {
+describe('atomic variant creation database failure', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(getDb).mockReturnValue(createDb() as never)
@@ -72,7 +72,7 @@ describe('atomic variant creation D1 failure', () => {
     } as never)
   })
 
-  it('removes only request-owned R2 uploads when its D1 batch fails', async () => {
+  it('removes only request-owned storage uploads when its database batch fails', async () => {
     const res = await productAtomicVariantCreateRoute.request('/7/variants/atomic-create', {
       method: 'POST',
       headers: { 'If-Match': revision },

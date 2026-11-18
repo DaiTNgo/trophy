@@ -1,9 +1,7 @@
 import { getStorage } from "./storage";
 
 export type AppBindings = {
-  DB?: any;
   CUSTOMIZATION_ASSETS?: any;
-  ASSETS?: any;
   DATABASE_URL?: string;
   STORAGE_DIR?: string;
   PORT?: string | number;

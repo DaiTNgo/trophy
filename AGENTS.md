@@ -172,7 +172,7 @@ Do not treat migration authoring, deprecated-path compatibility, or dual-model s
 
 ## Caveats
 
-- `apps/backend`'s `studio` script has a typo in package.json (`dizzle-kit studio` instead of `drizzle-kit studio`) — use `db:generate` instead for schema pushes.
-- No CI/CD workflows exist yet (no `.github/workflows/`).
+- Schema changes are applied with `pnpm --filter backend db:push`; the repo keeps no migration history, and `dist/backend/migrate.js` (run by the deploy workflow) skips itself when `drizzle/` has no journal.
+- CI/CD is `.github/workflows/deploy.yml` (build images, push to GHCR, deploy to the VPS over SSH).
 - Placeholder-only admin routes (Inventory, Customers, Promotions, Price Lists, Collections, Categories) exist as routes but are not shown in the sidebar. Only real features (Orders, Products, Customization, Team, Settings) are exposed.
 - Admin product catalog and order data are currently mock-first (browser-local state), not backend-backed.

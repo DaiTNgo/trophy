@@ -9,14 +9,14 @@ import {
   buildOrderClipartKey,
   buildOrderUploadKey,
   buildShopperDraftUploadKey,
-} from "./r2-media-keys";
+} from "./storage-keys";
 import {
   canTransitionOrderMediaTransfer,
   protectsShopperDraftSource,
   shopperDraftExpiry,
 } from "./order-media-transfer";
 
-describe("semantic R2 media keys", () => {
+describe("semantic storage media keys", () => {
   it("groups shopper draft uploads by field without using shopper data", () => {
     expect(
       buildShopperDraftUploadKey({
@@ -66,7 +66,7 @@ describe("semantic R2 media keys", () => {
         assetId: "asset_123",
         extension: "png",
       }),
-    ).toThrow("R2 key segment contains unsupported characters");
+    ).toThrow("storage key segment contains unsupported characters");
   });
 });
 

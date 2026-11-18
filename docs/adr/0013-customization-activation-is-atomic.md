@@ -34,8 +34,8 @@ translations, all variant Customization Background associations and assets,
 Product Media references to those assets, and a matching Product Thumbnail.
 
 An activation, repair, or reactivation holds a short-lived Customization
-Operation Lease on its Product while it performs R2 work. Variant mutations
-must reject with a retryable conflict while that lease is live. The final D1
+Operation Lease on its Product while it performs storage work. Variant mutations
+must reject with a retryable conflict while that lease is live. The final database
 batch clears only its own lease token; an expired lease is claimable after an
 interrupted request.
 

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('../db/client', () => ({ getDb: vi.fn() }))
 
 import { getDb } from '../db/client'
-import { processR2CleanupJobs, r2CleanupJobValues } from './r2-cleanup-outbox'
+import { processStorageCleanupJobs, storageCleanupJobValues } from './storage-cleanup-outbox'
 
 function createDb(jobs: Array<{ id: string; objectKey: string; attempts: number }>, claimed = true) {
   const updates: Array<{ set: unknown }> = []
@@ -28,50 +28,50 @@ function createDb(jobs: Array<{ id: string; objectKey: string; attempts: number 
   }
 }
 
-describe('R2 cleanup outbox', () => {
+describe('storage cleanup outbox', () => {
   beforeEach(() => vi.clearAllMocks())
 
   it('deduplicates object keys when queuing cleanup work', () => {
-    const jobs = r2CleanupJobValues(['a', 'a', 'b'])
+    const jobs = storageCleanupJobValues(['a', 'a', 'b'])
     expect(jobs).toHaveLength(2)
     expect(jobs.map((job) => job.objectKey)).toEqual(['a', 'b'])
   })
 
-  it('marks a successful R2 deletion complete', async () => {
+  it('marks a successful storage deletion complete', async () => {
     const db = createDb([{ id: 'job-1', objectKey: 'background.png', attempts: 0 }])
     vi.mocked(getDb).mockReturnValue(db as never)
     const deleteObject = vi.fn(async () => undefined)
     const env = { CUSTOMIZATION_ASSETS: { delete: deleteObject } } as never
 
-    await processR2CleanupJobs(env)
+    await processStorageCleanupJobs(env)
 
     expect(deleteObject).toHaveBeenCalledWith('background.png')
     expect(db.updates).toContainEqual({ set: expect.objectContaining({ completedAt: expect.any(String), lastError: null }) })
   })
 
-  it('does not delete an R2 object when another worker has already leased the job', async () => {
+  it('does not delete an storage object when another worker has already leased the job', async () => {
     const db = createDb([{ id: 'job-1', objectKey: 'background.png', attempts: 0 }], false)
     vi.mocked(getDb).mockReturnValue(db as never)
     const deleteObject = vi.fn(async () => undefined)
 
-    await processR2CleanupJobs({ CUSTOMIZATION_ASSETS: { delete: deleteObject } } as never)
+    await processStorageCleanupJobs({ CUSTOMIZATION_ASSETS: { delete: deleteObject } } as never)
 
     expect(deleteObject).not.toHaveBeenCalled()
   })
 
-  it('records a retry with an incremented attempt count after an R2 failure', async () => {
+  it('records a retry with an incremented attempt count after an storage failure', async () => {
     const db = createDb([{ id: 'job-1', objectKey: 'background.png', attempts: 2 }])
     vi.mocked(getDb).mockReturnValue(db as never)
     const env = {
-      CUSTOMIZATION_ASSETS: { delete: vi.fn(async () => { throw new Error('R2 unavailable') }) },
+      CUSTOMIZATION_ASSETS: { delete: vi.fn(async () => { throw new Error('storage unavailable') }) },
     } as never
 
-    await processR2CleanupJobs(env)
+    await processStorageCleanupJobs(env)
 
     expect(db.updates).toContainEqual({
       set: expect.objectContaining({
         attempts: 3,
-        lastError: 'R2 unavailable',
+        lastError: 'storage unavailable',
         nextAttemptAt: expect.any(String),
       }),
     })

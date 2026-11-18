@@ -11,7 +11,7 @@ import {
   validateCustomizationAssetUpload,
 } from "../../lib/customization-asset-upload";
 import type { AppEnv } from "../../lib/env";
-import { buildShopperDraftUploadKey } from "../../lib/r2-media-keys";
+import { buildShopperDraftUploadKey } from "../../lib/storage-keys";
 import { shopperDraftExpiry } from "../../lib/order-media-transfer";
 import { jsonError, parseParams } from "../../lib/validation";
 

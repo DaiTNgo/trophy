@@ -16,13 +16,13 @@ import {
   productVariantOptionValues,
   productVariants,
   misaDeletionJobs,
-  r2CleanupJobs,
+  storageCleanupJobs,
   products
 } from '../../db/schema'
 import type { AppEnv } from '../../lib/env'
 import { jsonError, parseParams } from '../../lib/validation'
 import { misaDeletionJobValues } from '../../lib/misa-deletion-outbox'
-import { r2CleanupJobValues } from '../../lib/r2-cleanup-outbox'
+import { storageCleanupJobValues } from '../../lib/storage-cleanup-outbox'
 import { syncMisaProductVariants } from './product-misa-sync'
 import { validatePublishable } from './product-publishability'
 import { readProduct } from './product-reader'
@@ -184,7 +184,7 @@ export const productLifecycleRoute = new Hono<AppEnv>()
       db.delete(productCustomizations).where(eq(productCustomizations.productId, current.id)),
       db.delete(productCategoryLinks).where(eq(productCategoryLinks.productId, current.id)),
       ...(storedIds.length > 0 ? [db.insert(misaDeletionJobs).values(misaDeletionJobValues(storedIds))] : []),
-      ...(assets.length > 0 ? [db.insert(r2CleanupJobs).values(r2CleanupJobValues(assets.map((asset) => asset.objectKey)))] : []),
+      ...(assets.length > 0 ? [db.insert(storageCleanupJobs).values(storageCleanupJobValues(assets.map((asset) => asset.objectKey)))] : []),
       ...translationDeletes.flatMap(([ownerType, ownerKeys]) => ownerKeys.length > 0
         ? [db.delete(catalogTranslations).where(and(
             eq(catalogTranslations.ownerType, ownerType),

@@ -14,7 +14,7 @@ import {
   orderItemMediaTransferAssets,
   orderItemMediaTransfers,
   orders,
-  r2CleanupJobs,
+  storageCleanupJobs,
 } from "../../db/schema";
 import { getAdminSession } from "../../lib/admin-session";
 import type { AppEnv } from "../../lib/env";
@@ -36,7 +36,7 @@ import {
   parseVariantSnapshot,
 } from "../../lib/order-utils";
 import { parseJson, parseParams } from "../../lib/validation";
-import { r2CleanupJobValues } from "../../lib/r2-cleanup-outbox";
+import { storageCleanupJobValues } from "../../lib/storage-cleanup-outbox";
 
 const orderNumberParamsSchema = v.object({
   orderNumber: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(255)),
@@ -501,7 +501,7 @@ export const adminOrdersRoute = new Hono<AppEnv>()
         ? [db.delete(orderItemMediaTransfers).where(inArray(orderItemMediaTransfers.orderItemId, itemIds))]
         : []),
       ...(assetRows.length > 0
-        ? [db.insert(r2CleanupJobs).values(r2CleanupJobValues(assetRows.map((asset) => asset.targetObjectKey))).onConflictDoNothing()]
+        ? [db.insert(storageCleanupJobs).values(storageCleanupJobValues(assetRows.map((asset) => asset.targetObjectKey))).onConflictDoNothing()]
         : []),
       db.delete(orderItems).where(eq(orderItems.orderId, order.id)),
       db.delete(orders).where(eq(orders.id, order.id)),

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { prepareCustomizationTranslations } from './customization-translation'
 
 describe('prepareCustomizationTranslations', () => {
-  it('returns translation writes while normalizing the persisted template without writing D1', () => {
+  it('returns translation writes while normalizing the persisted template without writing database', () => {
     const customization = {
       layers: [],
       formFields: [{

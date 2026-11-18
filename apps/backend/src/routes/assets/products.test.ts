@@ -41,7 +41,7 @@ describe("assetsProductsRoute", () => {
     expect(res.status).toBe(404);
   });
 
-  it("returns 404 if asset object not found in R2", async () => {
+  it("returns 404 if asset object not found in storage", async () => {
     db.select.mockReturnValue({
       from: vi.fn().mockReturnValue({
         where: vi.fn().mockReturnValue({

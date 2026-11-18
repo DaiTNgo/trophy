@@ -11,13 +11,13 @@ import {
   productVariantOptionValues,
   productVariants,
   misaDeletionJobs,
-  r2CleanupJobs,
+  storageCleanupJobs,
   products
 } from '../../db/schema'
 import type { AppEnv } from '../../lib/env'
 import { jsonError, parseParams } from '../../lib/validation'
 import { misaDeletionJobValues } from '../../lib/misa-deletion-outbox'
-import { r2CleanupJobValues } from '../../lib/r2-cleanup-outbox'
+import { storageCleanupJobValues } from '../../lib/storage-cleanup-outbox'
 import { claimProductRevision, hasActiveCustomizationOperation, requireProductRevision } from './product-revision'
 import { readProduct } from './product-reader'
 import { variantParamsSchema } from './product-schemas'
@@ -67,7 +67,7 @@ export const productVariantDeleteRoute = new Hono<AppEnv>()
         db.update(products).set({ hoverAssetId: null }).where(
           and(eq(products.id, product.id), eq(products.hoverAssetId, customizationAsset.id))
         ),
-        db.insert(r2CleanupJobs).values(r2CleanupJobValues([customizationAsset.objectKey])),
+        db.insert(storageCleanupJobs).values(storageCleanupJobValues([customizationAsset.objectKey])),
       ] : []),
       ...(variant.misaSyncStatus === 'synced' && variant.misaProductId
         ? [db.insert(misaDeletionJobs).values(misaDeletionJobValues([variant.misaProductId]))]

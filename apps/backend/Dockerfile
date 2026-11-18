@@ -24,8 +24,8 @@ RUN pnpm --filter backend --prod --legacy deploy /prod/backend
 # Copy the built dist output into the deployed isolated directory
 RUN cp -r /app/apps/backend/dist /prod/backend/dist
 
-# Copy drizzle migration files for the standalone migration script
-RUN cp -r /app/apps/backend/drizzle /prod/backend/drizzle
+# Copy drizzle migration files for the standalone migration script (only when migrations exist)
+RUN if [ -d /app/apps/backend/drizzle ]; then cp -r /app/apps/backend/drizzle /prod/backend/drizzle; fi
 
 # 3. Production runtime stage
 FROM node:26-alpine AS runner

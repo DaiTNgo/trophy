@@ -20,7 +20,7 @@ other MISA error blocks the local purge. An order that never received a MISA
 sale-order ID may be purged locally.
 
 Purge deletes only the MISA SaleOrder. It never deletes a MISA Contact. Local
-order items and their media-transfer rows are removed with the order. Target R2
+order items and their media-transfer rows are removed with the order. Target storage
 objects are queued for cleanup.
 
 The existing admin cancellation control and status endpoint are removed. A

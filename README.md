@@ -164,11 +164,7 @@ Các lệnh quản lý:
 # Đẩy trực tiếp schema thay đổi vào DB (Development / Setup mới)
 pnpm --filter backend db:push
 
-# Tạo migration file khi có thay đổi schema
-pnpm --filter backend db:generate
-
-# Chạy migration
-pnpm --filter backend db:migrate
+# (Dev mode: repo không lưu migration; `dist/backend/migrate.js` tự bỏ qua khi không có thư mục drizzle/)
 
 # Mở giao diện trực quan Drizzle Studio để xem & sửa data
 pnpm --filter backend studio

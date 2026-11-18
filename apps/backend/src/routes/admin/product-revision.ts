@@ -20,8 +20,8 @@ export function requireProductRevision(
 }
 
 /**
- * Claims the revision at the D1 write boundary. A request that read the same
- * revision as another request loses here before it can write R2 or related D1
+ * Claims the revision at the database write boundary. A request that read the same
+ * revision as another request loses here before it can write storage or related database
  * rows.
  */
 export async function claimProductRevision(
