@@ -100,7 +100,7 @@ export const customizationAssetsRoute = new Hono<AppEnv>()
     if (!owner.ok) return owner.response;
 
     const db = getDb(c.env);
-    const asset = await db
+    const asset = (await db
       .select()
       .from(customizationAssets)
       .where(
@@ -111,8 +111,7 @@ export const customizationAssetsRoute = new Hono<AppEnv>()
           eq(customizationAssets.shopperDraftId, owner.shopperDraftId),
           eq(customizationAssets.shopperFieldId, owner.shopperFieldId),
         ),
-      )
-      .get();
+      ).limit(1))[0];
 
     if (!asset) {
       return jsonError(c, 404, "Customization asset not found");

@@ -239,14 +239,13 @@ export const storefrontProductsRoute = new Hono<AppEnv>()
     const offset = (page - 1) * limit
 
     if (parsedQuery.output.category) {
-      const category = await db
+      const category = (await db
         .select({ id: productCategories.id })
         .from(productCategories)
         .where(and(
           eq(productCategories.handle, parsedQuery.output.category),
           eq(productCategories.visibility, 'public'),
-        ))
-        .get()
+        )).limit(1))[0]
 
       if (!category) {
         return jsonError(c, 404, 'Category not found')
@@ -422,8 +421,7 @@ export const storefrontProductsRoute = new Hono<AppEnv>()
         db
           .select({ total: sql<number>`count(*)` })
           .from(products)
-          .where(whereClause)
-          .get()
+          .where(whereClause).limit(1).then((rows) => rows[0])
       ])
       items = result[0]
       totalResult = result[1]
@@ -531,11 +529,10 @@ export const storefrontProductsRoute = new Hono<AppEnv>()
     const db = getDb(c.env)
     const handle = parsed.output.handle
 
-    let product = await db
+    let product = (await db
       .select()
       .from(products)
-      .where(and(eq(products.handle, handle), eq(products.status, 'published'), isNull(products.deletedAt)))
-      .get()
+      .where(and(eq(products.handle, handle), eq(products.status, 'published'), isNull(products.deletedAt))).limit(1))[0]
 
     if (!product) {
       return jsonError(c, 404, 'Product not found')
@@ -636,8 +633,7 @@ export const storefrontProductsRoute = new Hono<AppEnv>()
       db
         .select()
         .from(productCustomizations)
-        .where(eq(productCustomizations.productId, product.id))
-        .get()
+        .where(eq(productCustomizations.productId, product.id)).limit(1).then((rows) => rows[0])
     ])
 
     

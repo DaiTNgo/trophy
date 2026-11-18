@@ -114,9 +114,9 @@ export const productVariantMediaManagementRoute = new Hono<AppEnv>()
     if (!params.success) return params.response
     const assetId = c.req.param('assetId')
     const db = getDb(c.env)
-    const association = await db.select().from(productVariantMedia).where(and(eq(productVariantMedia.variantId, params.output.variantId), eq(productVariantMedia.assetId, assetId))).get()
+    const association = (await db.select().from(productVariantMedia).where(and(eq(productVariantMedia.variantId, params.output.variantId), eq(productVariantMedia.assetId, assetId))).limit(1))[0]
     if (!association) return jsonError(c, 404, 'Variant Media not found')
-    const asset = await db.select().from(productAssets).where(eq(productAssets.id, assetId)).get()
+    const asset = (await db.select().from(productAssets).where(eq(productAssets.id, assetId)).limit(1))[0]
     if (!asset) return jsonError(c, 404, 'Variant Media asset not found')
     await c.env.CUSTOMIZATION_ASSETS.delete(asset.objectKey)
     if (asset.previewObjectKey) {
@@ -125,10 +125,14 @@ export const productVariantMediaManagementRoute = new Hono<AppEnv>()
     await db.delete(productVariantMedia).where(and(eq(productVariantMedia.variantId, params.output.variantId), eq(productVariantMedia.assetId, assetId)))
     await db.delete(productMedia).where(and(eq(productMedia.productId, params.output.id), eq(productMedia.assetId, assetId)))
     await db.delete(productAssets).where(eq(productAssets.id, assetId))
-    await db.batch([
-      db.update(products).set({ thumbnailAssetId: null }).where(and(eq(products.id, params.output.id), eq(products.thumbnailAssetId, assetId))),
-      db.update(products).set({ hoverAssetId: null }).where(and(eq(products.id, params.output.id), eq(products.hoverAssetId, assetId))),
-    ])
+    await db.transaction(async (tx) => {
+for (const statement of [
+      tx.update(products).set({ thumbnailAssetId: null }).where(and(eq(products.id, params.output.id), eq(products.thumbnailAssetId, assetId))),
+      tx.update(products).set({ hoverAssetId: null }).where(and(eq(products.id, params.output.id), eq(products.hoverAssetId, assetId))),
+    ]) {
+await statement
+}
+})
     return (await variantResponse(c, db, params.output.id, params.output.variantId)) ?? jsonError(c, 404, 'Variant not found')
   })
   .post('/:id/variants/:variantId/customization-media/replace', async (c) => {
@@ -177,7 +181,7 @@ export const productVariantMediaManagementRoute = new Hono<AppEnv>()
       await db.delete(productVariantCustomizationMedia).where(eq(productVariantCustomizationMedia.variantId, variant.id))
       await db.insert(productVariantCustomizationMedia).values({ variantId: variant.id, assetId: file.id, updatedAt: new Date().toISOString() })
       if (oldAssetId) {
-        const oldAsset = await db.select().from(productAssets).where(eq(productAssets.id, oldAssetId)).get()
+        const oldAsset = (await db.select().from(productAssets).where(eq(productAssets.id, oldAssetId)).limit(1))[0]
         if (oldAsset) {
           await c.env.CUSTOMIZATION_ASSETS.delete(oldAsset.objectKey)
           if (oldAsset.previewObjectKey) {
@@ -186,10 +190,14 @@ export const productVariantMediaManagementRoute = new Hono<AppEnv>()
           await db.delete(productMedia).where(and(eq(productMedia.productId, product.id), eq(productMedia.assetId, oldAsset.id)))
           await db.delete(productAssets).where(eq(productAssets.id, oldAsset.id))
         }
-        await db.batch([
-          db.update(products).set({ thumbnailAssetId: null }).where(and(eq(products.id, product.id), eq(products.thumbnailAssetId, oldAssetId))),
-          db.update(products).set({ hoverAssetId: null }).where(and(eq(products.id, product.id), eq(products.hoverAssetId, oldAssetId))),
-        ])
+        await db.transaction(async (tx) => {
+for (const statement of [
+          tx.update(products).set({ thumbnailAssetId: null }).where(and(eq(products.id, product.id), eq(products.thumbnailAssetId, oldAssetId))),
+          tx.update(products).set({ hoverAssetId: null }).where(and(eq(products.id, product.id), eq(products.hoverAssetId, oldAssetId))),
+        ]) {
+await statement
+}
+})
       }
     } catch (error) {
       await c.env.CUSTOMIZATION_ASSETS.delete(objectKey).catch(() => undefined)

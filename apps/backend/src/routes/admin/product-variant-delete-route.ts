@@ -38,7 +38,7 @@ export const productVariantDeleteRoute = new Hono<AppEnv>()
     if (!variant) return jsonError(c, 404, 'Variant not found')
     if (product.variants.length === 1) return jsonError(c, 409, 'A product must have at least one variant')
 
-    const ordered = await db.select({ id: orderItems.id }).from(orderItems).where(eq(orderItems.variantId, variant.id)).get()
+    const ordered = (await db.select({ id: orderItems.id }).from(orderItems).where(eq(orderItems.variantId, variant.id)).limit(1))[0]
     if (ordered) return jsonError(c, 409, 'Variant cannot be deleted because it is used by an order')
 
     if (!await claimProductRevision(db, product.id, product.updatedAt)) {
@@ -46,38 +46,42 @@ export const productVariantDeleteRoute = new Hono<AppEnv>()
     }
 
     const customizationAsset = variant.customizationMedia
-      ? await db.select().from(productAssets).where(eq(productAssets.id, variant.customizationMedia.id)).get()
+      ? (await db.select().from(productAssets).where(eq(productAssets.id, variant.customizationMedia.id)).limit(1))[0]
       : null
     const nextDefault = variant.isDefault
       ? (await db.select({ id: productVariants.id }).from(productVariants)
           .where(eq(productVariants.productId, product.id)).orderBy(asc(productVariants.position), asc(productVariants.id)))
           .find((candidate) => candidate.id !== variant.id) ?? null
       : null
-    await db.batch([
-      db.delete(productVariantOptionValues).where(eq(productVariantOptionValues.variantId, variant.id)),
-      db.delete(productVariantAttributes).where(eq(productVariantAttributes.variantId, variant.id)),
-      db.delete(productVariantMedia).where(eq(productVariantMedia.variantId, variant.id)),
-      db.delete(productVariantCustomizationMedia).where(eq(productVariantCustomizationMedia.variantId, variant.id)),
+    await db.transaction(async (tx) => {
+for (const statement of [
+      tx.delete(productVariantOptionValues).where(eq(productVariantOptionValues.variantId, variant.id)),
+      tx.delete(productVariantAttributes).where(eq(productVariantAttributes.variantId, variant.id)),
+      tx.delete(productVariantMedia).where(eq(productVariantMedia.variantId, variant.id)),
+      tx.delete(productVariantCustomizationMedia).where(eq(productVariantCustomizationMedia.variantId, variant.id)),
       ...(customizationAsset ? [
-        db.delete(productMedia).where(eq(productMedia.assetId, customizationAsset.id)),
-        db.delete(productAssets).where(eq(productAssets.id, customizationAsset.id)),
-        db.update(products).set({ thumbnailAssetId: null }).where(
+        tx.delete(productMedia).where(eq(productMedia.assetId, customizationAsset.id)),
+        tx.delete(productAssets).where(eq(productAssets.id, customizationAsset.id)),
+        tx.update(products).set({ thumbnailAssetId: null }).where(
           and(eq(products.id, product.id), eq(products.thumbnailAssetId, customizationAsset.id))
         ),
-        db.update(products).set({ hoverAssetId: null }).where(
+        tx.update(products).set({ hoverAssetId: null }).where(
           and(eq(products.id, product.id), eq(products.hoverAssetId, customizationAsset.id))
         ),
-        db.insert(storageCleanupJobs).values(storageCleanupJobValues([customizationAsset.objectKey])),
+        tx.insert(storageCleanupJobs).values(storageCleanupJobValues([customizationAsset.objectKey])),
       ] : []),
       ...(variant.misaSyncStatus === 'synced' && variant.misaProductId
-        ? [db.insert(misaDeletionJobs).values(misaDeletionJobValues([variant.misaProductId]))]
+        ? [tx.insert(misaDeletionJobs).values(misaDeletionJobValues([variant.misaProductId]))]
         : []),
       ...(nextDefault ? [
-        db.update(productVariants).set({ isDefault: false, updatedAt: new Date().toISOString() }).where(eq(productVariants.productId, product.id)),
-        db.update(productVariants).set({ isDefault: true, position: 0, updatedAt: new Date().toISOString() }).where(eq(productVariants.id, nextDefault.id)),
+        tx.update(productVariants).set({ isDefault: false, updatedAt: new Date().toISOString() }).where(eq(productVariants.productId, product.id)),
+        tx.update(productVariants).set({ isDefault: true, position: 0, updatedAt: new Date().toISOString() }).where(eq(productVariants.id, nextDefault.id)),
       ] : []),
-      db.delete(productVariants).where(eq(productVariants.id, variant.id)),
-      db.update(products).set({ updatedAt: new Date().toISOString() }).where(eq(products.id, product.id)),
-    ] as any)
+      tx.delete(productVariants).where(eq(productVariants.id, variant.id)),
+      tx.update(products).set({ updatedAt: new Date().toISOString() }).where(eq(products.id, product.id)),
+    ]) {
+await statement
+}
+})
     return c.json({ item: await readProduct(c, db, product.id) }, 200)
   })

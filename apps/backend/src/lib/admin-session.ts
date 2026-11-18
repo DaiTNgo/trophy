@@ -50,15 +50,14 @@ export async function getAdminSession(bindings: AppBindings, headers: Headers): 
     return null;
   }
 
-  const row = await getDb(bindings)
+  const row = (await getDb(bindings)
     .select({
       session: sessions,
       user: users,
     })
     .from(sessions)
     .innerJoin(users, eq(sessions.userId, users.id))
-    .where(and(eq(sessions.token, bearerToken), gt(sessions.expiresAt, new Date())))
-    .get();
+    .where(and(eq(sessions.token, bearerToken), gt(sessions.expiresAt, new Date()))).limit(1))[0];
 
   if (!row) {
     return null;

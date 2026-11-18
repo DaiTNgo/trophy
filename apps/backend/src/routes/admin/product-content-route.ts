@@ -44,11 +44,10 @@ export const productContentRoute = new Hono<AppEnv>()
     if (!parsed.success) return parsed.response
 
     const db = getDb(c.env)
-    const exists = await db
+    const exists = (await db
       .select({ id: products.id })
       .from(products)
-      .where(eq(products.id, params.output.id))
-      .get()
+      .where(eq(products.id, params.output.id)).limit(1))[0]
     if (!exists) return jsonError(c, 404, 'Product not found')
 
     await replaceAttributes(db, params.output.id, parsed.output.items)
@@ -97,19 +96,23 @@ export const productContentRoute = new Hono<AppEnv>()
     const product = await readProduct(c, db, params.output.id)
     if (!product) return jsonError(c, 404, 'Product not found')
 
-    const asset = await db.select().from(productAssets).where(eq(productAssets.id, assetId)).get()
+    const asset = (await db.select().from(productAssets).where(eq(productAssets.id, assetId)).limit(1))[0]
     if (!asset || asset.ownerKey !== `catalog:${product.id}:media`) {
       return jsonError(c, 404, 'Product Media not found')
     }
 
     try {
       await c.env.CUSTOMIZATION_ASSETS.delete(asset.objectKey)
-      await db.batch([
-        db.delete(productMedia).where(and(eq(productMedia.productId, product.id), eq(productMedia.assetId, assetId))),
-        db.delete(productAssets).where(eq(productAssets.id, assetId)),
-        db.update(products).set({ thumbnailAssetId: null }).where(and(eq(products.id, product.id), eq(products.thumbnailAssetId, assetId))),
-        db.update(products).set({ hoverAssetId: null }).where(and(eq(products.id, product.id), eq(products.hoverAssetId, assetId))),
-      ])
+      await db.transaction(async (tx) => {
+for (const statement of [
+        tx.delete(productMedia).where(and(eq(productMedia.productId, product.id), eq(productMedia.assetId, assetId))),
+        tx.delete(productAssets).where(eq(productAssets.id, assetId)),
+        tx.update(products).set({ thumbnailAssetId: null }).where(and(eq(products.id, product.id), eq(products.thumbnailAssetId, assetId))),
+        tx.update(products).set({ hoverAssetId: null }).where(and(eq(products.id, product.id), eq(products.hoverAssetId, assetId))),
+      ]) {
+await statement
+}
+})
     } catch (error) {
       console.error('product media delete failed', { productId: product.id, assetId, error })
       return jsonError(c, 500, 'Unable to delete Product Media')

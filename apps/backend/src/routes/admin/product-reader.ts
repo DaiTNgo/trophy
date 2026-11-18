@@ -30,15 +30,14 @@ export async function readProduct(
   productId: number,
   { includeTrashed = false }: { includeTrashed?: boolean } = {}
 ) {
-  const product = await db
+  const product = (await db
     .select()
     .from(products)
     .where(
       includeTrashed
         ? eq(products.id, productId)
         : and(eq(products.id, productId), isNull(products.deletedAt))
-    )
-    .get()
+    ).limit(1))[0]
 
   if (!product) {
     return null
@@ -174,8 +173,7 @@ export async function readProduct(
     db
       .select()
       .from(productCustomizations)
-      .where(eq(productCustomizations.productId, productId))
-      .get()
+      .where(eq(productCustomizations.productId, productId)).limit(1).then((rows) => rows[0])
   ])
 
   const optionIds = optionRows.map((row) => row.id)

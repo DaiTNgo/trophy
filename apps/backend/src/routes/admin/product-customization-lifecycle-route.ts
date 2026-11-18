@@ -134,10 +134,9 @@ export const productCustomizationLifecycleRoute = new Hono<AppEnv>()
     }
 
     const category = await ensureCustomizationCategory(db)
-    const linkedCategory = await db
+    const linkedCategory = (await db
       .select().from(productCategoryLinks)
-      .where(and(eq(productCategoryLinks.productId, product.id), eq(productCategoryLinks.categoryId, category.id)))
-      .get()
+      .where(and(eq(productCategoryLinks.productId, product.id), eq(productCategoryLinks.categoryId, category.id))).limit(1))[0]
     const writtenObjectKeys: string[] = []
     const assetRows: Array<typeof productAssets.$inferInsert> = []
     const translationWrites = prepareCustomizationTranslations(template)
@@ -146,16 +145,17 @@ export const productCustomizationLifecycleRoute = new Hono<AppEnv>()
       if (!await refreshCustomizationOperation(db, product.id, operationToken)) {
         throw new Error('Customization operation lease expired before activation could be saved')
       }
-      await db.batch([
-        ...customizationTranslationStatements(db, translationWrites),
-        db.insert(productAssets).values(assetRows),
-        db.insert(productVariantCustomizationMedia).values(backgrounds.map((background) => ({
+      await db.transaction(async (tx) => {
+for (const statement of [
+        ...customizationTranslationStatements(tx, translationWrites),
+        tx.insert(productAssets).values(assetRows),
+        tx.insert(productVariantCustomizationMedia).values(backgrounds.map((background) => ({
           variantId: background.variantId,
           assetId: background.id,
           updatedAt: nowIso(),
         }))),
-        ...(!linkedCategory ? [db.insert(productCategoryLinks).values({ productId: product.id, categoryId: category.id })] : []),
-        db.insert(productCustomizations).values({
+        ...(!linkedCategory ? [tx.insert(productCategoryLinks).values({ productId: product.id, categoryId: category.id })] : []),
+        tx.insert(productCustomizations).values({
           productId: product.id,
           enabled: true,
           canvasWidthPx,
@@ -165,11 +165,14 @@ export const productCustomizationLifecycleRoute = new Hono<AppEnv>()
           createdAt: nowIso(),
           updatedAt: nowIso(),
         }),
-        db.update(products).set({
+        tx.update(products).set({
           updatedAt: nowIso(),
           ...releaseCustomizationOperation(),
         }).where(and(eq(products.id, product.id), eq(products.customizationOperationToken, operationToken))),
-      ] as any)
+      ]) {
+await statement
+}
+})
     } catch (error) {
       try {
         await db.update(products).set(releaseCustomizationOperation()).where(
@@ -204,24 +207,31 @@ export const productCustomizationLifecycleRoute = new Hono<AppEnv>()
       return jsonError(c, 409, 'Product changed while this form was open. Reload and review the latest state.')
     }
 
-    const category = await db
+    const category = (await db
       .select({ id: productCategories.id })
       .from(productCategories)
-      .where(eq(productCategories.handle, CUSTOMIZATION_CATEGORY_HANDLE))
-      .get()
+      .where(eq(productCategories.handle, CUSTOMIZATION_CATEGORY_HANDLE)).limit(1))[0]
     if (category) {
-      await db.batch([
-        db.update(productCustomizations).set({ enabled: false, updatedAt: nowIso() }).where(eq(productCustomizations.productId, product.id)),
-        db.update(products).set({ updatedAt: nowIso() }).where(eq(products.id, product.id)),
-        db.delete(productCategoryLinks).where(
+      await db.transaction(async (tx) => {
+for (const statement of [
+        tx.update(productCustomizations).set({ enabled: false, updatedAt: nowIso() }).where(eq(productCustomizations.productId, product.id)),
+        tx.update(products).set({ updatedAt: nowIso() }).where(eq(products.id, product.id)),
+        tx.delete(productCategoryLinks).where(
           and(eq(productCategoryLinks.productId, product.id), eq(productCategoryLinks.categoryId, category.id))
         ),
-      ] as any)
+      ]) {
+await statement
+}
+})
     } else {
-      await db.batch([
-        db.update(productCustomizations).set({ enabled: false, updatedAt: nowIso() }).where(eq(productCustomizations.productId, product.id)),
-        db.update(products).set({ updatedAt: nowIso() }).where(eq(products.id, product.id)),
-      ] as any)
+      await db.transaction(async (tx) => {
+for (const statement of [
+        tx.update(productCustomizations).set({ enabled: false, updatedAt: nowIso() }).where(eq(productCustomizations.productId, product.id)),
+        tx.update(products).set({ updatedAt: nowIso() }).where(eq(products.id, product.id)),
+      ]) {
+await statement
+}
+})
     }
 
     return c.json({ item: await readProduct(c, db, product.id) }, 200)
@@ -252,19 +262,22 @@ export const productCustomizationLifecycleRoute = new Hono<AppEnv>()
     }
 
     const category = await ensureCustomizationCategory(db)
-    const linkedCategory = await db
+    const linkedCategory = (await db
       .select({ categoryId: productCategoryLinks.categoryId })
       .from(productCategoryLinks)
-      .where(and(eq(productCategoryLinks.productId, product.id), eq(productCategoryLinks.categoryId, category.id)))
-      .get()
-    await db.batch([
-      db.update(productCustomizations).set({ enabled: true, updatedAt: nowIso() }).where(eq(productCustomizations.productId, product.id)),
-      db.update(products).set({
+      .where(and(eq(productCategoryLinks.productId, product.id), eq(productCategoryLinks.categoryId, category.id))).limit(1))[0]
+    await db.transaction(async (tx) => {
+for (const statement of [
+      tx.update(productCustomizations).set({ enabled: true, updatedAt: nowIso() }).where(eq(productCustomizations.productId, product.id)),
+      tx.update(products).set({
         updatedAt: nowIso(),
         ...releaseCustomizationOperation(),
       }).where(and(eq(products.id, product.id), eq(products.customizationOperationToken, operationToken))),
-      ...(!linkedCategory ? [db.insert(productCategoryLinks).values({ productId: product.id, categoryId: category.id })] : []),
-    ] as any)
+      ...(!linkedCategory ? [tx.insert(productCategoryLinks).values({ productId: product.id, categoryId: category.id })] : []),
+    ]) {
+await statement
+}
+})
 
     return c.json({ item: await readProduct(c, db, product.id) }, 200)
   })
@@ -316,11 +329,10 @@ export const productCustomizationLifecycleRoute = new Hono<AppEnv>()
     const previousAssociations = await Promise.all(
       multipart.input.backgrounds.map(async (background) => ({
         variantId: background.variantId,
-        association: await db
+        association: (await db
           .select()
           .from(productVariantCustomizationMedia)
-          .where(eq(productVariantCustomizationMedia.variantId, background.variantId))
-          .get(),
+          .where(eq(productVariantCustomizationMedia.variantId, background.variantId)).limit(1))[0],
       })),
     )
     const previousAssetIds = previousAssociations.flatMap(({ association }) => association ? [association.assetId] : [])
@@ -328,11 +340,10 @@ export const productCustomizationLifecycleRoute = new Hono<AppEnv>()
       ? await db.select().from(productAssets).where(inArray(productAssets.id, previousAssetIds))
       : []
     const category = await ensureCustomizationCategory(db)
-    const linkedCategory = await db
+    const linkedCategory = (await db
       .select({ categoryId: productCategoryLinks.categoryId })
       .from(productCategoryLinks)
-      .where(and(eq(productCategoryLinks.productId, product.id), eq(productCategoryLinks.categoryId, category.id)))
-      .get()
+      .where(and(eq(productCategoryLinks.productId, product.id), eq(productCategoryLinks.categoryId, category.id))).limit(1))[0]
     const writtenObjectKeys: string[] = []
     const assetRows: Array<typeof productAssets.$inferInsert> = []
     const previousTranslationKeys = collectCustomizationTranslationKeys({
@@ -350,13 +361,14 @@ export const productCustomizationLifecycleRoute = new Hono<AppEnv>()
       if (!await refreshCustomizationOperation(db, product.id, operationToken)) {
         throw new Error('Customization operation lease expired before repair could be saved')
       }
-      await db.batch([
-        ...customizationTranslationStatements(db, translationWrites),
-        db.insert(productAssets).values(assetRows),
+      await db.transaction(async (tx) => {
+for (const statement of [
+        ...customizationTranslationStatements(tx, translationWrites),
+        tx.insert(productAssets).values(assetRows),
         ...multipart.input.backgrounds.map((background) =>
-          db.delete(productVariantCustomizationMedia).where(eq(productVariantCustomizationMedia.variantId, background.variantId))
+          tx.delete(productVariantCustomizationMedia).where(eq(productVariantCustomizationMedia.variantId, background.variantId))
         ),
-        db.insert(productVariantCustomizationMedia).values(
+        tx.insert(productVariantCustomizationMedia).values(
           multipart.input.backgrounds.map((background) => ({
             variantId: background.variantId,
             assetId: background.id,
@@ -364,32 +376,32 @@ export const productCustomizationLifecycleRoute = new Hono<AppEnv>()
           })),
         ),
         ...(previousAssetIds.length > 0 ? [
-          db.delete(productMedia).where(and(eq(productMedia.productId, product.id), inArray(productMedia.assetId, previousAssetIds))),
-          db.delete(productAssets).where(inArray(productAssets.id, previousAssetIds)),
-          db.update(products).set({ thumbnailAssetId: null }).where(
+          tx.delete(productMedia).where(and(eq(productMedia.productId, product.id), inArray(productMedia.assetId, previousAssetIds))),
+          tx.delete(productAssets).where(inArray(productAssets.id, previousAssetIds)),
+          tx.update(products).set({ thumbnailAssetId: null }).where(
             and(
               eq(products.id, product.id),
               inArray(products.thumbnailAssetId, previousAssetIds),
             )
           ),
-          db.update(products).set({ hoverAssetId: null }).where(
+          tx.update(products).set({ hoverAssetId: null }).where(
             and(eq(products.id, product.id), inArray(products.hoverAssetId, previousAssetIds))
           ),
-          db.update(products).set({
+          tx.update(products).set({
             updatedAt: nowIso(),
             ...releaseCustomizationOperation(),
           }).where(and(eq(products.id, product.id), eq(products.customizationOperationToken, operationToken))),
-        ] : [db.update(products).set({
+        ] : [tx.update(products).set({
           updatedAt: nowIso(),
           ...releaseCustomizationOperation(),
         }).where(and(eq(products.id, product.id), eq(products.customizationOperationToken, operationToken)))]),
-        db.update(productCustomizations).set({
+        tx.update(productCustomizations).set({
           enabled: true,
           layersJson: JSON.stringify(multipart.input.template.layers),
           formFieldsJson: JSON.stringify(multipart.input.template.formFields),
           updatedAt: nowIso(),
         }).where(eq(productCustomizations.productId, product.id)),
-        ...(obsoleteTranslationKeys.length > 0 ? [db.delete(catalogTranslations).where(and(
+        ...(obsoleteTranslationKeys.length > 0 ? [tx.delete(catalogTranslations).where(and(
           inArray(catalogTranslations.ownerType, ['customization_form_field', 'customization_layer']),
           inArray(catalogTranslations.ownerKey, obsoleteTranslationKeys),
         ))] : []),
@@ -426,11 +438,10 @@ export const productCustomizationLifecycleRoute = new Hono<AppEnv>()
     if (!product.customization) return jsonError(c, 404, 'Customization not found')
     if (product.customization.enabled) return jsonError(c, 409, 'Deactivate customization before permanent deletion')
 
-    const savedRow = await db
+    const savedRow = (await db
       .select()
       .from(productCustomizations)
-      .where(eq(productCustomizations.productId, product.id))
-      .get()
+      .where(eq(productCustomizations.productId, product.id)).limit(1))[0]
     if (!savedRow) return jsonError(c, 404, 'Customization not found')
 
     const backgroundRows = await db
@@ -456,30 +467,29 @@ export const productCustomizationLifecycleRoute = new Hono<AppEnv>()
       layersJson: savedRow.layersJson,
       formFieldsJson: savedRow.formFieldsJson
     })
-    const category = await db
+    const category = (await db
       .select({ id: productCategories.id })
       .from(productCategories)
-      .where(eq(productCategories.handle, CUSTOMIZATION_CATEGORY_HANDLE))
-      .get()
+      .where(eq(productCategories.handle, CUSTOMIZATION_CATEGORY_HANDLE)).limit(1))[0]
     const variantIds = product.variants.map((variant) => variant.id)
-    const statements = [
+    const statements = (tx: DbExecutor) => [
       ...(variantIds.length > 0
-        ? [db.delete(productVariantCustomizationMedia).where(inArray(productVariantCustomizationMedia.variantId, variantIds))]
+        ? [tx.delete(productVariantCustomizationMedia).where(inArray(productVariantCustomizationMedia.variantId, variantIds))]
         : []),
       ...(backgroundAssetIds.length > 0
         ? [
-            db.delete(productMedia).where(and(eq(productMedia.productId, product.id), inArray(productMedia.assetId, backgroundAssetIds))),
-            db.delete(productAssets).where(inArray(productAssets.id, backgroundAssetIds)),
-            db.update(products).set({ thumbnailAssetId: null, updatedAt: nowIso() }).where(
+            tx.delete(productMedia).where(and(eq(productMedia.productId, product.id), inArray(productMedia.assetId, backgroundAssetIds))),
+            tx.delete(productAssets).where(inArray(productAssets.id, backgroundAssetIds)),
+            tx.update(products).set({ thumbnailAssetId: null, updatedAt: nowIso() }).where(
               and(eq(products.id, product.id), inArray(products.thumbnailAssetId, backgroundAssetIds))
             ),
-            db.update(products).set({ hoverAssetId: null, updatedAt: nowIso() }).where(
+            tx.update(products).set({ hoverAssetId: null, updatedAt: nowIso() }).where(
               and(eq(products.id, product.id), inArray(products.hoverAssetId, backgroundAssetIds))
             ),
           ]
-        : [db.update(products).set({ updatedAt: nowIso() }).where(eq(products.id, product.id))]),
+        : [tx.update(products).set({ updatedAt: nowIso() }).where(eq(products.id, product.id))]),
       ...(translationKeys.length > 0
-        ? [db.delete(catalogTranslations).where(
+        ? [tx.delete(catalogTranslations).where(
             and(
               inArray(catalogTranslations.ownerType, ['customization_form_field', 'customization_layer']),
               inArray(catalogTranslations.ownerKey, translationKeys)
@@ -487,19 +497,23 @@ export const productCustomizationLifecycleRoute = new Hono<AppEnv>()
           )]
         : []),
       ...(category
-        ? [db.delete(productCategoryLinks).where(
+        ? [tx.delete(productCategoryLinks).where(
             and(
               eq(productCategoryLinks.productId, product.id),
               eq(productCategoryLinks.categoryId, category.id)
             )
           )]
         : []),
-      db.delete(productCustomizations).where(eq(productCustomizations.productId, product.id)),
+      tx.delete(productCustomizations).where(eq(productCustomizations.productId, product.id)),
       ...(backgroundObjectKeys.length > 0
         ? [db.insert(storageCleanupJobs).values(storageCleanupJobValues(backgroundObjectKeys))]
         : []),
     ]
-    await db.batch(statements as any)
+    await db.transaction(async (tx) => {
+      for (const statement of statements(tx)) {
+        await statement
+      }
+    })
 
     return c.json({ item: await readProduct(c, db, product.id) }, 200)
   })

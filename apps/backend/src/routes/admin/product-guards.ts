@@ -11,7 +11,7 @@ export async function ensureProductExists(
   db: ReturnType<typeof getDb>,
   productId: number
 ) {
-  return db.select().from(products).where(eq(products.id, productId)).get()
+  return db.select().from(products).where(eq(products.id, productId)).limit(1).then((rows) => rows[0])
 }
 
 export async function ensureOptionBelongsToProduct(
@@ -22,8 +22,7 @@ export async function ensureOptionBelongsToProduct(
   return db
     .select()
     .from(productOptions)
-    .where(and(eq(productOptions.id, optionId), eq(productOptions.productId, productId)))
-    .get()
+    .where(and(eq(productOptions.id, optionId), eq(productOptions.productId, productId))).limit(1).then((rows) => rows[0])
 }
 
 export async function ensureVariantBelongsToProduct(
@@ -34,8 +33,7 @@ export async function ensureVariantBelongsToProduct(
   return db
     .select()
     .from(productVariants)
-    .where(and(eq(productVariants.id, variantId), eq(productVariants.productId, productId)))
-    .get()
+    .where(and(eq(productVariants.id, variantId), eq(productVariants.productId, productId))).limit(1).then((rows) => rows[0])
 }
 
 export async function ensureOptionValueBelongsToProduct(
@@ -54,8 +52,7 @@ export async function ensureOptionValueBelongsToProduct(
     })
     .from(productOptionValues)
     .innerJoin(productOptions, eq(productOptionValues.optionId, productOptions.id))
-    .where(and(eq(productOptionValues.id, valueId), eq(productOptions.productId, productId)))
-    .get()
+    .where(and(eq(productOptionValues.id, valueId), eq(productOptions.productId, productId))).limit(1).then((rows) => rows[0])
 }
 
 export async function updateProductTimestamp(

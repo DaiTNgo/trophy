@@ -296,7 +296,7 @@ async function lookupPublishedProduct(
   productId: number,
   locale: "vi" | "en",
 ): Promise<ProductRow | null> {
-  const product = await db
+  const product = (await db
     .select()
     .from(products)
     .where(
@@ -305,8 +305,7 @@ async function lookupPublishedProduct(
         eq(products.status, "published"),
         isNull(products.deletedAt),
       ),
-    )
-    .get();
+    ).limit(1))[0];
 
   if (!product) return null;
   const hydrated = await hydrateAndResolveTranslations(
@@ -331,20 +330,18 @@ async function lookupVariantById(
   db: DbType,
   variantId: number,
 ): Promise<VariantRow | null> {
-  const variant = await db
+  const variant = (await db
     .select()
     .from(productVariants)
-    .where(eq(productVariants.id, variantId))
-    .get();
+    .where(eq(productVariants.id, variantId)).limit(1))[0];
   return variant ?? null;
 }
 
 async function lookupProductThumbnailAssetId(db: DbType, productId: number) {
-  const product = await db
+  const product = (await db
     .select({ thumbnailAssetId: products.thumbnailAssetId })
     .from(products)
-    .where(eq(products.id, productId))
-    .get();
+    .where(eq(products.id, productId)).limit(1))[0];
   return product?.thumbnailAssetId ?? null;
 }
 
@@ -353,7 +350,7 @@ async function lookupVariantForProduct(
   variantId: number,
   productId: number,
 ): Promise<VariantRow | null> {
-  const variant = await db
+  const variant = (await db
     .select()
     .from(productVariants)
     .where(
@@ -361,8 +358,7 @@ async function lookupVariantForProduct(
         eq(productVariants.id, variantId),
         eq(productVariants.productId, productId),
       ),
-    )
-    .get();
+    ).limit(1))[0];
 
   return variant ?? null;
 }
@@ -371,7 +367,7 @@ async function lookupVariantFirstMedia(
   db: DbType,
   variantId: number,
 ): Promise<VariantMediaRow | null> {
-  const media = await db
+  const media = (await db
     .select()
     .from(productVariantMedia)
     .where(eq(productVariantMedia.variantId, variantId))
@@ -379,8 +375,7 @@ async function lookupVariantFirstMedia(
       asc(productVariantMedia.position),
       asc(productVariantMedia.assetId),
     )
-    .limit(1)
-    .get();
+    .limit(1))[0];
 
   return media ?? null;
 }
@@ -389,11 +384,10 @@ async function lookupVariantCustomizationMedia(
   db: DbType,
   variantId: number,
 ): Promise<VariantCustomizationMediaRow | null> {
-  const media = await db
+  const media = (await db
     .select()
     .from(productVariantCustomizationMedia)
-    .where(eq(productVariantCustomizationMedia.variantId, variantId))
-    .get();
+    .where(eq(productVariantCustomizationMedia.variantId, variantId)).limit(1))[0];
 
   return media ?? null;
 }
@@ -402,11 +396,10 @@ async function lookupProductCustomization(
   db: DbType,
   productId: number,
 ): Promise<CustomizationRow | null> {
-  const row = await db
+  const row = (await db
     .select()
     .from(productCustomizations)
-    .where(eq(productCustomizations.productId, productId))
-    .get();
+    .where(eq(productCustomizations.productId, productId)).limit(1))[0];
 
   return row ?? null;
 }
@@ -528,7 +521,7 @@ async function validateAndBuildItemSnapshot(
     : null;
   const backgroundAssetId = customizationMedia?.assetId ?? firstMedia?.assetId;
   const backgroundAsset = backgroundAssetId
-    ? await db.select().from(productAssets).where(eq(productAssets.id, backgroundAssetId)).get()
+    ? (await db.select().from(productAssets).where(eq(productAssets.id, backgroundAssetId)).limit(1))[0]
     : null;
   const isPdf = backgroundAsset?.mimeType === "application/pdf";
   const backgroundSnapshot: BackgroundSnapshot | null = backgroundAssetId
@@ -746,11 +739,10 @@ export async function verifyCheckoutAccessToken(
 }
 
 async function loadOrderWithItemsByNumber(db: DbType, orderNumber: string) {
-  const order = await db
+  const order = (await db
     .select()
     .from(orders)
-    .where(eq(orders.orderNumber, orderNumber))
-    .get();
+    .where(eq(orders.orderNumber, orderNumber)).limit(1))[0];
 
   if (!order) {
     return null;

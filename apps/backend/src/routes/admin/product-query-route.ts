@@ -65,7 +65,7 @@ export const productQueryRoute = new Hono<AppEnv>()
         updatedAt: products.updatedAt,
       }).from(products)
         .where(whereClause).orderBy(desc(products.id)).limit(limit).offset((page - 1) * limit),
-      db.select({ total: sql<number>`count(*)` }).from(products).where(whereClause).get()
+      db.select({ total: sql<number>`count(*)` }).from(products).where(whereClause).limit(1).then((rows) => rows[0])
     ])
 
     const productIds = rawItems.map((p) => p.id)

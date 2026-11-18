@@ -175,7 +175,7 @@ function serializeMisaStatus(order: OrderRow) {
 }
 
 async function getOrderDetail(db: ReturnType<typeof getDb>, orderNumber: string) {
-  const orderRow = await db.select().from(orders).where(eq(orders.orderNumber, orderNumber)).get();
+  const orderRow = (await db.select().from(orders).where(eq(orders.orderNumber, orderNumber)).limit(1))[0];
 
   if (!orderRow) {
     return null;
@@ -334,8 +334,8 @@ export const adminOrdersRoute = new Hono<AppEnv>()
     }
 
     const db = getDb(c.env);
-    const existingOrder = await db.select().from(orders)
-      .where(eq(orders.orderNumber, parsed.output.orderNumber)).get();
+    const existingOrder = (await db.select().from(orders)
+      .where(eq(orders.orderNumber, parsed.output.orderNumber)).limit(1))[0];
     if (!existingOrder) return c.json({ error: "Order not found" }, 404);
 
     const result = await synchronizeOrderWithMisa(db, existingOrder, c.env);
@@ -348,7 +348,7 @@ export const adminOrdersRoute = new Hono<AppEnv>()
     const parsed = parseParams(c, orderNumberParamsSchema);
     if (!parsed.success) return parsed.response;
     const db = getDb(c.env);
-    const existingOrder = await db.select().from(orders).where(eq(orders.orderNumber, parsed.output.orderNumber)).get();
+    const existingOrder = (await db.select().from(orders).where(eq(orders.orderNumber, parsed.output.orderNumber)).limit(1))[0];
     if (!existingOrder) return c.json({ error: "Order not found" }, 404);
     if (
       !["synced", "missing"].includes(existingOrder.misaSyncStatus) ||
@@ -379,7 +379,7 @@ export const adminOrdersRoute = new Hono<AppEnv>()
         : { misaLastError: error instanceof Error ? error.message : "MISA presence check failed" },
       ).where(eq(orders.id, existingOrder.id));
     }
-    const checkedOrder = await db.select().from(orders).where(eq(orders.id, existingOrder.id)).get();
+    const checkedOrder = (await db.select().from(orders).where(eq(orders.id, existingOrder.id)).limit(1))[0];
     if (!checkedOrder) return c.json({ error: "Order not found" }, 404);
     return c.json({ misa: serializeMisaStatus(checkedOrder) }, 200);
   })
@@ -394,8 +394,8 @@ export const adminOrdersRoute = new Hono<AppEnv>()
     }
 
     const db = getDb(c.env);
-    const existingOrder = await db.select().from(orders)
-      .where(eq(orders.orderNumber, parsed.output.orderNumber)).get();
+    const existingOrder = (await db.select().from(orders)
+      .where(eq(orders.orderNumber, parsed.output.orderNumber)).limit(1))[0];
     if (!existingOrder) return c.json({ error: "Order not found" }, 404);
 
     const result = await synchronizeOrderWithMisa(db, existingOrder, c.env);
@@ -412,8 +412,8 @@ export const adminOrdersRoute = new Hono<AppEnv>()
     if (!parsed.success) return parsed.response;
 
     const db = getDb(c.env);
-    const existingOrder = await db.select().from(orders)
-      .where(eq(orders.orderNumber, parsed.output.orderNumber)).get();
+    const existingOrder = (await db.select().from(orders)
+      .where(eq(orders.orderNumber, parsed.output.orderNumber)).limit(1))[0];
     if (!existingOrder) return c.json({ error: "Order not found" }, 404);
 
     await db.update(orders).set({
@@ -437,11 +437,10 @@ export const adminOrdersRoute = new Hono<AppEnv>()
     }
 
     const db = getDb(c.env);
-    const order = await db
+    const order = (await db
       .select()
       .from(orders)
-      .where(eq(orders.orderNumber, parsed.output.orderNumber))
-      .get();
+      .where(eq(orders.orderNumber, parsed.output.orderNumber)).limit(1))[0];
 
     if (!order) {
       return c.json({ error: "Order not found" }, 404);
@@ -493,19 +492,23 @@ export const adminOrdersRoute = new Hono<AppEnv>()
         .where(inArray(orderItemMediaTransferAssets.transferId, transferIds))
       : [];
 
-    await db.batch([
+    await db.transaction(async (tx) => {
+for (const statement of [
       ...(transferIds.length > 0
-        ? [db.delete(orderItemMediaTransferAssets).where(inArray(orderItemMediaTransferAssets.transferId, transferIds))]
+        ? [tx.delete(orderItemMediaTransferAssets).where(inArray(orderItemMediaTransferAssets.transferId, transferIds))]
         : []),
       ...(itemIds.length > 0
-        ? [db.delete(orderItemMediaTransfers).where(inArray(orderItemMediaTransfers.orderItemId, itemIds))]
+        ? [tx.delete(orderItemMediaTransfers).where(inArray(orderItemMediaTransfers.orderItemId, itemIds))]
         : []),
       ...(assetRows.length > 0
-        ? [db.insert(storageCleanupJobs).values(storageCleanupJobValues(assetRows.map((asset) => asset.targetObjectKey))).onConflictDoNothing()]
+        ? [tx.insert(storageCleanupJobs).values(storageCleanupJobValues(assetRows.map((asset) => asset.targetObjectKey))).onConflictDoNothing()]
         : []),
-      db.delete(orderItems).where(eq(orderItems.orderId, order.id)),
-      db.delete(orders).where(eq(orders.id, order.id)),
-    ] as any);
+      tx.delete(orderItems).where(eq(orderItems.orderId, order.id)),
+      tx.delete(orders).where(eq(orders.id, order.id)),
+    ]) {
+await statement
+}
+});
 
     return c.json({ deleted: true }, 200);
   })
@@ -525,11 +528,10 @@ export const adminOrdersRoute = new Hono<AppEnv>()
     }
 
     const db = getDb(c.env);
-    const existingOrder = await db
+    const existingOrder = (await db
       .select({ id: orders.id })
       .from(orders)
-      .where(eq(orders.orderNumber, parsedParams.output.orderNumber))
-      .get();
+      .where(eq(orders.orderNumber, parsedParams.output.orderNumber)).limit(1))[0];
 
     if (!existingOrder) {
       return c.json({ error: "Order not found" }, 404);
@@ -562,21 +564,19 @@ export const adminOrdersRoute = new Hono<AppEnv>()
     }
 
     const db = getDb(c.env);
-    const orderRow = await db
+    const orderRow = (await db
       .select()
       .from(orders)
-      .where(eq(orders.orderNumber, parsedParams.output.orderNumber))
-      .get();
+      .where(eq(orders.orderNumber, parsedParams.output.orderNumber)).limit(1))[0];
 
     if (!orderRow) {
       return c.json({ error: "Order not found" }, 404);
     }
 
-    const itemRow = await db
+    const itemRow = (await db
       .select()
       .from(orderItems)
-      .where(and(eq(orderItems.id, parsedParams.output.itemId), eq(orderItems.orderId, orderRow.id)))
-      .get();
+      .where(and(eq(orderItems.id, parsedParams.output.itemId), eq(orderItems.orderId, orderRow.id))).limit(1))[0];
 
     if (!itemRow) {
       return c.json({ error: "Order item not found" }, 404);

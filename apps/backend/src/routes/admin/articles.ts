@@ -201,8 +201,7 @@ export const adminArticlesRoute = new Hono<AppEnv>()
             eq(catalogTranslations.ownerType, "article"),
             like(catalogTranslations.value, `%${q}%`),
           ),
-        )
-        .all();
+        );
       const qCondition = translatedIds.length
         ? or(
             like(articles.title, `%${q}%`),
@@ -219,17 +218,15 @@ export const adminArticlesRoute = new Hono<AppEnv>()
       conditions.push(eq(articles.status, statusFilter));
     }
     if (categorySlug) {
-      const cat = await db
+      const cat = (await db
         .select({ id: articleCategories.id })
         .from(articleCategories)
-        .where(eq(articleCategories.slug, categorySlug))
-        .get();
+        .where(eq(articleCategories.slug, categorySlug)).limit(1))[0];
       if (cat) {
         const articleIdsInCat = await db
           .select({ articleId: articleCategoryLinks.articleId })
           .from(articleCategoryLinks)
-          .where(eq(articleCategoryLinks.categoryId, cat.id))
-          .all();
+          .where(eq(articleCategoryLinks.categoryId, cat.id));
         if (articleIdsInCat.length === 0) {
           return c.json({ items: [], page, limit, total: 0 }, 200);
         }
@@ -251,13 +248,11 @@ export const adminArticlesRoute = new Hono<AppEnv>()
         .where(where)
         .orderBy(desc(articles.updatedAt))
         .limit(limit)
-        .offset(offset)
-        .all(),
+        .offset(offset),
       db
         .select({ count: sql<number>`count(*)` })
         .from(articles)
-        .where(where)
-        .get(),
+        .where(where).limit(1).then((rows) => rows[0]),
     ]);
 
     const total = countRows?.count ?? 0;
@@ -324,11 +319,10 @@ export const adminArticlesRoute = new Hono<AppEnv>()
     if (!baseSlug) return jsonError(c, 400, "Title or slug must produce a valid URL segment");
 
     const finalSlug = await uniqueSlug(baseSlug, async (candidate) => {
-      const existing = await db
+      const existing = (await db
         .select({ id: articles.id })
         .from(articles)
-        .where(eq(articles.slug, candidate))
-        .get();
+        .where(eq(articles.slug, candidate)).limit(1))[0];
       return !!existing;
     });
 
@@ -383,7 +377,7 @@ export const adminArticlesRoute = new Hono<AppEnv>()
       );
     }
 
-    const created = await db.select().from(articles).where(eq(articles.id, id)).get();
+    const created = (await db.select().from(articles).where(eq(articles.id, id)).limit(1))[0];
     if (!created) return c.json({ error: "Article creation failed" }, 500);
 
     const createdDto = articleToDto(created, { name: session.user.name, username: (session.user as any).username ?? null }, [], body.productIds ?? []);
@@ -402,7 +396,7 @@ export const adminArticlesRoute = new Hono<AppEnv>()
 
     const db = getDb(c.env);
 
-    const row = await db
+    const row = (await db
       .select({
         article: articles,
         authorName: users.name,
@@ -410,8 +404,7 @@ export const adminArticlesRoute = new Hono<AppEnv>()
       })
       .from(articles)
       .leftJoin(users, eq(articles.authorId, users.id))
-      .where(eq(articles.id, params.output.id))
-      .get();
+      .where(eq(articles.id, params.output.id)).limit(1))[0];
 
     if (!row) return c.json({ error: "Not found" }, 404);
 
@@ -428,8 +421,7 @@ export const adminArticlesRoute = new Hono<AppEnv>()
         .select({ productId: articleProductLinks.productId })
         .from(articleProductLinks)
         .where(eq(articleProductLinks.articleId, row.article.id))
-        .orderBy(articleProductLinks.displayOrder)
-        .all(),
+        .orderBy(articleProductLinks.displayOrder),
     ]);
 
     const dto = articleToDto(
@@ -457,11 +449,10 @@ export const adminArticlesRoute = new Hono<AppEnv>()
 
     const db = getDb(c.env);
 
-    const existing = await db
+    const existing = (await db
       .select({ id: articles.id, slug: articles.slug, publishedAt: articles.publishedAt })
       .from(articles)
-      .where(eq(articles.id, params.output.id))
-      .get();
+      .where(eq(articles.id, params.output.id)).limit(1))[0];
     if (!existing) return c.json({ error: "Not found" }, 404);
 
     // Compute final slug if provided
@@ -473,11 +464,10 @@ export const adminArticlesRoute = new Hono<AppEnv>()
 
       if (baseSlug !== existing.slug) {
         finalSlug = await uniqueSlug(baseSlug, async (candidate) => {
-          const conflict = await db
+          const conflict = (await db
             .select({ id: articles.id })
             .from(articles)
-            .where(and(eq(articles.slug, candidate)))
-            .get();
+            .where(and(eq(articles.slug, candidate))).limit(1))[0];
           return !!conflict && conflict.id !== existing.id;
         });
       }
@@ -552,7 +542,7 @@ export const adminArticlesRoute = new Hono<AppEnv>()
       }
     }
 
-    const updated = await db
+    const updated = (await db
       .select({
         article: articles,
         authorName: users.name,
@@ -560,8 +550,7 @@ export const adminArticlesRoute = new Hono<AppEnv>()
       })
       .from(articles)
       .leftJoin(users, eq(articles.authorId, users.id))
-      .where(eq(articles.id, existing.id))
-      .get();
+      .where(eq(articles.id, existing.id)).limit(1))[0];
 
     if (!updated) return c.json({ error: "Article not found after update" }, 500);
 
@@ -571,8 +560,7 @@ export const adminArticlesRoute = new Hono<AppEnv>()
         .select({ productId: articleProductLinks.productId })
         .from(articleProductLinks)
         .where(eq(articleProductLinks.articleId, existing.id))
-        .orderBy(articleProductLinks.displayOrder)
-        .all(),
+        .orderBy(articleProductLinks.displayOrder),
     ]);
 
     const dto = articleToDto(
@@ -596,11 +584,10 @@ export const adminArticlesRoute = new Hono<AppEnv>()
 
     const db = getDb(c.env);
 
-    const existing = await db
+    const existing = (await db
       .select({ id: articles.id })
       .from(articles)
-      .where(eq(articles.id, params.output.id))
-      .get();
+      .where(eq(articles.id, params.output.id)).limit(1))[0];
     if (!existing) return c.json({ error: "Not found" }, 404);
 
     await db.delete(articles).where(eq(articles.id, existing.id));

@@ -40,27 +40,24 @@ export const customizationsRoute = new Hono<AppEnv>()
     if (!parsed.success) return parsed.response;
 
     const db = getDb(c.env);
-    const product = await db
+    const product = (await db
       .select({ id: products.id })
       .from(products)
-      .where(eq(products.id, parsed.output.productId))
-      .get();
+      .where(eq(products.id, parsed.output.productId)).limit(1))[0];
     if (!product) return jsonError(c, 404, "Product not found");
 
-    const existing = await db
+    const existing = (await db
       .select()
       .from(customizationTemplates)
-      .where(eq(customizationTemplates.productId, product.id))
-      .get();
+      .where(eq(customizationTemplates.productId, product.id)).limit(1))[0];
     const templateId = existing?.id ?? crypto.randomUUID();
     const previousRevision = existing
       ? ((
-          await db
+          (await db
             .select({ revision: customizationTemplateRevisions.revision })
             .from(customizationTemplateRevisions)
             .where(eq(customizationTemplateRevisions.templateId, templateId))
-            .orderBy(desc(customizationTemplateRevisions.revision))
-            .get()
+            .orderBy(desc(customizationTemplateRevisions.revision)).limit(1))[0]
         )?.revision ?? 0)
       : 0;
     const revision = previousRevision + 1;
@@ -117,11 +114,10 @@ export const customizationsRoute = new Hono<AppEnv>()
     if (!params.success) return params.response;
 
     const db = getDb(c.env);
-    const templateRow = await db
+    const templateRow = (await db
       .select()
       .from(customizationTemplates)
-      .where(eq(customizationTemplates.id, params.output.id))
-      .get();
+      .where(eq(customizationTemplates.id, params.output.id)).limit(1))[0];
     if (!templateRow) return jsonError(c, 404, "Customization template not found");
 
     const latest = await readTemplateRevision(db, templateRow.id);
@@ -155,11 +151,10 @@ export const customizationsRoute = new Hono<AppEnv>()
     if (!params.success) return params.response;
 
     const db = getDb(c.env);
-    const templateRow = await db
+    const templateRow = (await db
       .select()
       .from(customizationTemplates)
-      .where(eq(customizationTemplates.productId, params.output.productId))
-      .get();
+      .where(eq(customizationTemplates.productId, params.output.productId)).limit(1))[0];
     if (!templateRow) return jsonError(c, 404, "Customization template not found");
 
     const result = await readTemplateRevision(db, templateRow.id, templateRow.activeRevisionId);
@@ -222,11 +217,10 @@ export const customizationsRoute = new Hono<AppEnv>()
     if (!params.success) return params.response;
 
     const db = getDb(c.env);
-    const templateRow = await db
+    const templateRow = (await db
       .select()
       .from(customizationTemplates)
-      .where(eq(customizationTemplates.id, params.output.id))
-      .get();
+      .where(eq(customizationTemplates.id, params.output.id)).limit(1))[0];
     if (!templateRow || templateRow.status !== "published") {
       return jsonError(c, 404, "Customization template not found");
     }

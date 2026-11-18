@@ -15,17 +15,16 @@ export const isSystemProductCategory = (handle: string | null | undefined) =>
   isCustomizationCategory(handle) || handle === OTHER_PRODUCTS_CATEGORY_HANDLE
 
 export async function ensureCustomizationCategory(db: Database) {
-  const existing = await db
+  const existing = (await db
     .select()
     .from(productCategories)
-    .where(eq(productCategories.handle, CUSTOMIZATION_CATEGORY_HANDLE))
-    .get()
+    .where(eq(productCategories.handle, CUSTOMIZATION_CATEGORY_HANDLE)).limit(1))[0]
 
   if (existing) {
     return existing
   }
 
-  const created = await db
+  const created = (await db
     .insert(productCategories)
     .values({
       name: CUSTOMIZATION_CATEGORY_LABEL.vi,
@@ -34,8 +33,7 @@ export async function ensureCustomizationCategory(db: Database) {
       imageUrl: null,
       position: 0,
     })
-    .returning()
-    .get()
+    .returning())[0]
 
   await upsertTranslations(db, 'product_category', String(created.id), 'name', CUSTOMIZATION_CATEGORY_LABEL)
   await upsertTranslations(db, 'product_category', String(created.id), 'description', {
@@ -47,17 +45,16 @@ export async function ensureCustomizationCategory(db: Database) {
 }
 
 export async function ensureOtherProductsCategory(db: Database) {
-  const existing = await db
+  const existing = (await db
     .select()
     .from(productCategories)
-    .where(eq(productCategories.handle, OTHER_PRODUCTS_CATEGORY_HANDLE))
-    .get()
+    .where(eq(productCategories.handle, OTHER_PRODUCTS_CATEGORY_HANDLE)).limit(1))[0]
 
   if (existing) {
     return existing
   }
 
-  const created = await db
+  const created = (await db
     .insert(productCategories)
     .values({
       name: OTHER_PRODUCTS_CATEGORY_LABEL.vi,
@@ -66,8 +63,7 @@ export async function ensureOtherProductsCategory(db: Database) {
       imageUrl: null,
       position: 0,
     })
-    .returning()
-    .get()
+    .returning())[0]
 
   await upsertTranslations(db, 'product_category', String(created.id), 'name', OTHER_PRODUCTS_CATEGORY_LABEL)
 

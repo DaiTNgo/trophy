@@ -97,7 +97,7 @@ export async function replaceOptions(
   productId: number,
   items: Array<any>
 ) {
-  const product = await db.select().from(products).where(eq(products.id, productId)).get()
+  const product = (await db.select().from(products).where(eq(products.id, productId)).limit(1))[0]
   if (!product) return { error: 'Product not found', status: 404 as const }
 
   const currentVariants = await db

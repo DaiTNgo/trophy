@@ -96,8 +96,7 @@ export async function loadListingPage(
     db
       .select({ total: sql<number>`count(*)` })
       .from(products)
-      .where(whereClause)
-      .get(),
+      .where(whereClause).limit(1).then((rows) => rows[0]),
   ]);
 
   const productIds = items.map((item) => item.id);
@@ -261,11 +260,10 @@ async function loadBestSellersPage(
     .orderBy(asc(sourceTier), desc(salesPriority), desc(products.id))
     .limit(limit)
     .offset(offset);
-  const totalResult = await db
+  const totalResult = (await db
     .select({ total: sql<number>`count(*)` })
     .from(products)
-    .where(whereClause)
-    .get();
+    .where(whereClause).limit(1))[0];
   const productIds = rankedRows.map((row) => row.id);
 
   if (productIds.length === 0) {
@@ -354,7 +352,7 @@ export const storefrontCollectionsRoute = new Hono<AppEnv>()
     );
     const offset = (page - 1) * limit;
 
-    const collection = await db
+    const collection = (await db
       .select({
         id: productCollections.id,
         visibility: productCollections.visibility,
@@ -368,8 +366,7 @@ export const storefrontCollectionsRoute = new Hono<AppEnv>()
             isNull(productCollections.visibility),
           ),
         ),
-      )
-      .get();
+      ).limit(1))[0];
 
     if (parsed.output.handle === "best-sellers") {
       const listing = await loadBestSellersPage(

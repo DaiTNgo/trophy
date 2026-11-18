@@ -52,11 +52,10 @@ export const productOptionValueRoute = new Hono<AppEnv>()
     const optionValueIds = optionValueRows.map((row) => row.id)
 
     if (optionValueIds.length > 0) {
-      const referenced = await db
+      const referenced = (await db
         .select({ variantId: productVariantOptionValues.variantId })
         .from(productVariantOptionValues)
-        .where(inArray(productVariantOptionValues.optionValueId, optionValueIds))
-        .get()
+        .where(inArray(productVariantOptionValues.optionValueId, optionValueIds)).limit(1))[0]
       if (referenced) {
         return jsonError(c, 409, 'Cannot delete an option that is still used by variants')
       }
@@ -122,7 +121,7 @@ export const productOptionValueRoute = new Hono<AppEnv>()
       .select({ id: productOptionValues.id })
       .from(productOptionValues)
       .where(eq(productOptionValues.optionId, option.id))
-    const insertedValue = await db
+    const insertedValue = (await db
       .insert(productOptionValues)
       .values({
         optionId: option.id,
@@ -131,8 +130,7 @@ export const productOptionValueRoute = new Hono<AppEnv>()
         swatchAssetId: parsed.output.swatchAssetId ?? null,
         position: existingValues.length
       })
-      .returning()
-      .get()
+      .returning())[0]
 
     await upsertTranslations(
       db,
@@ -199,11 +197,10 @@ export const productOptionValueRoute = new Hono<AppEnv>()
     const optionValue = await ensureOptionValueBelongsToProduct(db, params.output.id, params.output.valueId)
     if (!optionValue) return jsonError(c, 404, 'Option value not found')
 
-    const referenced = await db
+    const referenced = (await db
       .select({ variantId: productVariantOptionValues.variantId })
       .from(productVariantOptionValues)
-      .where(eq(productVariantOptionValues.optionValueId, optionValue.id))
-      .get()
+      .where(eq(productVariantOptionValues.optionValueId, optionValue.id)).limit(1))[0]
     if (referenced) {
       return jsonError(c, 409, 'Cannot delete an option value that is still used by variants')
     }

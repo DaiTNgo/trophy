@@ -27,7 +27,7 @@ export async function processMisaDeletionJobs(env: AppBindings) {
 
   for (const job of jobs) {
     const leaseToken = crypto.randomUUID()
-    const claimed = await db
+    const claimed = (await db
       .update(misaDeletionJobs)
       .set({ leaseToken, leaseExpiresAt: outboxLeaseExpiresAt() })
       .where(and(
@@ -35,8 +35,7 @@ export async function processMisaDeletionJobs(env: AppBindings) {
         isNull(misaDeletionJobs.completedAt),
         or(isNull(misaDeletionJobs.leaseExpiresAt), lte(misaDeletionJobs.leaseExpiresAt, outboxNow())),
       ))
-      .returning({ id: misaDeletionJobs.id })
-      .get()
+      .returning({ id: misaDeletionJobs.id }))[0]
     if (!claimed) continue
 
     try {

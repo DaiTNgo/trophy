@@ -65,17 +65,15 @@ export const readTemplateRevision = async (
   revisionId?: string | null,
 ) => {
   const revision = revisionId
-    ? await db
+    ? (await db
         .select()
         .from(customizationTemplateRevisions)
-        .where(eq(customizationTemplateRevisions.id, revisionId))
-        .get()
-    : await db
+        .where(eq(customizationTemplateRevisions.id, revisionId)).limit(1))[0]
+    : (await db
         .select()
         .from(customizationTemplateRevisions)
         .where(eq(customizationTemplateRevisions.templateId, templateId))
-        .orderBy(desc(customizationTemplateRevisions.revision))
-        .get();
+        .orderBy(desc(customizationTemplateRevisions.revision)).limit(1))[0];
 
   if (!revision) return null;
   return {

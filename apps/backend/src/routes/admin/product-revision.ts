@@ -29,12 +29,11 @@ export async function claimProductRevision(
   productId: number,
   expectedRevision: string,
 ) {
-  const claimed = await db
+  const claimed = (await db
     .update(products)
     .set({ updatedAt: new Date().toISOString() })
     .where(and(eq(products.id, productId), eq(products.updatedAt, expectedRevision)))
-    .returning({ id: products.id })
-    .get()
+    .returning({ id: products.id }))[0]
   return claimed !== null
 }
 
@@ -58,7 +57,7 @@ export async function claimCustomizationOperation(
 ) {
   const token = crypto.randomUUID()
   const now = new Date()
-  const claimed = await db
+  const claimed = (await db
     .update(products)
     .set({
       updatedAt: now.toISOString(),
@@ -73,8 +72,7 @@ export async function claimCustomizationOperation(
         lte(products.customizationOperationExpiresAt, now.toISOString()),
       ),
     ))
-    .returning({ id: products.id })
-    .get()
+    .returning({ id: products.id }))[0]
   return claimed ? token : null
 }
 
@@ -84,7 +82,7 @@ export async function refreshCustomizationOperation(
   token: string,
 ) {
   const now = new Date()
-  const refreshed = await db
+  const refreshed = (await db
     .update(products)
     .set({ customizationOperationExpiresAt: new Date(now.getTime() + CUSTOMIZATION_OPERATION_LEASE_MS).toISOString() })
     .where(and(
@@ -92,8 +90,7 @@ export async function refreshCustomizationOperation(
       eq(products.customizationOperationToken, token),
       gte(products.customizationOperationExpiresAt, now.toISOString()),
     ))
-    .returning({ id: products.id })
-    .get()
+    .returning({ id: products.id }))[0]
   return refreshed !== null
 }
 

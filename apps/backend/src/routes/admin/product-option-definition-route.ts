@@ -54,7 +54,7 @@ export const productOptionDefinitionRoute = new Hono<AppEnv>()
       .from(productOptions)
       .where(eq(productOptions.productId, product.id))
 
-    const insertedOption = await db
+    const insertedOption = (await db
       .insert(productOptions)
       .values({
         productId: product.id,
@@ -62,8 +62,7 @@ export const productOptionDefinitionRoute = new Hono<AppEnv>()
         displayType: parsed.output.displayType ?? 'text',
         position: currentOptions.length
       })
-      .returning()
-      .get()
+      .returning())[0]
 
     await upsertTranslations(db, 'product_option', String(insertedOption.id), 'title', parsed.output.title)
 

@@ -125,7 +125,7 @@ export const storefrontCategoriesRoute = new Hono<AppEnv>()
     const limit = Math.min(100, Math.max(1, Number(c.req.query('limit')) || 20))
     const offset = (page - 1) * limit
 
-    const category = await db
+    const category = (await db
       .select({
         id: productCategories.id,
         visibility: productCategories.visibility,
@@ -136,8 +136,7 @@ export const storefrontCategoriesRoute = new Hono<AppEnv>()
           eq(productCategories.handle, parsed.output.handle),
           eq(productCategories.visibility, 'public')
         )
-      )
-      .get()
+      ).limit(1))[0]
 
     if (!category) {
       return c.json({ error: 'Category not found' }, 404)

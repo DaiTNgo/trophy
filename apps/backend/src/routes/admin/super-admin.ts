@@ -40,11 +40,10 @@ export const superAdminRoute = new Hono<AppEnv>().post(
   const parsed = c.req.valid("json");
 
   const db = getDb(c.env);
-  const credential = await db
+  const credential = (await db
     .select({ password: accounts.password })
     .from(accounts)
-    .where(and(eq(accounts.userId, session.user.id), eq(accounts.providerId, "credential")))
-    .get();
+    .where(and(eq(accounts.userId, session.user.id), eq(accounts.providerId, "credential"))).limit(1))[0];
 
   if (!credential?.password || !(await verifyPassword({ hash: credential.password, password: parsed.currentPassword }))) {
     return c.json({ message: "Current password is incorrect." }, 400);

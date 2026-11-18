@@ -70,7 +70,7 @@ export const productLifecycleRoute = new Hono<AppEnv>()
     if (!params.success) return params.response
 
     const db = getDb(c.env)
-    const current = await db.select().from(products).where(eq(products.id, params.output.id)).get()
+    const current = (await db.select().from(products).where(eq(products.id, params.output.id)).limit(1))[0]
     if (!current) return jsonError(c, 404, 'Product not found')
 
     await db
@@ -85,11 +85,10 @@ export const productLifecycleRoute = new Hono<AppEnv>()
     if (!params.success) return params.response
 
     const db = getDb(c.env)
-    const current = await db
+    const current = (await db
       .select()
       .from(products)
-      .where(and(eq(products.id, params.output.id), isNull(products.deletedAt)))
-      .get()
+      .where(and(eq(products.id, params.output.id), isNull(products.deletedAt))).limit(1))[0]
     if (!current) return jsonError(c, 404, 'Product not found')
 
     const deletedAt = nowIso()
@@ -105,11 +104,10 @@ export const productLifecycleRoute = new Hono<AppEnv>()
     if (!params.success) return params.response
 
     const db = getDb(c.env)
-    const current = await db
+    const current = (await db
       .select()
       .from(products)
-      .where(and(eq(products.id, params.output.id), isNotNull(products.deletedAt)))
-      .get()
+      .where(and(eq(products.id, params.output.id), isNotNull(products.deletedAt))).limit(1))[0]
     if (!current) return jsonError(c, 404, 'Product not found')
 
     await db
@@ -124,11 +122,10 @@ export const productLifecycleRoute = new Hono<AppEnv>()
     if (!params.success) return params.response
 
     const db = getDb(c.env)
-    const current = await db
+    const current = (await db
       .select()
       .from(products)
-      .where(and(eq(products.id, params.output.id), isNotNull(products.deletedAt)))
-      .get()
+      .where(and(eq(products.id, params.output.id), isNotNull(products.deletedAt))).limit(1))[0]
     if (!current) return jsonError(c, 404, 'Product not found')
 
     const product = await readProduct(c, db, current.id, { includeTrashed: true })
@@ -167,31 +164,35 @@ export const productLifecycleRoute = new Hono<AppEnv>()
       ['product_variant', variantIds.map(String)],
       ['product_variant_attribute', product.variants.flatMap((variant) => variant.attributes.map((attribute) => String(attribute.id)))],
     ] as const
-    await db.batch([
+    await db.transaction(async (tx) => {
+for (const statement of [
       ...(variantIds.length > 0 ? [
-        db.delete(productVariantOptionValues).where(inArray(productVariantOptionValues.variantId, variantIds)),
-        db.delete(productVariantAttributes).where(inArray(productVariantAttributes.variantId, variantIds)),
-        db.delete(productVariantMedia).where(inArray(productVariantMedia.variantId, variantIds)),
-        db.delete(productVariantCustomizationMedia).where(inArray(productVariantCustomizationMedia.variantId, variantIds)),
+        tx.delete(productVariantOptionValues).where(inArray(productVariantOptionValues.variantId, variantIds)),
+        tx.delete(productVariantAttributes).where(inArray(productVariantAttributes.variantId, variantIds)),
+        tx.delete(productVariantMedia).where(inArray(productVariantMedia.variantId, variantIds)),
+        tx.delete(productVariantCustomizationMedia).where(inArray(productVariantCustomizationMedia.variantId, variantIds)),
       ] : []),
-      ...(valueIds.length > 0 ? [db.delete(productVariantOptionValues).where(inArray(productVariantOptionValues.optionValueId, valueIds))] : []),
-      ...(optionIds.length > 0 ? [db.delete(productOptionValues).where(inArray(productOptionValues.optionId, optionIds))] : []),
-      db.delete(productVariants).where(eq(productVariants.productId, current.id)),
-      db.delete(productOptions).where(eq(productOptions.productId, current.id)),
-      db.delete(productAttributes).where(eq(productAttributes.productId, current.id)),
-      db.delete(productMedia).where(eq(productMedia.productId, current.id)),
-      ...(assetIds.length > 0 ? [db.delete(productAssets).where(inArray(productAssets.id, assetIds))] : []),
-      db.delete(productCustomizations).where(eq(productCustomizations.productId, current.id)),
-      db.delete(productCategoryLinks).where(eq(productCategoryLinks.productId, current.id)),
-      ...(storedIds.length > 0 ? [db.insert(misaDeletionJobs).values(misaDeletionJobValues(storedIds))] : []),
-      ...(assets.length > 0 ? [db.insert(storageCleanupJobs).values(storageCleanupJobValues(assets.map((asset) => asset.objectKey)))] : []),
+      ...(valueIds.length > 0 ? [tx.delete(productVariantOptionValues).where(inArray(productVariantOptionValues.optionValueId, valueIds))] : []),
+      ...(optionIds.length > 0 ? [tx.delete(productOptionValues).where(inArray(productOptionValues.optionId, optionIds))] : []),
+      tx.delete(productVariants).where(eq(productVariants.productId, current.id)),
+      tx.delete(productOptions).where(eq(productOptions.productId, current.id)),
+      tx.delete(productAttributes).where(eq(productAttributes.productId, current.id)),
+      tx.delete(productMedia).where(eq(productMedia.productId, current.id)),
+      ...(assetIds.length > 0 ? [tx.delete(productAssets).where(inArray(productAssets.id, assetIds))] : []),
+      tx.delete(productCustomizations).where(eq(productCustomizations.productId, current.id)),
+      tx.delete(productCategoryLinks).where(eq(productCategoryLinks.productId, current.id)),
+      ...(storedIds.length > 0 ? [tx.insert(misaDeletionJobs).values(misaDeletionJobValues(storedIds))] : []),
+      ...(assets.length > 0 ? [tx.insert(storageCleanupJobs).values(storageCleanupJobValues(assets.map((asset) => asset.objectKey)))] : []),
       ...translationDeletes.flatMap(([ownerType, ownerKeys]) => ownerKeys.length > 0
-        ? [db.delete(catalogTranslations).where(and(
+        ? [tx.delete(catalogTranslations).where(and(
             eq(catalogTranslations.ownerType, ownerType),
             inArray(catalogTranslations.ownerKey, ownerKeys),
           ))]
         : []),
-      db.delete(products).where(eq(products.id, current.id)),
-    ] as any)
+      tx.delete(products).where(eq(products.id, current.id)),
+    ]) {
+await statement
+}
+})
     return c.json({ deleted: true, id: current.id }, 200)
   })

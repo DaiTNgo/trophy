@@ -225,11 +225,10 @@ export const adminClipartRoute = new Hono<AppEnv>()
     const activeOnly = c.req.query("active") === "true";
 
     const db = getDb(c.env);
-    const category = await db
+    const category = (await db
       .select()
       .from(customizationClipartCategories)
-      .where(eq(customizationClipartCategories.id, params.output.id))
-      .get();
+      .where(eq(customizationClipartCategories.id, params.output.id)).limit(1))[0];
 
     if (!category) {
       return jsonError(c, 404, "Clipart category not found");
@@ -279,11 +278,10 @@ export const adminClipartRoute = new Hono<AppEnv>()
     }
 
     const db = getDb(c.env);
-    const category = await db
+    const category = (await db
       .select()
       .from(customizationClipartCategories)
-      .where(eq(customizationClipartCategories.id, params.output.id))
-      .get();
+      .where(eq(customizationClipartCategories.id, params.output.id)).limit(1))[0];
     const categoryValidation = validateClipartCategoryForLibraryWrites(category ?? null);
 
     if (!categoryValidation.ok) {
@@ -431,19 +429,17 @@ export const adminClipartRoute = new Hono<AppEnv>()
     if (!params.success) return params.response;
 
     const db = getDb(c.env);
-    const asset = await db
+    const asset = (await db
       .select()
       .from(customizationClipartAssets)
-      .where(eq(customizationClipartAssets.id, params.output.id))
-      .get();
+      .where(eq(customizationClipartAssets.id, params.output.id)).limit(1))[0];
 
     if (!asset) return jsonError(c, 404, "Clipart asset not found");
 
-    const sourceAsset = await db
+    const sourceAsset = (await db
       .select()
       .from(customizationAssets)
-      .where(eq(customizationAssets.id, asset.sourceAssetId))
-      .get();
+      .where(eq(customizationAssets.id, asset.sourceAssetId)).limit(1))[0];
 
     if (sourceAsset) {
       await c.env.CUSTOMIZATION_ASSETS.delete(sourceAsset.objectKey);

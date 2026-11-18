@@ -1,6 +1,6 @@
 import { eq, sql } from 'drizzle-orm'
 import { Hono } from 'hono'
-import { getDb } from '../../db/client'
+import { getDb, type DbExecutor } from '../../db/client'
 import {
   catalogTranslations,
   productAssets,
@@ -33,7 +33,7 @@ const localizedInputValue = (value: string | { vi: string }) =>
   typeof value === 'string' ? value : value.vi
 
 function translationStatements(
-  db: ReturnType<typeof getDb>,
+  db: DbExecutor,
   ownerType: 'product_variant' | 'product_variant_attribute',
   ownerKey: string | ReturnType<typeof sql>,
   fieldName: string,
@@ -173,8 +173,9 @@ export const productAtomicVariantCreateRoute = new Hono<AppEnv>().post('/:id/var
     }))
     const title = typeof input.title === 'string' ? defaultLocalizedText(input.title) : input.title
     const variantOwnerKey = sql<string>`cast(${variantId} as text)`
-    await db.batch([
-      db.insert(productVariants).values({
+    await db.transaction(async (tx) => {
+for (const statement of [
+      tx.insert(productVariants).values({
         writeToken,
         productId: product.id,
         title: localizedInputValue(input.title),
@@ -185,30 +186,33 @@ export const productAtomicVariantCreateRoute = new Hono<AppEnv>().post('/:id/var
         position: product.variants.length,
         updatedAt: nowIso(),
       }),
-      ...translationStatements(db, 'product_variant', variantOwnerKey, 'title', title),
-      ...(optionValueIds.length > 0 ? [db.insert(productVariantOptionValues).values(
+      ...translationStatements(tx, 'product_variant', variantOwnerKey, 'title', title),
+      ...(optionValueIds.length > 0 ? [tx.insert(productVariantOptionValues).values(
         optionValueIds.map((optionValueId) => ({ variantId: variantId as never, optionValueId })),
       )] : []),
-      ...(assetRows.length > 0 ? [db.insert(productAssets).values(assetRows)] : []),
-      ...(galleryMedia.length > 0 ? [db.insert(productVariantMedia).values(
+      ...(assetRows.length > 0 ? [tx.insert(productAssets).values(assetRows)] : []),
+      ...(galleryMedia.length > 0 ? [tx.insert(productVariantMedia).values(
         galleryMedia.map((media, position) => ({ variantId: variantId as never, assetId: media.id, position })),
       )] : []),
-      ...(customizationMedia ? [db.insert(productVariantCustomizationMedia).values({
+      ...(customizationMedia ? [tx.insert(productVariantCustomizationMedia).values({
         variantId: variantId as never,
         assetId: customizationMedia.id,
         updatedAt: nowIso(),
       })] : []),
-      ...(attributeRows.length > 0 ? [db.insert(productVariantAttributes).values(attributeRows)] : []),
+      ...(attributeRows.length > 0 ? [tx.insert(productVariantAttributes).values(attributeRows)] : []),
       ...attributes.flatMap((attribute, position) => {
         const attributeId = sql<number>`(select ${productVariantAttributes.id} from ${productVariantAttributes} where ${productVariantAttributes.writeToken} = ${`${writeToken}_${position}`})`
         const attributeOwnerKey = sql<string>`cast(${attributeId} as text)`
         return [
-          ...translationStatements(db, 'product_variant_attribute', attributeOwnerKey, 'name', attribute.name),
-          ...translationStatements(db, 'product_variant_attribute', attributeOwnerKey, 'value', attribute.value),
+          ...translationStatements(tx, 'product_variant_attribute', attributeOwnerKey, 'name', attribute.name),
+          ...translationStatements(tx, 'product_variant_attribute', attributeOwnerKey, 'value', attribute.value),
         ]
       }),
-      db.update(products).set({ updatedAt: nowIso() }).where(eq(products.id, product.id)),
-    ] as any)
+      tx.update(products).set({ updatedAt: nowIso() }).where(eq(products.id, product.id)),
+    ]) {
+await statement
+}
+})
   } catch (error) {
     const cleanup = await Promise.allSettled(writtenObjectKeys.map((objectKey) => c.env.CUSTOMIZATION_ASSETS.delete(objectKey)))
     const failedObjectKeys = writtenObjectKeys.filter((_, index) => cleanup[index]?.status === 'rejected')
@@ -220,11 +224,10 @@ export const productAtomicVariantCreateRoute = new Hono<AppEnv>().post('/:id/var
     return jsonError(c, 500, error instanceof Error ? error.message : 'Unable to create variant')
   }
 
-  const insertedVariant = await db
+  const insertedVariant = (await db
     .select({ id: productVariants.id })
     .from(productVariants)
-    .where(eq(productVariants.writeToken, writeToken))
-    .get()
+    .where(eq(productVariants.writeToken, writeToken)).limit(1))[0]
   const nextProduct = await readProduct(c, db, product.id)
   if (nextProduct && product.status === 'published' && insertedVariant) {
     const inserted = nextProduct.variants.find((item) => item.id === insertedVariant.id)

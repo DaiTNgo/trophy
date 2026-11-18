@@ -22,8 +22,7 @@ async function findRegularAdmin(c: Context<AppEnv>, userId: string) {
   return getDb(c.env)
     .select({ id: users.id, name: users.name, username: users.username, banned: users.banned })
     .from(users)
-    .where(and(eq(users.id, userId), eq(users.role, "admin")))
-    .get();
+    .where(and(eq(users.id, userId), eq(users.role, "admin"))).limit(1).then((rows) => rows[0]);
 }
 
 export const adminAccountsRoute = new Hono<AppEnv>()

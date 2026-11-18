@@ -79,11 +79,10 @@ const ensureUniqueHandle = async (
 
   while (true) {
     const candidate = suffix === 0 ? base : `${base}-${suffix}`
-    const existing = await db
+    const existing = (await db
       .select({ id: products.id })
       .from(products)
-      .where(eq(products.handle, candidate))
-      .get()
+      .where(eq(products.handle, candidate)).limit(1))[0]
 
     if (!existing || existing.id === excludedProductId) {
       return candidate
@@ -174,7 +173,7 @@ export const productCommandRoute = new Hono<AppEnv>()
     const handle = await ensureUniqueHandle(db, parsed.output.handle ?? parsed.output.title.vi)
     const defaultVariantTitle =
       parsed.output.defaultVariantTitle ?? `${parsed.output.title.vi} Default`
-    const insertedProduct = await db
+    const insertedProduct = (await db
       .insert(products)
       .values({
         title: parsed.output.title.vi,
@@ -186,8 +185,7 @@ export const productCommandRoute = new Hono<AppEnv>()
         shippingHtml: parsed.output.shippingHtml?.vi ?? null,
         status: 'draft'
       })
-      .returning()
-      .get()
+      .returning())[0]
 
     await upsertTranslations(
       db,
@@ -242,15 +240,14 @@ export const productCommandRoute = new Hono<AppEnv>()
       )
     }
 
-    const insertedDefaultOption = await db
+    const insertedDefaultOption = (await db
       .insert(productOptions)
       .values({
         productId: insertedProduct.id,
         title: DEFAULT_PRODUCT_OPTION_TITLE,
         position: 0
       })
-      .returning()
-      .get()
+      .returning())[0]
     await upsertTranslations(
       db,
       'product_option',
@@ -259,15 +256,14 @@ export const productCommandRoute = new Hono<AppEnv>()
       defaultLocalizedText(DEFAULT_PRODUCT_OPTION_TITLE)
     )
 
-    const insertedDefaultValue = await db
+    const insertedDefaultValue = (await db
       .insert(productOptionValues)
       .values({
         optionId: insertedDefaultOption.id,
         value: DEFAULT_PRODUCT_OPTION_VALUE,
         position: 0
       })
-      .returning()
-      .get()
+      .returning())[0]
     await upsertTranslations(
       db,
       'product_option_value',
@@ -276,7 +272,7 @@ export const productCommandRoute = new Hono<AppEnv>()
       defaultLocalizedText(DEFAULT_PRODUCT_OPTION_VALUE)
     )
 
-    const insertedDefaultVariant = await db
+    const insertedDefaultVariant = (await db
       .insert(productVariants)
       .values({
         productId: insertedProduct.id,
@@ -287,8 +283,7 @@ export const productCommandRoute = new Hono<AppEnv>()
         position: 0,
         updatedAt: nowIso()
       })
-      .returning()
-      .get()
+      .returning())[0]
 
     await db.insert(productVariantOptionValues).values({
       variantId: insertedDefaultVariant.id,
@@ -362,7 +357,7 @@ export const productCommandRoute = new Hono<AppEnv>()
           : parsed.output.details.title.vi)
     )
 
-    const insertedProduct = await db
+    const insertedProduct = (await db
       .insert(products)
       .values({
         title:
@@ -392,8 +387,7 @@ export const productCommandRoute = new Hono<AppEnv>()
             : parsed.output.details.shippingHtml?.vi) ?? null,
         status: 'draft'
       })
-      .returning()
-      .get()
+      .returning())[0]
     insertedProductId = insertedProduct.id
 
     const translations = [] as Parameters<typeof queueFullCreateTranslations>[0]
@@ -614,7 +608,7 @@ export const productCommandRoute = new Hono<AppEnv>()
     }
 
     const db = getDb(c.env)
-    const current = await db.select().from(products).where(eq(products.id, params.output.id)).get()
+    const current = (await db.select().from(products).where(eq(products.id, params.output.id)).limit(1))[0]
 
     if (!current) {
       return jsonError(c, 404, 'Product not found')
@@ -727,7 +721,7 @@ export const productCommandRoute = new Hono<AppEnv>()
     }
 
     const db = getDb(c.env)
-    const current = await db.select().from(products).where(eq(products.id, params.output.id)).get()
+    const current = (await db.select().from(products).where(eq(products.id, params.output.id)).limit(1))[0]
 
     if (!current) {
       return jsonError(c, 404, 'Product not found')
@@ -759,11 +753,10 @@ export const productCommandRoute = new Hono<AppEnv>()
     }
 
     if (parsed.output.categoryIds !== undefined) {
-      const currentCustomization = await db
+      const currentCustomization = (await db
         .select({ enabled: productCustomizations.enabled })
         .from(productCustomizations)
-        .where(eq(productCustomizations.productId, current.id))
-        .get()
+        .where(eq(productCustomizations.productId, current.id)).limit(1))[0]
       let categoryIds = [...new Set(parsed.output.categoryIds)]
       if (currentCustomization?.enabled) {
         const customizationCategory = await ensureCustomizationCategory(db)

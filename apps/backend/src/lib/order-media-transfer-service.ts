@@ -73,11 +73,10 @@ export async function transferOrderItemMedia(
     let mimeType = "image/png";
 
     if (ref.role === "background") {
-      const asset = await db
+      const asset = (await db
         .select()
         .from(productAssets)
-        .where(eq(productAssets.id, ref.sourceAssetId))
-        .get();
+        .where(eq(productAssets.id, ref.sourceAssetId)).limit(1))[0];
 
       if (!asset) {
         hasFailure = true;
@@ -116,11 +115,10 @@ export async function transferOrderItemMedia(
         );
       }
     } else if (ref.role === "upload" || ref.role === "clipart") {
-      const asset = await db
+      const asset = (await db
         .select()
         .from(customizationAssets)
-        .where(eq(customizationAssets.id, ref.sourceAssetId))
-        .get();
+        .where(eq(customizationAssets.id, ref.sourceAssetId)).limit(1))[0];
 
       if (!asset) {
         hasFailure = true;

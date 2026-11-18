@@ -1110,11 +1110,10 @@ export async function syncMisaOrder(
   omitCustomerForDuplicateVatTaxCode = false,
 ) {
   const db = getDb(bindings);
-  const order = await db
+  const order = (await db
     .select()
     .from(orders)
-    .where(eq(orders.id, orderId))
-    .get();
+    .where(eq(orders.id, orderId)).limit(1))[0];
   if (!order) throw new Error("Order not found");
   const items = await db
     .select()

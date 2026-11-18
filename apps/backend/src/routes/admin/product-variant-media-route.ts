@@ -39,11 +39,10 @@ export const productVariantMediaRoute = new Hono<AppEnv>()
     const variant = product.variants.find((item) => item.id === params.output.variantId)
     if (!variant) return jsonError(c, 404, 'Variant not found')
 
-    const asset = await db
+    const asset = (await db
       .select()
       .from(productAssets)
-      .where(eq(productAssets.id, parsed.output.assetId))
-      .get()
+      .where(eq(productAssets.id, parsed.output.assetId)).limit(1))[0]
     if (!asset) return jsonError(c, 404, 'Customization Media asset not found')
     if (!asset.widthPx || !asset.heightPx) {
       return jsonError(c, 422, 'Customization Media must have valid dimensions')
@@ -84,11 +83,10 @@ export const productVariantMediaRoute = new Hono<AppEnv>()
     await updateProductTimestamp(db, product.id)
 
     if (previousAssetId && previousAssetId !== asset.id) {
-      const previousAsset = await db
+      const previousAsset = (await db
         .select()
         .from(productAssets)
-        .where(eq(productAssets.id, previousAssetId))
-        .get()
+        .where(eq(productAssets.id, previousAssetId)).limit(1))[0]
       if (previousAsset) {
         await c.env.CUSTOMIZATION_ASSETS.delete(previousAsset.objectKey)
         await db.delete(productAssets).where(eq(productAssets.id, previousAsset.id))

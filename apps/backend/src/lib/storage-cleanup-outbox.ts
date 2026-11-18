@@ -26,7 +26,7 @@ export async function processStorageCleanupJobs(env: AppBindings) {
 
   for (const job of jobs) {
     const leaseToken = crypto.randomUUID()
-    const claimed = await db
+    const claimed = (await db
       .update(storageCleanupJobs)
       .set({ leaseToken, leaseExpiresAt: outboxLeaseExpiresAt() })
       .where(and(
@@ -34,8 +34,7 @@ export async function processStorageCleanupJobs(env: AppBindings) {
         isNull(storageCleanupJobs.completedAt),
         or(isNull(storageCleanupJobs.leaseExpiresAt), lte(storageCleanupJobs.leaseExpiresAt, outboxNow())),
       ))
-      .returning({ id: storageCleanupJobs.id })
-      .get()
+      .returning({ id: storageCleanupJobs.id }))[0]
     if (!claimed) continue
 
     try {

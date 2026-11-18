@@ -106,16 +106,14 @@ const ensureUniqueHandle = async (
     const candidate = suffix === 0 ? base : `${base}-${suffix}`;
     const existing =
       kind === "product_collection"
-        ? await db
+        ? (await db
             .select({ id: productCollections.id })
             .from(productCollections)
-            .where(eq(productCollections.handle, candidate))
-            .get()
-        : await db
+            .where(eq(productCollections.handle, candidate)).limit(1))[0]
+        : (await db
             .select({ id: productCategories.id })
             .from(productCategories)
-            .where(eq(productCategories.handle, candidate))
-            .get();
+            .where(eq(productCategories.handle, candidate)).limit(1))[0];
 
     if (!existing) {
       return candidate;
@@ -165,7 +163,7 @@ export const productMetadataRoute = new Hono<AppEnv>()
       parsed.output.handle ?? parsed.output.title.vi,
       "product_collection",
     );
-    const item = await db
+    const item = (await db
       .insert(productCollections)
       .values({
         title: parsed.output.title.vi,
@@ -173,8 +171,7 @@ export const productMetadataRoute = new Hono<AppEnv>()
         imageUrl: parsed.output.imageUrl,
         visibility: parsed.output.visibility,
       })
-      .returning()
-      .get();
+      .returning())[0];
 
     await upsertTranslations(
       db,
@@ -202,11 +199,10 @@ export const productMetadataRoute = new Hono<AppEnv>()
     }
 
     const db = getDb(c.env);
-    const existing = await db
+    const existing = (await db
       .select()
       .from(productCollections)
-      .where(eq(productCollections.id, id))
-      .get();
+      .where(eq(productCollections.id, id)).limit(1))[0];
 
     if (!existing) {
       return jsonError(c, 404, "Collection not found");
@@ -235,12 +231,11 @@ export const productMetadataRoute = new Hono<AppEnv>()
     let item = existing;
 
     if (Object.keys(updates).length > 0) {
-      item = await db
+      item = (await db
         .update(productCollections)
         .set(updates)
         .where(eq(productCollections.id, id))
-        .returning()
-        .get();
+        .returning())[0];
     }
 
     if (parsed.output.title !== undefined) {
@@ -280,11 +275,10 @@ export const productMetadataRoute = new Hono<AppEnv>()
     const id = idParam.output.id;
 
     const db = getDb(c.env);
-    const existing = await db
+    const existing = (await db
       .select({ id: productCollections.id })
       .from(productCollections)
-      .where(eq(productCollections.id, id))
-      .get();
+      .where(eq(productCollections.id, id)).limit(1))[0];
 
     if (!existing) {
       return jsonError(c, 404, "Collection not found");
@@ -292,8 +286,7 @@ export const productMetadataRoute = new Hono<AppEnv>()
 
     await db
       .delete(productCollections)
-      .where(eq(productCollections.id, id))
-      .run();
+      .where(eq(productCollections.id, id));
 
     return new Response(null, { status: 204 });
   })
@@ -343,7 +336,7 @@ export const productMetadataRoute = new Hono<AppEnv>()
       parsed.output.handle ?? parsed.output.name.vi,
       "product_category",
     );
-    const item = await db
+    const item = (await db
       .insert(productCategories)
       .values({
         name: parsed.output.name.vi,
@@ -354,8 +347,7 @@ export const productMetadataRoute = new Hono<AppEnv>()
         imageUrl: parsed.output.imageUrl,
         visibility: parsed.output.visibility,
       })
-      .returning()
-      .get();
+      .returning())[0];
 
     await upsertTranslations(
       db,
@@ -383,14 +375,14 @@ export const productMetadataRoute = new Hono<AppEnv>()
     }
 
     const db = getDb(c.env);
-    const statements = parsed.output.categories.map((cat) =>
-      db
-        .update(productCategories)
-        .set({ position: cat.position })
-        .where(eq(productCategories.id, cat.id)),
-    );
-
-    await db.batch(statements as any);
+    await db.transaction(async (tx) => {
+      for (const cat of parsed.output.categories) {
+        await tx
+          .update(productCategories)
+          .set({ position: cat.position })
+          .where(eq(productCategories.id, cat.id));
+      }
+    });
     return c.json({ success: true }, 200);
   })
   .put("/categories/:id", async (c) => {
@@ -406,11 +398,10 @@ export const productMetadataRoute = new Hono<AppEnv>()
     }
 
     const db = getDb(c.env);
-    const existing = await db
+    const existing = (await db
       .select()
       .from(productCategories)
-      .where(eq(productCategories.id, id))
-      .get();
+      .where(eq(productCategories.id, id)).limit(1))[0];
 
     if (!existing) {
       return jsonError(c, 404, "Category not found");
@@ -457,12 +448,11 @@ export const productMetadataRoute = new Hono<AppEnv>()
     let item = existing;
 
     if (Object.keys(updates).length > 0) {
-      item = await db
+      item = (await db
         .update(productCategories)
         .set(updates)
         .where(eq(productCategories.id, id))
-        .returning()
-        .get();
+        .returning())[0];
     }
 
     if (parsed.output.name !== undefined) {
@@ -510,11 +500,10 @@ export const productMetadataRoute = new Hono<AppEnv>()
     const id = idParam.output.id;
 
     const db = getDb(c.env);
-    const existing = await db
+    const existing = (await db
       .select({ id: productCategories.id, handle: productCategories.handle })
       .from(productCategories)
-      .where(eq(productCategories.id, id))
-      .get();
+      .where(eq(productCategories.id, id)).limit(1))[0];
 
     if (!existing) {
       return jsonError(c, 404, "Category not found");
@@ -526,8 +515,7 @@ export const productMetadataRoute = new Hono<AppEnv>()
 
     await db
       .delete(productCategories)
-      .where(eq(productCategories.id, id))
-      .run();
+      .where(eq(productCategories.id, id));
 
     return new Response(null, { status: 204 });
   });
@@ -558,11 +546,10 @@ productMetadataRoute.post("/collections/:id/products", async (c) => {
   const { addProductIds, removeProductIds } = parsed.output;
   const db = getDb(c.env);
 
-  const existing = await db
+  const existing = (await db
     .select({ id: productCollections.id })
     .from(productCollections)
-    .where(eq(productCollections.id, id))
-    .get();
+    .where(eq(productCollections.id, id)).limit(1))[0];
 
   if (!existing) {
     return jsonError(c, 404, "Collection not found");
@@ -576,8 +563,7 @@ productMetadataRoute.post("/collections/:id/products", async (c) => {
     await db
       .insert(productCollectionLinks)
       .values(values)
-      .onConflictDoNothing()
-      .run();
+      .onConflictDoNothing();
   }
 
   if (removeProductIds && removeProductIds.length > 0) {
@@ -588,8 +574,7 @@ productMetadataRoute.post("/collections/:id/products", async (c) => {
           eq(productCollectionLinks.collectionId, id),
           inArray(productCollectionLinks.productId, removeProductIds),
         ),
-      )
-      .run();
+      );
   }
 
   return c.json({ success: true }, 200);
@@ -610,11 +595,10 @@ productMetadataRoute.post("/categories/:id/products", async (c) => {
   const { addProductIds, removeProductIds } = parsed.output;
   const db = getDb(c.env);
 
-  const existing = await db
+  const existing = (await db
     .select({ id: productCategories.id })
     .from(productCategories)
-    .where(eq(productCategories.id, id))
-    .get();
+    .where(eq(productCategories.id, id)).limit(1))[0];
 
   if (!existing) {
     return jsonError(c, 404, "Category not found");
@@ -628,8 +612,7 @@ productMetadataRoute.post("/categories/:id/products", async (c) => {
     await db
       .insert(productCategoryLinks)
       .values(values)
-      .onConflictDoNothing()
-      .run();
+      .onConflictDoNothing();
   }
 
   if (removeProductIds && removeProductIds.length > 0) {
@@ -640,8 +623,7 @@ productMetadataRoute.post("/categories/:id/products", async (c) => {
           eq(productCategoryLinks.categoryId, id),
           inArray(productCategoryLinks.productId, removeProductIds),
         ),
-      )
-      .run();
+      );
   }
 
   return c.json({ success: true }, 200);

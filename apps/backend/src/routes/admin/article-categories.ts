@@ -35,8 +35,7 @@ export const adminArticleCategoriesRoute = new Hono<AppEnv>()
         eq(articleCategories.id, articleCategoryLinks.categoryId),
       )
       .leftJoin(articles, eq(articleCategoryLinks.articleId, articles.id))
-      .orderBy(asc(articleCategories.displayOrder), asc(articleCategories.name))
-      .all();
+      .orderBy(asc(articleCategories.displayOrder), asc(articleCategories.name));
 
     const counts = new Map<string, number>();
     for (const row of rows) {
