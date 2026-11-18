@@ -54,7 +54,7 @@ const orderRow = {
 };
 
 function mockOrder(row: unknown) {
-  const chain: any = { from: () => chain, where: () => chain, get: async () => row };
+  const chain: any = { from: () => chain, where: () => chain, limit: async () => (row ? [row] : []) };
   vi.mocked(getDb).mockReturnValue({ select: () => chain } as never);
 }
 

@@ -4,7 +4,7 @@ import {
 } from '@trophy/customization'
 import { and, eq, inArray } from 'drizzle-orm'
 import { Hono, type Context } from 'hono'
-import { getDb } from '../../db/client'
+import { getDb, type DbExecutor } from '../../db/client'
 import {
   catalogTranslations,
   productAssets,
@@ -405,9 +405,12 @@ for (const statement of [
           inArray(catalogTranslations.ownerType, ['customization_form_field', 'customization_layer']),
           inArray(catalogTranslations.ownerKey, obsoleteTranslationKeys),
         ))] : []),
-        ...(!linkedCategory ? [db.insert(productCategoryLinks).values({ productId: product.id, categoryId: category.id })] : []),
-        ...(previousAssets.length > 0 ? [db.insert(storageCleanupJobs).values(storageCleanupJobValues(previousAssets.map((asset) => asset.objectKey)))] : []),
-      ] as any)
+        ...(!linkedCategory ? [tx.insert(productCategoryLinks).values({ productId: product.id, categoryId: category.id })] : []),
+        ...(previousAssets.length > 0 ? [tx.insert(storageCleanupJobs).values(storageCleanupJobValues(previousAssets.map((asset) => asset.objectKey)))] : []),
+      ]) {
+        await statement
+      }
+      })
     } catch (error) {
       try {
         await db.update(products).set(releaseCustomizationOperation()).where(

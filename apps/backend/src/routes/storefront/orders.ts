@@ -1007,11 +1007,11 @@ export const storefrontOrdersRoute = new Hono<AppEnv>()
     if (!access.ok) return access.response;
 
     const db = getDb(c.env);
-    let order = await db
+    let [order] = await db
       .select()
       .from(orders)
       .where(eq(orders.orderNumber, access.orderNumber))
-      .get();
+      .limit(1);
     if (!order) return jsonError(c, 404, "Payment instructions not found");
 
     // Lazy retry: a failed / not-yet-configured BankHub init is attempted once per request.
@@ -1048,7 +1048,7 @@ export const storefrontOrdersRoute = new Hono<AppEnv>()
     const access = await verifyPaymentAccessQuery(c);
     if (!access.ok) return access.response;
 
-    const order = await getDb(c.env)
+    const [order] = await getDb(c.env)
       .select({
         paymentStatus: orders.paymentStatus,
         paidAmount: orders.paidAmount,
@@ -1057,7 +1057,7 @@ export const storefrontOrdersRoute = new Hono<AppEnv>()
       })
       .from(orders)
       .where(eq(orders.orderNumber, access.orderNumber))
-      .get();
+      .limit(1);
     if (!order) return jsonError(c, 404, "Payment status not found");
 
     return c.json(

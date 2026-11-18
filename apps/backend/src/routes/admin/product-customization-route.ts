@@ -4,7 +4,7 @@ import {
 } from '@trophy/customization'
 import { and, eq } from 'drizzle-orm'
 import { Hono } from 'hono'
-import { getDb, type DbExecutor } from '../../db/client'
+import { getDb } from '../../db/client'
 import {
   productCategoryLinks,
   productCustomizations,
@@ -61,18 +61,19 @@ export const productCustomizationRoute = new Hono<AppEnv>()
     if (!await claimProductRevision(db, product.id, product.updatedAt)) {
       return jsonError(c, 409, 'Product changed while this form was open. Reload and review the latest state.')
     }
-    await db.batch([
-      ...customizationTranslationStatements(db, translationWrites),
-      ...(!linkedCategory ? [db.insert(productCategoryLinks).values({ productId: product.id, categoryId: category.id })] : []),
-      db.update(productCustomizations).set({
-        layersJson: JSON.stringify(parsed.output.layers),
-        formFieldsJson: JSON.stringify(parsed.output.formFields),
-        updatedAt: nowIso(),
-      }).where(eq(productCustomizations.productId, product.id)),
-      tx.update(products).set({ updatedAt: nowIso() }).where(eq(products.id, product.id)),
-    ]) {
-await statement
-}
-})
+    await db.transaction(async (tx) => {
+      for (const statement of [
+        ...customizationTranslationStatements(tx, translationWrites),
+        ...(!linkedCategory ? [tx.insert(productCategoryLinks).values({ productId: product.id, categoryId: category.id })] : []),
+        tx.update(productCustomizations).set({
+          layersJson: JSON.stringify(parsed.output.layers),
+          formFieldsJson: JSON.stringify(parsed.output.formFields),
+          updatedAt: nowIso(),
+        }).where(eq(productCustomizations.productId, product.id)),
+        tx.update(products).set({ updatedAt: nowIso() }).where(eq(products.id, product.id)),
+      ]) {
+        await statement
+      }
+    })
     return c.json({ item: await readProduct(c, db, product.id) }, 200)
   })

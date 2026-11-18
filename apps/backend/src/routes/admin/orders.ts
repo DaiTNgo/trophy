@@ -301,8 +301,8 @@ export const adminOrdersRoute = new Hono<AppEnv>()
     if (!parsed.success) return parsed.response;
 
     const db = getDb(c.env);
-    const existingOrder = await db.select().from(orders)
-      .where(eq(orders.orderNumber, parsed.output.orderNumber)).get();
+    const [existingOrder] = await db.select().from(orders)
+      .where(eq(orders.orderNumber, parsed.output.orderNumber)).limit(1);
     if (!existingOrder) return c.json({ error: "Order not found" }, 404);
     if (existingOrder.paymentMethod !== "bank_transfer") {
       return c.json({ error: "Only bank-transfer orders use BankHub" }, 409);

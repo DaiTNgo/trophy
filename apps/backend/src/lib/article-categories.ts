@@ -22,8 +22,7 @@ export async function loadArticleCategoryTags(db: Database, articleIds: string[]
       articleIds.length === 1
         ? eq(articleCategoryLinks.articleId, articleIds[0])
         : inArray(articleCategoryLinks.articleId, articleIds),
-    )
-    .all();
+    );
 
   for (const { articleId, ...tag } of links) {
     const tags = tagsByArticle.get(articleId) ?? [];

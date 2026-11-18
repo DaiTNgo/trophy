@@ -11,11 +11,11 @@ async function findOrderAsset(c: Context<AppEnv>) {
   const params = parseParams(c, assetParamsSchema);
   if (!params.success) return { ok: false as const, response: params.response };
 
-  const asset = await getDb(c.env)
+  const [asset] = await getDb(c.env)
     .select()
     .from(orderItemMediaTransferAssets)
     .where(eq(orderItemMediaTransferAssets.id, params.output.id))
-    .get();
+    .limit(1);
   if (!asset) return { ok: false as const, response: jsonError(c, 404, "Order asset not found") };
 
   return { ok: true as const, asset };

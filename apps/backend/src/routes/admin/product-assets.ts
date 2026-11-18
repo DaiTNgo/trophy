@@ -44,7 +44,7 @@ async function deleteOwnedProductAsset(c: Context<AppEnv>) {
     }
 
     const db = getDb(c.env);
-    const asset = await db
+    const [asset] = await db
       .select()
       .from(productAssets)
       .where(
@@ -53,7 +53,7 @@ async function deleteOwnedProductAsset(c: Context<AppEnv>) {
           eq(productAssets.ownerKey, session.userId),
         ),
       )
-      .get();
+      .limit(1);
 
     if (!asset) {
       return jsonError(c, 404, "Product asset not found");

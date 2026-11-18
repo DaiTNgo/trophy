@@ -11,11 +11,11 @@ async function findCustomizationAsset(c: Context<AppEnv>) {
   const params = parseParams(c, assetParamsSchema);
   if (!params.success) return { ok: false as const, response: params.response };
 
-  const asset = await getDb(c.env)
+  const [asset] = await getDb(c.env)
     .select()
     .from(customizationAssets)
     .where(eq(customizationAssets.id, params.output.id))
-    .get();
+    .limit(1);
   return { ok: true as const, asset };
 }
 

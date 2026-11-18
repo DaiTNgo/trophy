@@ -13,7 +13,6 @@ import { initializeBankhubForOrder } from "../../lib/bankhub-payments";
 import { adminRoute } from "./index";
 
 function createMockDb() {
-  const getQueue: unknown[] = [];
   const selectQueue: unknown[] = [];
   const chain = (): any => {
     const c: any = {
@@ -21,12 +20,11 @@ function createMockDb() {
       where: () => c,
       orderBy: () => c,
       limit: () => c,
-      get: async () => getQueue.shift() ?? null,
       then: (resolve: any, reject: any) => Promise.resolve(selectQueue.shift() ?? []).then(resolve, reject),
     };
     return c;
   };
-  return { getQueue, selectQueue, select: vi.fn(chain) };
+  return { selectQueue, select: vi.fn(chain) };
 }
 
 const orderRow = {
@@ -95,7 +93,7 @@ describe("admin order BankHub payment", () => {
   });
 
   it("shows received transfers with the paid amount on the order detail", async () => {
-    db.getQueue.push(orderRow);
+    db.selectQueue.push([orderRow]);
     db.selectQueue.push([], [transactionRow("JP2", 150000), transactionRow("JP1", 100000)]);
 
     const res = await adminRoute.request("/orders/123");
@@ -118,7 +116,7 @@ describe("admin order BankHub payment", () => {
 
   it("re-initializes BankHub for a pending bank-transfer order", async () => {
     const failed = { ...orderRow, bankhubStatus: "failed", paidAmount: 0, paidAt: null };
-    db.getQueue.push(failed, { ...failed, bankhubStatus: "initialized" });
+    db.selectQueue.push([failed], [{ ...failed, bankhubStatus: "initialized" }]);
 
     const res = await adminRoute.request("/orders/123/bankhub/initialize", { method: "POST" });
     const body = (await res.json()) as any;
@@ -129,7 +127,7 @@ describe("admin order BankHub payment", () => {
   });
 
   it("refuses to re-initialize a paid order", async () => {
-    db.getQueue.push({ ...orderRow, paymentStatus: "paid" });
+    db.selectQueue.push([{ ...orderRow, paymentStatus: "paid" }]);
 
     const res = await adminRoute.request("/orders/123/bankhub/initialize", { method: "POST" });
 
@@ -138,7 +136,7 @@ describe("admin order BankHub payment", () => {
   });
 
   it("refuses to re-initialize a cash-on-delivery order", async () => {
-    db.getQueue.push({ ...orderRow, paymentStatus: "pending", paymentMethod: "cash_on_delivery" });
+    db.selectQueue.push([{ ...orderRow, paymentStatus: "pending", paymentMethod: "cash_on_delivery" }]);
 
     const res = await adminRoute.request("/orders/123/bankhub/initialize", { method: "POST" });
 

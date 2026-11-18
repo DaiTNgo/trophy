@@ -27,11 +27,11 @@ const EMPTY_SETTINGS: StoredBankhubSettings = {
 };
 
 export async function loadBankhubSettings(db: Database): Promise<StoredBankhubSettings> {
-  const row = await db
+  const [row] = await db
     .select()
     .from(bankhubSettings)
     .where(eq(bankhubSettings.id, SETTINGS_ID))
-    .get();
+    .limit(1);
   if (!row) return EMPTY_SETTINGS;
   return {
     enabled: row.enabled,
