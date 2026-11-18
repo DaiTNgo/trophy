@@ -8,6 +8,12 @@ vi.mock("../../db/client", () => ({
 import { getDb } from "../../db/client";
 import { buildListingItem, matchesSearchQuery, normalizeSearchText, sanitizeShopperCustomization, storefrontProductsRoute } from "./products";
 
+// A `.limit(1)` single-row lookup resolves to an array of at most one row.
+function takeSingleRow(queue: unknown[]) {
+  const row = queue.shift() ?? null;
+  return row === null ? [] : [row];
+}
+
 describe("storefront search normalization", () => {
   it("matches Vietnamese text regardless of accents and case", () => {
     expect(normalizeSearchText("ÁO KHOÁC")).toBe("ao khoac");
@@ -399,13 +405,12 @@ describe("GET /:handle customization locale resolution", () => {
       from: vi.fn(() => chain),
       where: vi.fn(() => chain),
       orderBy: vi.fn(() => chain),
-      limit: vi.fn(() => chain),
+      limit: vi.fn((count?: number) => count === 1 ? Promise.resolve(takeSingleRow(getQueue)) : chain),
       offset: vi.fn(() => chain),
       innerJoin: vi.fn(() => chain),
       leftJoin: vi.fn(() => chain),
       returning: vi.fn(() => chain),
       values: vi.fn(() => chain),
-      get: vi.fn(async () => getQueue.shift() ?? null),
       then: (
         resolve: (value: unknown) => unknown,
         reject?: (reason: unknown) => unknown,
@@ -539,14 +544,13 @@ describe("GET /:handle admin-authored product section content", () => {
           from: vi.fn(() => chain),
           where: vi.fn(() => chain),
           orderBy: vi.fn(() => chain),
-          limit: vi.fn(() => chain),
+          limit: vi.fn((count?: number) => count === 1 ? Promise.resolve(takeSingleRow(getQueue)) : chain),
           offset: vi.fn(() => chain),
           innerJoin: vi.fn(() => chain),
           leftJoin: vi.fn(() => chain),
           returning: vi.fn(() => chain),
           values: vi.fn(() => chain),
-          get: vi.fn(async () => getQueue.shift() ?? null),
-          then: (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) =>
+              then: (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) =>
             Promise.resolve(selectQueue.shift() ?? []).then(resolve, reject),
         };
         return chain;
@@ -584,7 +588,7 @@ describe("GET /:handle admin-authored product section content", () => {
     for (let i = 0; i < 7; i += 1) {
       db.selectQueue.push([]);
     }
-    // customizationRow (get) — no customization configured
+    // customizationRow (limit(1)) — no customization configured
     db.getQueue.push(null);
   }
 

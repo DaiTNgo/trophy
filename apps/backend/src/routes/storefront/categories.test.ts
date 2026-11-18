@@ -41,7 +41,6 @@ function createQueuedDb(results: unknown[]) {
     orderBy: vi.fn(() => chain),
     limit: vi.fn(() => chain),
     offset: vi.fn(() => Promise.resolve(queue.shift())),
-    get: vi.fn(() => Promise.resolve(queue.shift())),
     then: vi.fn((resolve, reject) =>
       Promise.resolve(queue.shift()).then(resolve, reject),
     ),
@@ -92,7 +91,7 @@ describe("GET /api/storefront/categories/:handle/products", () => {
   });
 
   it("returns 404 when a category is not found", async () => {
-    const queuedDb = createQueuedDb([undefined]);
+    const queuedDb = createQueuedDb([[]]);
     (dbClient.getDb as any).mockReturnValue(queuedDb);
 
     const res = await storefrontCategoriesRoute.request("/non-existent/products");
@@ -133,10 +132,10 @@ describe("GET /api/storefront/categories/:handle/products", () => {
     const customizationList = [{ productId: 101, enabled: true }];
 
     const queuedDb = createQueuedDb([
-      categoryRecord, // category lookup
+      [categoryRecord], // category lookup
       availableCollections, // available collections query
       items, // products list
-      totalCount, // total count
+      [totalCount], // total count
       categoryLinks, // category rows
       variantList, // variant rows
       customizationList, // customization rows

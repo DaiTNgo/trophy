@@ -18,7 +18,10 @@ function createMockDb() {
   const chain: any = {
     from: vi.fn(() => chain),
     where: vi.fn(() => chain),
-    get: vi.fn(async () => getQueue.shift() ?? null),
+    limit: vi.fn(async () => {
+      const row = getQueue.shift()
+      return row ? [row] : []
+    }),
     then: (resolve: (value: unknown) => unknown, reject?: (error: unknown) => unknown) =>
       Promise.resolve(selectQueue.shift() ?? []).then(resolve, reject),
   };

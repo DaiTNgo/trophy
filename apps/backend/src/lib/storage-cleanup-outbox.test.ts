@@ -18,8 +18,7 @@ function createDb(jobs: Array<{ id: string; objectKey: string; attempts: number 
       return updateChain
     }),
     where: vi.fn(() => updateChain),
-    returning: vi.fn(() => updateChain),
-    get: vi.fn(async () => claimed ? { id: 'job-1' } : null),
+    returning: vi.fn(async () => claimed ? [{ id: 'job-1' }] : []),
   }
   return {
     updates,

@@ -14,7 +14,10 @@ function createMockDb() {
     from: vi.fn(() => chain),
     innerJoin: vi.fn(() => chain),
     where: vi.fn(() => chain),
-    get: vi.fn(async () => getQueue.shift() ?? null),
+    limit: vi.fn(async () => {
+      const row = getQueue.shift();
+      return row ? [row] : [];
+    }),
   };
 
   return { db: chain, getQueue };

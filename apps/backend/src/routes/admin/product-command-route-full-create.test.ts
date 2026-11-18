@@ -39,18 +39,23 @@ type VariantInput = {
 
 function createDb({ failThumbnailUpdate = false } = {}) {
   const updates: Array<Record<string, unknown>> = []
+  const insertedValues: unknown[] = []
+  let lastInsertValues: unknown
   const insertChain: any = {
-    values: vi.fn(() => insertChain),
+    values: vi.fn((values: unknown) => {
+      lastInsertValues = values
+      insertedValues.push(values)
+      return insertChain
+    }),
     returning: vi.fn(() => insertChain),
     onConflictDoUpdate: vi.fn(() => insertChain),
-    get: vi.fn(async () => ({ id: 71 })),
-    then: (resolve: (value: unknown) => unknown) => Promise.resolve([]).then(resolve),
+    then: (resolve: (value: unknown) => unknown) => Promise.resolve(Array.isArray(lastInsertValues) ? lastInsertValues.map((_, index) => ({ id: 71 + index })) : [{ id: 71 }]).then(resolve),
   }
   const selectChain: any = {
     from: vi.fn(() => selectChain),
     where: vi.fn(() => selectChain),
     orderBy: vi.fn(() => selectChain),
-    get: vi.fn(async () => null),
+    limit: vi.fn(() => selectChain),
     then: (resolve: (value: unknown) => unknown) => Promise.resolve([]).then(resolve),
   }
   const updateChain: any = {
@@ -74,7 +79,14 @@ function createDb({ failThumbnailUpdate = false } = {}) {
       delete: vi.fn(() => ({ where: vi.fn(async () => undefined) })),
     },
     updates,
+    insertedValues,
   }
+}
+
+// Full-create re-keys every uploaded media with a fresh asset id, so resolve the persisted id by file name.
+function persistedAssetId(insertedValues: unknown[], fileName: string) {
+  const row = insertedValues.flat().find((value) => (value as { fileName?: string })?.fileName === fileName) as { id: string } | undefined
+  return row?.id
 }
 
 function media(id: string) {
@@ -126,25 +138,25 @@ describe('admin full-create initial product thumbnail', () => {
   })
 
   it('references customization media before gallery media', async () => {
-    const { db, updates } = createDb()
+    const { db, updates, insertedValues } = createDb()
     vi.mocked(getDb).mockReturnValue(db as never)
     queueFullCreate([{ title: 'First', media: [{ mediaId: 'gallery-first' }], customizationMedia: { mediaId: 'background-first' } }])
 
     const response = await productCommandRoute.request('/full-create', { method: 'POST' }, { CUSTOMIZATION_ASSETS: { put: vi.fn() } } as never)
 
     expect(response.status, await response.text()).toBe(201)
-    expect(updates).toContainEqual(expect.objectContaining({ thumbnailAssetId: 'background-first' }))
+    expect(updates).toContainEqual(expect.objectContaining({ thumbnailAssetId: persistedAssetId(insertedValues, 'background-first.png') }))
   })
 
   it('references the first gallery media when the first variant has no customization media', async () => {
-    const { db, updates } = createDb()
+    const { db, updates, insertedValues } = createDb()
     vi.mocked(getDb).mockReturnValue(db as never)
     queueFullCreate([{ title: 'First', media: [{ mediaId: 'gallery-first' }, { mediaId: 'gallery-second' }] }])
 
     const response = await productCommandRoute.request('/full-create', { method: 'POST' }, { CUSTOMIZATION_ASSETS: { put: vi.fn() } } as never)
 
     expect(response.status, await response.text()).toBe(201)
-    expect(updates).toContainEqual(expect.objectContaining({ thumbnailAssetId: 'gallery-first' }))
+    expect(updates).toContainEqual(expect.objectContaining({ thumbnailAssetId: persistedAssetId(insertedValues, 'gallery-first.png') }))
   })
 
   it('creates the product without a thumbnail when no variant media exists', async () => {
@@ -159,7 +171,7 @@ describe('admin full-create initial product thumbnail', () => {
   })
 
   it('keeps full-create successful when thumbnail assignment fails', async () => {
-    const { db } = createDb({ failThumbnailUpdate: true })
+    const { db, insertedValues } = createDb({ failThumbnailUpdate: true })
     vi.mocked(getDb).mockReturnValue(db as never)
     queueFullCreate([{ title: 'First', media: [{ mediaId: 'gallery-first' }] }])
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
@@ -167,7 +179,7 @@ describe('admin full-create initial product thumbnail', () => {
     const response = await productCommandRoute.request('/full-create', { method: 'POST' }, { CUSTOMIZATION_ASSETS: { put: vi.fn() } } as never)
 
     expect(response.status).toBe(201)
-    expect(error).toHaveBeenCalledWith('initial product thumbnail assignment failed', expect.objectContaining({ productId: 71, assetId: 'gallery-first' }))
+    expect(error).toHaveBeenCalledWith('initial product thumbnail assignment failed', expect.objectContaining({ productId: 71, assetId: persistedAssetId(insertedValues, 'gallery-first.png') }))
   })
 
   it('returns 400 when parseFullCreateMultipart rejects media with missing dimensions', async () => {

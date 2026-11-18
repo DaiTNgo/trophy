@@ -21,7 +21,7 @@ function createMockDb() {
     select: vi.fn(() => ({
       from: vi.fn(() => ({
         where: vi.fn(() => ({
-          get: vi.fn(async () => db.asset),
+          limit: vi.fn(async () => (db.asset ? [db.asset] : [])),
         })),
       })),
     })),

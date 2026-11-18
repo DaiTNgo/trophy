@@ -35,7 +35,11 @@ function createQueryChain({
       mutations.push(value);
       return chain;
     }),
-    get: vi.fn(async () => getQueue.shift() ?? null),
+    limit: vi.fn((count?: number) => {
+      if (count !== 1) return chain;
+      const row = getQueue.shift() ?? null;
+      return Promise.resolve(row === null ? [] : [row]);
+    }),
     then: (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) =>
       Promise.resolve(selectQueue.shift() ?? []).then(resolve, reject),
   };
@@ -56,7 +60,7 @@ function createMockDb() {
     update: vi.fn(() => createQueryChain({ getQueue, selectQueue, mutations })),
     delete: vi.fn(() => createQueryChain({ getQueue, selectQueue, mutations })),
     insert: vi.fn(() => createQueryChain({ getQueue, selectQueue, mutations })),
-    batch: vi.fn(async () => []),
+    transaction: vi.fn(async (callback: (tx: unknown) => Promise<unknown>) => callback(db)),
   };
 
   return db;
@@ -546,7 +550,7 @@ describe("admin orders routes", () => {
     expect(res.status).toBe(200);
     await expect(res.json()).resolves.toEqual({ deleted: true });
     expect(vi.mocked(deleteMisaSaleOrders)).not.toHaveBeenCalled();
-    expect(db.batch).toHaveBeenCalledTimes(1);
+    expect(db.transaction).toHaveBeenCalledTimes(1);
   });
 
   it("requires a super-admin to purge an order", async () => {
@@ -559,7 +563,7 @@ describe("admin orders routes", () => {
     }, {} as never);
 
     expect(res.status).toBe(403);
-    expect(db.batch).not.toHaveBeenCalled();
+    expect(db.transaction).not.toHaveBeenCalled();
   });
 
   it("deletes the MISA SaleOrder before purging a synced abandoned order", async () => {
@@ -582,7 +586,7 @@ describe("admin orders routes", () => {
 
     expect(res.status).toBe(200);
     expect(vi.mocked(deleteMisaSaleOrders)).toHaveBeenCalledWith(expect.anything(), [123]);
-    expect(db.batch).toHaveBeenCalledTimes(1);
+    expect(db.transaction).toHaveBeenCalledTimes(1);
   });
 
   it("treats an absent MISA SaleOrder as an idempotent purge", async () => {
@@ -595,7 +599,7 @@ describe("admin orders routes", () => {
     const res = await adminRoute.request("/orders/ORD-5", { method: "DELETE", headers: { Authorization: "Bearer token-1" } }, {} as never);
 
     expect(res.status).toBe(200);
-    expect(db.batch).toHaveBeenCalledTimes(1);
+    expect(db.transaction).toHaveBeenCalledTimes(1);
   });
 
   it("preserves the local order when MISA deletion fails", async () => {
@@ -607,7 +611,7 @@ describe("admin orders routes", () => {
     const res = await adminRoute.request("/orders/ORD-5", { method: "DELETE", headers: { Authorization: "Bearer token-1" } }, {} as never);
 
     expect(res.status).toBe(502);
-    expect(db.batch).not.toHaveBeenCalled();
+    expect(db.transaction).not.toHaveBeenCalled();
   });
 
   it("marks an admin order item ready for production", async () => {

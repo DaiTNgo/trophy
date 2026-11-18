@@ -31,7 +31,7 @@ describe("assetsOrdersRoute", () => {
     db.select.mockReturnValue({
       from: vi.fn().mockReturnValue({
         where: vi.fn().mockReturnValue({
-          get: vi.fn().mockResolvedValue(null),
+          limit: vi.fn().mockResolvedValue([]),
         }),
       }),
     });
@@ -44,11 +44,11 @@ describe("assetsOrdersRoute", () => {
     db.select.mockReturnValue({
       from: vi.fn().mockReturnValue({
         where: vi.fn().mockReturnValue({
-          get: vi.fn().mockResolvedValue({
+          limit: vi.fn().mockResolvedValue([{
             id: VALID_UUID_1,
             targetObjectKey: `orders/1/items/1/background/test.webp`,
             sourceObjectKey: `catalog/1/variants/1/test.webp`,
-          }),
+          }]),
         }),
       }),
     });
@@ -71,11 +71,11 @@ describe("assetsOrdersRoute", () => {
     db.select.mockReturnValue({
       from: vi.fn().mockReturnValue({
         where: vi.fn().mockReturnValue({
-          get: vi.fn().mockResolvedValue({
+          limit: vi.fn().mockResolvedValue([{
             id: VALID_UUID_1,
             targetObjectKey: `orders/1/items/1/background/test.webp`,
             sourceObjectKey: `catalog/1/variants/1/test.webp`,
-          }),
+          }]),
         }),
       }),
     });
@@ -105,11 +105,11 @@ describe("assetsOrdersRoute", () => {
     db.select.mockReturnValue({
       from: vi.fn().mockReturnValue({
         where: vi.fn().mockReturnValue({
-          get: vi.fn().mockResolvedValue({
+          limit: vi.fn().mockResolvedValue([{
             id: VALID_UUID_1,
             targetObjectKey: `orders/1/items/1/background/test.webp`,
             sourceObjectKey: `catalog/1/variants/1/test.webp`,
-          }),
+          }]),
         }),
       }),
     });
@@ -138,12 +138,12 @@ describe("assetsOrdersRoute", () => {
     db.select.mockReturnValue({
       from: vi.fn().mockReturnValue({
         where: vi.fn().mockReturnValue({
-          get: vi.fn().mockResolvedValue({
+          limit: vi.fn().mockResolvedValue([{
             id: VALID_UUID_1,
             targetObjectKey: `orders/1/items/1/background/test.source.pdf`,
             targetPreviewObjectKey: `orders/1/items/1/background/test.preview.webp`,
             sourceObjectKey: `catalog/1/test.pdf`,
-          }),
+          }]),
         }),
       }),
     });

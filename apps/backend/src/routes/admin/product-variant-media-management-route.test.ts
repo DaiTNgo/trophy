@@ -53,11 +53,11 @@ describe('productVariantMediaManagementRoute customization-media/replace', () =>
       .mockResolvedValueOnce(mockProduct as never)
       .mockResolvedValueOnce({ ...mockProduct, variants: [updatedVariant] } as never)
 
-    const mockDb = {
+    const mockDb: any = {
       insert: vi.fn(() => ({ values: vi.fn(() => Promise.resolve()) })),
       delete: vi.fn(() => ({ where: vi.fn(() => Promise.resolve()) })),
-      select: vi.fn(() => ({ from: vi.fn(() => ({ where: vi.fn(() => ({ get: vi.fn(() => Promise.resolve(null)) })) })) })),
-      batch: vi.fn(() => Promise.resolve()),
+      select: vi.fn(() => ({ from: vi.fn(() => ({ where: vi.fn(() => ({ limit: vi.fn(() => Promise.resolve([])) })) })) })),
+      transaction: vi.fn(async (callback: (tx: unknown) => Promise<unknown>) => callback(mockDb)),
       update: vi.fn(() => ({ set: vi.fn(() => ({ where: vi.fn(() => Promise.resolve()) })) })),
     }
     vi.mocked(getDb).mockReturnValue(mockDb as never)

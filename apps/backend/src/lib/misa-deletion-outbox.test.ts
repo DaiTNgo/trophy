@@ -33,8 +33,7 @@ function createDb(jobs: Array<{ id: string; misaProductId: number; attempts: num
       return updateChain
     }),
     where: vi.fn(() => updateChain),
-    returning: vi.fn(() => updateChain),
-    get: vi.fn(async () => ({ id: 'job-1' })),
+    returning: vi.fn(async () => [{ id: 'job-1' }]),
   }
   return { updates, select: vi.fn(() => selectChain), update: vi.fn(() => updateChain) }
 }

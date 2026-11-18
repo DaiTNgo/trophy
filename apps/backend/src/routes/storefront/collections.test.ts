@@ -41,7 +41,6 @@ function createQueuedDb(results: unknown[]) {
     orderBy: vi.fn(() => chain),
     limit: vi.fn(() => chain),
     offset: vi.fn(() => Promise.resolve(queue.shift())),
-    get: vi.fn(() => Promise.resolve(queue.shift())),
     then: vi.fn((resolve, reject) =>
       Promise.resolve(queue.shift()).then(resolve, reject),
     ),
@@ -134,7 +133,7 @@ describe("GET /api/storefront/collections/:handle/products", () => {
   });
 
   it("returns 404 when a collection is not public", async () => {
-    const queuedDb = createQueuedDb([undefined]);
+    const queuedDb = createQueuedDb([[]]);
     (dbClient.getDb as any).mockReturnValue(queuedDb);
 
     const res = await storefrontCollectionsRoute.request("/hidden/products");
@@ -147,9 +146,9 @@ describe("GET /api/storefront/collections/:handle/products", () => {
 
   it("returns published non-customizable products when the virtual best-sellers collection is absent", async () => {
     const queuedDb = createQueuedDb([
-      undefined,
+      [],
       [{ id: 10 }, { id: 8 }],
-      { total: 4 },
+      [{ total: 4 }],
       [
         {
           id: 8,
@@ -166,7 +165,7 @@ describe("GET /api/storefront/collections/:handle/products", () => {
           status: "published",
         },
       ],
-      { total: 2 },
+      [{ total: 2 }],
       [],
       [],
       [
@@ -214,9 +213,9 @@ describe("GET /api/storefront/collections/:handle/products", () => {
 
   it("keeps curated, sales-ranked, and fallback products in the virtual best-sellers order", async () => {
     const queuedDb = createQueuedDb([
-      { id: 7 },
+      [{ id: 7 }],
       [{ id: 7 }, { id: 9 }, { id: 13 }],
-      { total: 3 },
+      [{ total: 3 }],
       [
         {
           id: 13,
@@ -240,7 +239,7 @@ describe("GET /api/storefront/collections/:handle/products", () => {
           status: "published",
         },
       ],
-      { total: 3 },
+      [{ total: 3 }],
       [],
       [
         {
@@ -292,9 +291,9 @@ describe("GET /api/storefront/collections/:handle/products", () => {
 
   it("leaves the best-seller thumbnail empty without an explicit Product Thumbnail", async () => {
     const queuedDb = createQueuedDb([
-      undefined,
+      [],
       [{ id: 10 }],
-      { total: 1 },
+      [{ total: 1 }],
       [
         {
           id: 10,
@@ -304,7 +303,7 @@ describe("GET /api/storefront/collections/:handle/products", () => {
           status: "published",
         },
       ],
-      { total: 1 },
+      [{ total: 1 }],
       [],
       [
         {
@@ -331,7 +330,7 @@ describe("GET /api/storefront/collections/:handle/products", () => {
   it("filters collection products by category and returns availableCategories dynamic facets", async () => {
     const queuedDb = createQueuedDb([
       // collection lookup
-      { id: 42, handle: "bong-da", visibility: "public" },
+      [{ id: 42, handle: "bong-da", visibility: "public" }],
       // availableCategories query
       [
         { id: 1, name: "Cúp", handle: "cup", position: 0 },
@@ -347,8 +346,8 @@ describe("GET /api/storefront/collections/:handle/products", () => {
           status: "published",
         },
       ],
-      // loadListingPage: total query (ends with .get)
-      { total: 1 },
+      // loadListingPage: total query (ends with .limit(1))
+      [{ total: 1 }],
       // categoryRows
       [{ productId: 101, categoryId: 1, name: "Cúp" }],
       // variantRows

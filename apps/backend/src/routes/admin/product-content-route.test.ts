@@ -10,13 +10,13 @@ import { productContentRoute } from './product-content-route'
 function createDb() {
   const updates: Array<Record<string, unknown>> = []
   const assetQueue: unknown[] = []
-  return {
+  const db: any = {
     updates,
     assetQueue,
     insert: vi.fn(() => ({ values: vi.fn(async () => undefined) })),
-    select: vi.fn(() => ({ from: vi.fn(() => ({ where: vi.fn(() => ({ get: vi.fn(async () => assetQueue.shift()) })) })) })),
+    select: vi.fn(() => ({ from: vi.fn(() => ({ where: vi.fn(() => ({ limit: vi.fn(async () => { const row = assetQueue.shift(); return row ? [row] : [] }) })) })) })),
     delete: vi.fn(() => ({ where: vi.fn(async () => undefined) })),
-    batch: vi.fn(async () => undefined),
+    transaction: vi.fn(async (callback: (tx: unknown) => Promise<unknown>) => callback(db)),
     update: vi.fn(() => ({
       set: vi.fn((values) => {
         updates.push(values)
@@ -24,6 +24,7 @@ function createDb() {
       }),
     })),
   }
+  return db
 }
 
 const product = {
@@ -95,7 +96,7 @@ describe('admin Listing Media route contract', () => {
 
     expect(response.status).toBe(200)
     expect(assets.delete).toHaveBeenCalledWith('catalog/products/7/media/image.webp')
-    expect(db.batch).toHaveBeenCalled()
+    expect(db.transaction).toHaveBeenCalled()
   })
 
   it('does not delete an asset owned by a Variant', async () => {

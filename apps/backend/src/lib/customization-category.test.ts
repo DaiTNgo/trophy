@@ -11,15 +11,13 @@ vi.mock('./catalog-translation', () => ({
 
 function createMockDb(existing: unknown, created: unknown) {
   const values = vi.fn(() => chain)
-  const get = vi.fn()
-    .mockResolvedValueOnce(existing)
-    .mockResolvedValueOnce(created)
+  const limit = vi.fn(async () => (existing ? [existing] : []))
   const chain: any = {
     from: vi.fn(() => chain),
     where: vi.fn(() => chain),
     values,
-    returning: vi.fn(() => chain),
-    get,
+    limit,
+    returning: vi.fn(async () => [created]),
   }
 
   return {

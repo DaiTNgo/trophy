@@ -27,6 +27,7 @@ function createQueryChain({
   mutations: MutationRecord[];
   kind?: MutationRecord["kind"];
 }) {
+  let singleRow = false;
   const chain: any = {
     from: vi.fn(() => chain),
     where: vi.fn(() => {
@@ -36,11 +37,13 @@ function createQueryChain({
     innerJoin: vi.fn(() => chain),
     leftJoin: vi.fn(() => chain),
     orderBy: vi.fn(() => chain),
-    limit: vi.fn(() => chain),
+    limit: vi.fn((n?: number) => {
+      if (n === 1) singleRow = true;
+      return chain;
+    }),
     offset: vi.fn(() => chain),
     returning: vi.fn(async () => returningQueue.shift() ?? []),
     onConflictDoUpdate: vi.fn(() => chain),
-    get: vi.fn(async () => getQueue.shift() ?? null),
     values: vi.fn((value: unknown) => {
       if (kind) mutations.push({ kind, values: value });
       return chain;
@@ -49,8 +52,17 @@ function createQueryChain({
       if (kind) mutations.push({ kind, set: value });
       return chain;
     }),
-    then: (resolve: (value: unknown) => unknown, reject?: (error: unknown) => unknown) =>
-      Promise.resolve(selectQueue.shift() ?? []).then(resolve, reject),
+    then: (resolve: (value: unknown) => unknown, reject?: (error: unknown) => unknown) => {
+      let result: unknown;
+      if (singleRow) {
+        const row = getQueue.shift();
+        result = row === null || row === undefined ? [] : [row];
+      } else {
+        result = selectQueue.shift() ?? [];
+      }
+      return Promise.resolve(result).then(resolve, reject);
+    },
+    catch: (reject: (error: unknown) => unknown) => Promise.resolve([]).catch(reject),
   };
 
   return chain;

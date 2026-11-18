@@ -87,7 +87,7 @@ describe("MISA client", () => {
     const orderQuery = {
       from: vi.fn().mockReturnThis(),
       where: vi.fn().mockReturnThis(),
-      get: vi.fn().mockResolvedValue(order),
+      limit: vi.fn().mockResolvedValue([order]),
     };
     const itemsQuery = {
       from: vi.fn().mockReturnThis(),
@@ -384,7 +384,7 @@ describe("MISA client", () => {
     const orderQuery = {
       from: vi.fn().mockReturnThis(),
       where: vi.fn().mockReturnThis(),
-      get: vi.fn().mockResolvedValue(order),
+      limit: vi.fn().mockResolvedValue([order]),
     };
     const itemsQuery = {
       from: vi.fn().mockReturnThis(),
@@ -501,7 +501,7 @@ describe("MISA client", () => {
     const orderQuery = {
       from: vi.fn().mockReturnThis(),
       where: vi.fn().mockReturnThis(),
-      get: vi.fn().mockResolvedValue(order),
+      limit: vi.fn().mockResolvedValue([order]),
     };
     const itemsQuery = {
       from: vi.fn().mockReturnThis(),
@@ -555,7 +555,7 @@ describe("MISA client", () => {
     const orderQuery = {
       from: vi.fn().mockReturnThis(),
       where: vi.fn().mockReturnThis(),
-      get: vi.fn().mockResolvedValue(order),
+      limit: vi.fn().mockResolvedValue([order]),
     };
     const itemsQuery = {
       from: vi.fn().mockReturnThis(),
@@ -715,7 +715,7 @@ describe("MISA client", () => {
     const orderQuery = {
       from: vi.fn().mockReturnThis(),
       where: vi.fn().mockReturnThis(),
-      get: vi.fn().mockResolvedValue(order),
+      limit: vi.fn().mockResolvedValue([order]),
     };
     const itemsQuery = {
       from: vi.fn().mockReturnThis(),

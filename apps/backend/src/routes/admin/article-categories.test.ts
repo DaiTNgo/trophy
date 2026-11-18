@@ -29,19 +29,30 @@ import { getDb } from "../../db/client";
 import { adminArticleCategoriesRoute } from "./article-categories";
 
 function createQueryChain({ getQueue, selectQueue }: { getQueue: unknown[]; selectQueue: unknown[] }) {
+  let singleRow = false;
   const chain: any = {
     from: vi.fn(() => chain),
     where: vi.fn(() => chain),
     innerJoin: vi.fn(() => chain),
     leftJoin: vi.fn(() => chain),
     orderBy: vi.fn(() => chain),
-    limit: vi.fn(() => chain),
+    limit: vi.fn((n?: number) => {
+      if (n === 1) singleRow = true;
+      return chain;
+    }),
     offset: vi.fn(() => chain),
-    get: vi.fn(async () => getQueue.shift() ?? null),
     values: vi.fn(() => chain),
     set: vi.fn(() => chain),
-    run: vi.fn(async () => {}),
-    all: vi.fn(async () => selectQueue.shift() ?? []),
+    then: (resolve: (value: unknown) => unknown, reject?: (error: unknown) => unknown) => {
+      let result: unknown;
+      if (singleRow) {
+        const row = getQueue.shift();
+        result = row === null || row === undefined ? [] : [row];
+      } else {
+        result = selectQueue.shift() ?? [];
+      }
+      return Promise.resolve(result).then(resolve, reject);
+    },
   };
   return chain;
 }

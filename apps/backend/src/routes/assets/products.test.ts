@@ -32,7 +32,7 @@ describe("assetsProductsRoute", () => {
     db.select.mockReturnValue({
       from: vi.fn().mockReturnValue({
         where: vi.fn().mockReturnValue({
-          get: vi.fn().mockResolvedValue(null),
+          limit: vi.fn().mockResolvedValue([]),
         }),
       }),
     });
@@ -45,11 +45,11 @@ describe("assetsProductsRoute", () => {
     db.select.mockReturnValue({
       from: vi.fn().mockReturnValue({
         where: vi.fn().mockReturnValue({
-          get: vi.fn().mockResolvedValue({
+          limit: vi.fn().mockResolvedValue([{
             id: VALID_UUID_1,
             objectKey: `catalog/1/assets/${VALID_UUID_1}.pdf`,
             previewObjectKey: `catalog/1/assets/${VALID_UUID_1}.webp`,
-          }),
+          }]),
         }),
       }),
     });
@@ -63,11 +63,11 @@ describe("assetsProductsRoute", () => {
     db.select.mockReturnValue({
       from: vi.fn().mockReturnValue({
         where: vi.fn().mockReturnValue({
-          get: vi.fn().mockResolvedValue({
+          limit: vi.fn().mockResolvedValue([{
             id: VALID_UUID_1,
             objectKey: `catalog/1/assets/${VALID_UUID_1}.pdf`,
             previewObjectKey: `catalog/1/assets/${VALID_UUID_1}.webp`,
-          }),
+          }]),
         }),
       }),
     });
@@ -96,12 +96,12 @@ describe("assetsProductsRoute", () => {
     db.select.mockReturnValue({
       from: vi.fn().mockReturnValue({
         where: vi.fn().mockReturnValue({
-          get: vi.fn().mockResolvedValue({
+          limit: vi.fn().mockResolvedValue([{
             id: VALID_UUID_1,
             fileName: "test.pdf",
             objectKey: `catalog/1/assets/${VALID_UUID_1}.pdf`,
             previewObjectKey: `catalog/1/assets/${VALID_UUID_1}.webp`,
-          }),
+          }]),
         }),
       }),
     });
@@ -131,11 +131,11 @@ describe("assetsProductsRoute", () => {
     db.select.mockReturnValue({
       from: vi.fn().mockReturnValue({
         where: vi.fn().mockReturnValue({
-          get: vi.fn().mockResolvedValue({
+          limit: vi.fn().mockResolvedValue([{
             id: VALID_UUID_1,
             objectKey: `catalog/1/assets/${VALID_UUID_1}.pdf`,
             previewObjectKey: `catalog/1/assets/${VALID_UUID_1}/preview.webp`,
-          }),
+          }]),
         }),
       }),
     });
@@ -165,11 +165,11 @@ describe("assetsProductsRoute", () => {
     db.select.mockReturnValue({
       from: vi.fn().mockReturnValue({
         where: vi.fn().mockReturnValue({
-          get: vi.fn().mockResolvedValue({
+          limit: vi.fn().mockResolvedValue([{
             id: VALID_UUID_2,
             objectKey: `catalog/1/assets/${VALID_UUID_2}.png`,
             previewObjectKey: null,
-          }),
+          }]),
         }),
       }),
     });

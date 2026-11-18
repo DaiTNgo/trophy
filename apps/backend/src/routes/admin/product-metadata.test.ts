@@ -30,12 +30,20 @@ function createQueryChain({
   mutations: MutationRecord[];
   kind?: MutationRecord["kind"];
 }) {
+  let singleRow = false;
   const chain: any = {
     from: vi.fn(() => chain),
     where: vi.fn(() => chain),
     orderBy: vi.fn(() => chain),
-    returning: vi.fn(() => chain),
-    get: vi.fn(async () => getQueue.shift() ?? null),
+    limit: vi.fn((n?: number) => {
+      if (n === 1) singleRow = true;
+      return chain;
+    }),
+    onConflictDoNothing: vi.fn(() => chain),
+    returning: vi.fn(() => {
+      singleRow = true;
+      return chain;
+    }),
     values: vi.fn((value: unknown) => {
       if (kind) mutations.push({ kind, values: value });
       return chain;
@@ -44,11 +52,19 @@ function createQueryChain({
       if (kind) mutations.push({ kind, set: value });
       return chain;
     }),
-    run: vi.fn(async () => undefined),
-    then: (
-      resolve: (value: unknown) => unknown,
-      reject?: (error: unknown) => unknown,
-    ) => Promise.resolve(selectQueue.shift() ?? []).then(resolve, reject),
+    then: (resolve: (value: unknown) => unknown, reject?: (error: unknown) => unknown) => {
+      let result: unknown;
+      if (singleRow) {
+        const row = getQueue.shift();
+        result = row === null || row === undefined ? [] : [row];
+      } else if (kind) {
+        result = [];
+      } else {
+        result = selectQueue.shift() ?? [];
+      }
+      return Promise.resolve(result).then(resolve, reject);
+    },
+    catch: (reject: (error: unknown) => unknown) => Promise.resolve([]).catch(reject),
   };
 
   return chain;
@@ -73,7 +89,7 @@ function createMockDb() {
     delete: vi.fn(() =>
       createQueryChain({ getQueue, selectQueue, mutations, kind: "delete" }),
     ),
-    batch: vi.fn(async () => undefined),
+    transaction: vi.fn(async (cb: (tx: unknown) => Promise<unknown>) => cb(db)),
   };
 
   return db;
@@ -314,7 +330,7 @@ describe("product metadata routes", () => {
     });
 
     expect(res.status).toBe(400);
-    expect(db.batch).not.toHaveBeenCalled();
+    expect(db.transaction).not.toHaveBeenCalled();
   });
 
   it("rejects deleting the system customization category", async () => {

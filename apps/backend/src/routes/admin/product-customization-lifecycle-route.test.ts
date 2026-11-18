@@ -17,13 +17,16 @@ type MutationRecord = {
 
 function createQueryChain({
   getQueue,
+  claimResult = () => ({ id: 7 }),
   mutations,
   kind,
 }: {
   getQueue: unknown[]
+  claimResult?: () => unknown
   mutations: MutationRecord[]
   kind?: MutationRecord['kind']
 }) {
+  let returned = false
   const chain: any = {
     from: vi.fn(() => chain),
     where: vi.fn((where?: unknown) => {
@@ -32,8 +35,14 @@ function createQueryChain({
     }),
     innerJoin: vi.fn(() => chain),
     orderBy: vi.fn(() => chain),
-    returning: vi.fn(() => chain),
-    get: vi.fn(async () => kind === 'update' ? { id: 7 } : getQueue.shift() ?? null),
+    returning: vi.fn(() => {
+      returned = true
+      return chain
+    }),
+    limit: vi.fn(() => {
+      const row = getQueue.shift()
+      return Promise.resolve(row === undefined || row === null ? [] : [row])
+    }),
     values: vi.fn((values: unknown) => {
       if (kind) mutations.push({ kind, values })
       return chain
@@ -44,9 +53,16 @@ function createQueryChain({
     }),
     onConflictDoUpdate: vi.fn(() => chain),
     onConflictDoNothing: vi.fn(() => chain),
-    then: (resolve: (value: unknown) => unknown) => Promise.resolve(
-      Array.isArray(getQueue[0]) ? getQueue.shift() : []
-    ).then(resolve),
+    then: (resolve: (value: unknown) => unknown, reject?: (error: unknown) => unknown) => {
+      let rows: unknown
+      if (kind === 'update' && returned) {
+        const claim = claimResult()
+        rows = claim === null || claim === undefined ? [] : [claim]
+      } else {
+        rows = Array.isArray(getQueue[0]) ? getQueue.shift() : []
+      }
+      return Promise.resolve(rows).then(resolve, reject)
+    },
   }
   return chain
 }
@@ -62,13 +78,14 @@ function createMockDb() {
     mutations,
     select: vi.fn(() => createQueryChain({ getQueue, mutations })),
     insert: vi.fn(() => createQueryChain({ getQueue, mutations, kind: 'insert' })),
-    update: vi.fn(() => {
-      const chain = createQueryChain({ getQueue, mutations, kind: 'update' })
-      chain.get.mockImplementation(async () => claimQueue.length > 0 ? claimQueue.shift() : { id: 7 })
-      return chain
-    }),
+    update: vi.fn(() => createQueryChain({
+      getQueue,
+      mutations,
+      kind: 'update',
+      claimResult: () => claimQueue.length > 0 ? claimQueue.shift() : { id: 7 },
+    })),
     delete: vi.fn(() => createQueryChain({ getQueue, mutations, kind: 'delete' })),
-    batch: vi.fn(async (statements: Promise<unknown>[]) => Promise.all(statements)),
+    transaction: vi.fn(async (callback: (tx: unknown) => Promise<unknown>) => callback(db)),
   }
   return db
 }
@@ -219,9 +236,9 @@ describe('customization activation route contract', () => {
     expect((env as never as { CUSTOMIZATION_ASSETS: { put: ReturnType<typeof vi.fn> } }).CUSTOMIZATION_ASSETS.put).toHaveBeenCalledTimes(2)
   })
 
-  it('compensates only this request storage objects when the activation database batch fails', async () => {
+  it('compensates only this request storage objects when the activation transaction fails', async () => {
     vi.mocked(readProduct).mockResolvedValue(productWithCustomization())
-    db.batch.mockRejectedValueOnce(new Error('database unavailable'))
+    db.transaction.mockRejectedValueOnce(new Error('database unavailable'))
 
     const res = await request('/7/customization/activate', {
       method: 'POST',
@@ -279,7 +296,7 @@ describe('customization deactivate route contract', () => {
 
     expect(res.status).toBe(200)
     expect(db.mutations).toContainEqual({ kind: 'update', set: expect.objectContaining({ enabled: false }) })
-    expect(db.batch).toHaveBeenCalledTimes(1)
+    expect(db.transaction).toHaveBeenCalledTimes(1)
   })
 
   it('rejects deactivate when customization is not saved', async () => {
@@ -312,7 +329,7 @@ describe('customization reactivate route contract', () => {
 
     expect(res.status).toBe(200)
     expect(db.mutations).toContainEqual({ kind: 'update', set: expect.objectContaining({ enabled: true }) })
-    expect(db.batch).toHaveBeenCalledTimes(1)
+    expect(db.transaction).toHaveBeenCalledTimes(1)
   })
 
   it('reports which variant ids are missing a background', async () => {
@@ -366,9 +383,10 @@ describe('customization repair route contract', () => {
       .mockResolvedValueOnce(
         productWithCustomization({ customization: { enabled: true, canvasWidthPx: 1200, canvasHeightPx: 900 } })
       )
+    db.getQueue.length = 0
     db.getQueue.push(null) // variant-2 customization media does not exist
-    db.getQueue.push({ id: 'asset-id', ownerKey: 'catalog:7', widthPx: 1200, heightPx: 900 })
-    db.getQueue.push(null) // no old asset for variant 2
+    db.getQueue.push(categoryGet) // customization category
+    db.getQueue.push(null) // product is not yet linked to the customization category
 
     const form = new FormData()
     form.append('payload', JSON.stringify({ layers: [], formFields: [], backgrounds: { 2: { widthPx: 1200, heightPx: 900 } } }))

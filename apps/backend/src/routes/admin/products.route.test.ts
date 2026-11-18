@@ -35,17 +35,29 @@ function createQueryChain({
   mutations: MutationRecord[];
   kind?: MutationRecord["kind"];
 }) {
+  let returned = false;
+  const takeRow = () => {
+    const row = getQueue.shift();
+    return row === undefined || row === null ? [] : [row];
+  };
   const chain: any = {
     from: vi.fn(() => chain),
     where: vi.fn(() => chain),
     innerJoin: vi.fn(() => chain),
     leftJoin: vi.fn(() => chain),
     orderBy: vi.fn(() => chain),
-    limit: vi.fn(() => chain),
+    // A single-row lookup (`.limit(1)`) resolves from getQueue; other limits are list reads.
+    limit: vi.fn((count?: number) =>
+      count === 1
+        ? { then: (resolve: (value: unknown) => unknown, reject?: (error: unknown) => unknown) => Promise.resolve(takeRow()).then(resolve, reject) }
+        : chain,
+    ),
     offset: vi.fn(() => chain),
-    returning: vi.fn(() => chain),
+    returning: vi.fn(() => {
+      returned = true;
+      return chain;
+    }),
     onConflictDoUpdate: vi.fn(() => chain),
-    get: vi.fn(async () => getQueue.shift() ?? null),
     values: vi.fn((value: unknown) => {
       if (kind) {
         mutations.push({ kind, values: value });
@@ -59,7 +71,7 @@ function createQueryChain({
       return chain;
     }),
     then: (resolve: (value: unknown) => unknown, reject?: (error: unknown) => unknown) =>
-      Promise.resolve(selectQueue.shift() ?? []).then(resolve, reject),
+      Promise.resolve(returned ? takeRow() : selectQueue.shift() ?? []).then(resolve, reject),
   };
 
   return chain;
@@ -82,7 +94,7 @@ function createMockDb() {
     }),
     update: vi.fn(() => createQueryChain({ getQueue, selectQueue, mutations, kind: "update" })),
     delete: vi.fn(() => createQueryChain({ getQueue, selectQueue, mutations, kind: "delete" })),
-    batch: vi.fn(async () => undefined),
+    transaction: vi.fn(async (callback: (tx: unknown) => Promise<unknown>) => callback(db)),
   };
 
   return db;

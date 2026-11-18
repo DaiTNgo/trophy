@@ -65,15 +65,14 @@ describe("order-media-transfer-service", () => {
     db.select.mockImplementation(() => ({
       from: vi.fn(() => ({
         where: vi.fn(() => ({
-          get: vi.fn().mockImplementation(async () => {
-            // Check based on call context
-            return {
+          limit: vi.fn().mockImplementation(async () => [
+            {
               id: "bg-asset-1",
               objectKey: "catalog/products/100/variants/200/customization-background/bg.source.webp",
               previewObjectKey: "catalog/products/100/variants/200/customization-background/bg.preview.webp",
               mimeType: "image/webp",
-            };
-          }),
+            },
+          ]),
         })),
       })),
     }));
@@ -110,11 +109,11 @@ describe("order-media-transfer-service", () => {
     db.select.mockImplementation(() => ({
       from: vi.fn(() => ({
         where: vi.fn(() => ({
-          get: vi.fn().mockResolvedValue({
+          limit: vi.fn().mockResolvedValue([{
             id: "bg-asset-1",
             objectKey: "catalog/products/100/variants/200/customization-background/bg.source.webp",
             mimeType: "image/webp",
-          }),
+          }]),
         })),
       })),
     }));

@@ -33,7 +33,10 @@ function createQueryChain({
     where: vi.fn(() => chain),
     orderBy: vi.fn(() => chain),
     returning: vi.fn(async () => returningQueue.shift() ?? []),
-    get: vi.fn(async () => getQueue.shift() ?? null),
+    limit: vi.fn(() => {
+      const row = getQueue.shift();
+      return Promise.resolve(row === undefined || row === null ? [] : [row]);
+    }),
     values: vi.fn((value: unknown) => {
       if (kind) mutations.push({ kind, values: value });
       return chain;

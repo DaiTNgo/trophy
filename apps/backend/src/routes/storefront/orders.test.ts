@@ -44,13 +44,16 @@ function createQueryChain({
     from: vi.fn(() => chain),
     where: vi.fn(() => chain),
     orderBy: vi.fn(() => chain),
-    limit: vi.fn(() => chain),
+    limit: vi.fn((count?: number) => {
+      if (count !== 1) return chain;
+      const row = getQueue.shift() ?? null;
+      return Promise.resolve(row === null ? [] : [row]);
+    }),
     offset: vi.fn(() => chain),
     innerJoin: vi.fn(() => chain),
     leftJoin: vi.fn(() => chain),
     returning: vi.fn(() => chain),
     values: vi.fn(() => chain),
-    get: vi.fn(async () => getQueue.shift() ?? null),
     then: (
       resolve: (value: unknown) => unknown,
       reject?: (reason: unknown) => unknown,

@@ -106,14 +106,20 @@ const ensureUniqueHandle = async (
     const candidate = suffix === 0 ? base : `${base}-${suffix}`;
     const existing =
       kind === "product_collection"
-        ? (await db
-            .select({ id: productCollections.id })
-            .from(productCollections)
-            .where(eq(productCollections.handle, candidate)).limit(1))[0]
-        : (await db
-            .select({ id: productCategories.id })
-            .from(productCategories)
-            .where(eq(productCategories.handle, candidate)).limit(1))[0];
+        ? (
+            await db
+              .select({ id: productCollections.id })
+              .from(productCollections)
+              .where(eq(productCollections.handle, candidate))
+              .limit(1)
+          )[0]
+        : (
+            await db
+              .select({ id: productCategories.id })
+              .from(productCategories)
+              .where(eq(productCategories.handle, candidate))
+              .limit(1)
+          )[0];
 
     if (!existing) {
       return candidate;
@@ -163,15 +169,17 @@ export const productMetadataRoute = new Hono<AppEnv>()
       parsed.output.handle ?? parsed.output.title.vi,
       "product_collection",
     );
-    const item = (await db
-      .insert(productCollections)
-      .values({
-        title: parsed.output.title.vi,
-        handle,
-        imageUrl: parsed.output.imageUrl,
-        visibility: parsed.output.visibility,
-      })
-      .returning())[0];
+    const item = (
+      await db
+        .insert(productCollections)
+        .values({
+          title: parsed.output.title.vi,
+          handle,
+          imageUrl: parsed.output.imageUrl,
+          visibility: parsed.output.visibility,
+        })
+        .returning()
+    )[0];
 
     await upsertTranslations(
       db,
@@ -199,10 +207,13 @@ export const productMetadataRoute = new Hono<AppEnv>()
     }
 
     const db = getDb(c.env);
-    const existing = (await db
-      .select()
-      .from(productCollections)
-      .where(eq(productCollections.id, id)).limit(1))[0];
+    const existing = (
+      await db
+        .select()
+        .from(productCollections)
+        .where(eq(productCollections.id, id))
+        .limit(1)
+    )[0];
 
     if (!existing) {
       return jsonError(c, 404, "Collection not found");
@@ -231,11 +242,13 @@ export const productMetadataRoute = new Hono<AppEnv>()
     let item = existing;
 
     if (Object.keys(updates).length > 0) {
-      item = (await db
-        .update(productCollections)
-        .set(updates)
-        .where(eq(productCollections.id, id))
-        .returning())[0];
+      item = (
+        await db
+          .update(productCollections)
+          .set(updates)
+          .where(eq(productCollections.id, id))
+          .returning()
+      )[0];
     }
 
     if (parsed.output.title !== undefined) {
@@ -275,18 +288,19 @@ export const productMetadataRoute = new Hono<AppEnv>()
     const id = idParam.output.id;
 
     const db = getDb(c.env);
-    const existing = (await db
-      .select({ id: productCollections.id })
-      .from(productCollections)
-      .where(eq(productCollections.id, id)).limit(1))[0];
+    const existing = (
+      await db
+        .select({ id: productCollections.id })
+        .from(productCollections)
+        .where(eq(productCollections.id, id))
+        .limit(1)
+    )[0];
 
     if (!existing) {
       return jsonError(c, 404, "Collection not found");
     }
 
-    await db
-      .delete(productCollections)
-      .where(eq(productCollections.id, id));
+    await db.delete(productCollections).where(eq(productCollections.id, id));
 
     return new Response(null, { status: 204 });
   })
@@ -336,18 +350,20 @@ export const productMetadataRoute = new Hono<AppEnv>()
       parsed.output.handle ?? parsed.output.name.vi,
       "product_category",
     );
-    const item = (await db
-      .insert(productCategories)
-      .values({
-        name: parsed.output.name.vi,
-        description: parsed.output.description
-          ? (parsed.output.description.vi ?? null)
-          : null,
-        handle,
-        imageUrl: parsed.output.imageUrl,
-        visibility: parsed.output.visibility,
-      })
-      .returning())[0];
+    const item = (
+      await db
+        .insert(productCategories)
+        .values({
+          name: parsed.output.name.vi,
+          description: parsed.output.description
+            ? (parsed.output.description.vi ?? null)
+            : null,
+          handle,
+          imageUrl: parsed.output.imageUrl,
+          visibility: parsed.output.visibility,
+        })
+        .returning()
+    )[0];
 
     await upsertTranslations(
       db,
@@ -398,10 +414,13 @@ export const productMetadataRoute = new Hono<AppEnv>()
     }
 
     const db = getDb(c.env);
-    const existing = (await db
-      .select()
-      .from(productCategories)
-      .where(eq(productCategories.id, id)).limit(1))[0];
+    const existing = (
+      await db
+        .select()
+        .from(productCategories)
+        .where(eq(productCategories.id, id))
+        .limit(1)
+    )[0];
 
     if (!existing) {
       return jsonError(c, 404, "Category not found");
@@ -448,11 +467,13 @@ export const productMetadataRoute = new Hono<AppEnv>()
     let item = existing;
 
     if (Object.keys(updates).length > 0) {
-      item = (await db
-        .update(productCategories)
-        .set(updates)
-        .where(eq(productCategories.id, id))
-        .returning())[0];
+      item = (
+        await db
+          .update(productCategories)
+          .set(updates)
+          .where(eq(productCategories.id, id))
+          .returning()
+      )[0];
     }
 
     if (parsed.output.name !== undefined) {
@@ -500,10 +521,13 @@ export const productMetadataRoute = new Hono<AppEnv>()
     const id = idParam.output.id;
 
     const db = getDb(c.env);
-    const existing = (await db
-      .select({ id: productCategories.id, handle: productCategories.handle })
-      .from(productCategories)
-      .where(eq(productCategories.id, id)).limit(1))[0];
+    const existing = (
+      await db
+        .select({ id: productCategories.id, handle: productCategories.handle })
+        .from(productCategories)
+        .where(eq(productCategories.id, id))
+        .limit(1)
+    )[0];
 
     if (!existing) {
       return jsonError(c, 404, "Category not found");
@@ -513,9 +537,7 @@ export const productMetadataRoute = new Hono<AppEnv>()
       return jsonError(c, 409, "System category cannot be deleted");
     }
 
-    await db
-      .delete(productCategories)
-      .where(eq(productCategories.id, id));
+    await db.delete(productCategories).where(eq(productCategories.id, id));
 
     return new Response(null, { status: 204 });
   });
@@ -546,10 +568,13 @@ productMetadataRoute.post("/collections/:id/products", async (c) => {
   const { addProductIds, removeProductIds } = parsed.output;
   const db = getDb(c.env);
 
-  const existing = (await db
-    .select({ id: productCollections.id })
-    .from(productCollections)
-    .where(eq(productCollections.id, id)).limit(1))[0];
+  const existing = (
+    await db
+      .select({ id: productCollections.id })
+      .from(productCollections)
+      .where(eq(productCollections.id, id))
+      .limit(1)
+  )[0];
 
   if (!existing) {
     return jsonError(c, 404, "Collection not found");
@@ -595,10 +620,13 @@ productMetadataRoute.post("/categories/:id/products", async (c) => {
   const { addProductIds, removeProductIds } = parsed.output;
   const db = getDb(c.env);
 
-  const existing = (await db
-    .select({ id: productCategories.id })
-    .from(productCategories)
-    .where(eq(productCategories.id, id)).limit(1))[0];
+  const existing = (
+    await db
+      .select({ id: productCategories.id })
+      .from(productCategories)
+      .where(eq(productCategories.id, id))
+      .limit(1)
+  )[0];
 
   if (!existing) {
     return jsonError(c, 404, "Category not found");
@@ -609,10 +637,7 @@ productMetadataRoute.post("/categories/:id/products", async (c) => {
       productId,
       categoryId: id,
     }));
-    await db
-      .insert(productCategoryLinks)
-      .values(values)
-      .onConflictDoNothing();
+    await db.insert(productCategoryLinks).values(values).onConflictDoNothing();
   }
 
   if (removeProductIds && removeProductIds.length > 0) {

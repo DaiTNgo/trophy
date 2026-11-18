@@ -26,20 +26,24 @@ function createDb() {
         return chain
       }),
       returning: vi.fn(() => chain),
-      get: vi.fn(async () => kind === 'update' ? { id: 7 } : selectQueue.shift() ?? null),
+      limit: vi.fn(async () => {
+        const row = selectQueue.shift()
+        return row === undefined || row === null ? [] : [row]
+      }),
       then: (resolve: (value: unknown) => unknown) => Promise.resolve(selectQueue.shift() ?? []).then(resolve),
     }
     return chain
   }
-  return {
+  const db: any = {
     mutations,
     selectQueue,
     select: vi.fn(() => statement()),
     insert: vi.fn(() => statement('insert')),
     update: vi.fn(() => statement('update')),
     delete: vi.fn(() => statement('delete')),
-    batch: vi.fn(async () => undefined),
+    transaction: vi.fn(async (callback: (tx: unknown) => Promise<unknown>) => callback(db)),
   }
+  return db
 }
 
 const revision = '2026-08-09T00:00:00.000Z'
@@ -68,7 +72,7 @@ describe('variant deletion MISA outbox contract', () => {
     }, {} as never)
 
     expect(response.status).toBe(200)
-    expect(db.batch).toHaveBeenCalledTimes(1)
+    expect(db.transaction).toHaveBeenCalledTimes(1)
     expect(db.mutations).toContainEqual({
       kind: 'insert',
       values: expect.arrayContaining([expect.objectContaining({ misaProductId: 101 })]),
