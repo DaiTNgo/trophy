@@ -1,1 +1,1 @@
-ALTER TABLE "orders" ADD COLUMN "bankhub_next_attempt_at" timestamp with time zone;
+ALTER TABLE "orders" ADD COLUMN IF NOT EXISTS "bankhub_next_attempt_at" timestamp with time zone;

@@ -59,6 +59,8 @@ app.onError((err, c) => {
       path: c.req.path,
       method: c.req.method,
       message: err.message,
+      // Drizzle wraps database errors ("Failed query: ..."); the Postgres reason is in `cause`.
+      cause: err.cause instanceof Error ? err.cause.message : err.cause,
       stack: err.stack,
     },
     "[backend error]",
