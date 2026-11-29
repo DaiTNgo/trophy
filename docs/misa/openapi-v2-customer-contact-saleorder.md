@@ -113,11 +113,11 @@ Field địa chỉ chi tiết: `mailing_country`, `mailing_province`, `mailing_d
 | `account_name` | string | Khách hàng | Mã Customer. |
 | `contact_name` | string | Liên hệ | Mã Contact/người nhận. |
 | `shipping_contact_name` | string | Người nhận hàng | Tên người mua từ checkout (`customer.name`). |
-| `sale_order_amount` | number | Giá trị đơn hàng | Tổng giá trị đơn. |
-| `total_summary` | string | Tổng tiền | Tổng tiền theo format tenant. |
-| `tax_summary` | string | Tiền thuế | Tổng thuế. |
-| `discount_summary` | string | Tiền chiết khấu | Tổng chiết khấu. |
-| `to_currency_summary` | string | Thành tiền | Tổng cuối cùng. |
+| `sale_order_amount` | number | Giá trị đơn hàng | `orders.total_amount` (sau VAT). |
+| `total_summary` | string | Tổng tiền | `orders.total_amount` (sau VAT). |
+| `tax_summary` | string | Tiền thuế | `orders.vat_amount`. |
+| `discount_summary` | string | Tiền chiết khấu | Không gửi (checkout không có chiết khấu). |
+| `to_currency_summary` | string | Thành tiền | `orders.subtotal_amount` (trước VAT). |
 | `description` | string | Mô tả | Ghi chú đơn và block thông tin VAT. |
 | `shipping_address` | string | Địa chỉ giao hàng | Snapshot giao hàng. |
 | `billing_address` | string | Địa chỉ hóa đơn | Snapshot hóa đơn. |
@@ -135,8 +135,12 @@ Payload tạo SaleOrder chứa danh sách hàng hóa. Các field cần đối ch
 | `product_name` | Tên hàng hóa. |
 | `quantity` | Số lượng. |
 | `price` | Đơn giá. |
-| `tax_rate` | Thuế suất VAT. |
-| `to_currency` | Thành tiền dòng. |
+| `tax_percent` | Thuế suất dạng chuỗi (`8%`, `KCT`…). Trophy gửi `vatRate` của dòng trong `orders.quote_snapshot_json`. |
+| `tax` | Tiền thuế dòng, `vatAmount` của dòng trong quote snapshot. |
+| `to_currency` | Thành tiền dòng (trước VAT). |
+| `total` | Tổng tiền dòng = `to_currency + tax`. |
+
+Quote snapshot được khớp với `order_items` theo thứ tự `id` (checkout insert item theo thứ tự dòng báo giá) và phải cùng `variantId` + `lineSubtotalAmount`; dòng không khớp (đơn cũ không có snapshot) thì không gửi `tax_percent`/`tax`/`total`.
 
 ## Lỗi thường gặp khi tạo/cập nhật
 

@@ -1091,6 +1091,8 @@ describe("MISA client", () => {
           country: "VN",
         }),
         shippingAddressJson: null,
+        subtotalAmount: 10000,
+        vatAmount: 0,
         totalAmount: 10000,
         notes: null,
         vatDetailsJson: null,
@@ -1137,6 +1139,8 @@ describe("MISA client", () => {
       phone: "090123",
       sale_order_amount: 10000,
       to_currency_summary: "10000",
+      tax_summary: "0",
+      total_summary: "10000",
       description: [
         "DIA CHI THANH TOAN",
         "1 Main, HCM, VN",
@@ -1175,6 +1179,76 @@ describe("MISA client", () => {
         ],
       } as never),
     ).toThrow("has no variant ID");
+  });
+
+  it("sends VAT rate, VAT amount and totals per line from the checkout quote", () => {
+    const source = {
+      order: {
+        orderNumber: "ORD-2",
+        customerName: "Jane",
+        customerPhone: "090-123",
+        customerEmail: null,
+        createdAt: new Date("2026-11-29T03:00:00.000Z"),
+        primaryAddressJson: null,
+        shippingAddressJson: null,
+        subtotalAmount: 300000,
+        vatAmount: 16000,
+        totalAmount: 316000,
+        notes: null,
+        vatDetailsJson: null,
+        quoteSnapshotJson: JSON.stringify({
+          lines: [
+            { variantId: 42, quantity: 2, unitPriceAmount: 100000, lineSubtotalAmount: 200000, vatRate: "8%", vatAmount: 16000 },
+            { variantId: 7, quantity: 1, unitPriceAmount: 100000, lineSubtotalAmount: 100000, vatRate: "KCT", vatAmount: 0 },
+          ],
+        }),
+      },
+      // Read back in any order: the quote lines follow the item ids.
+      items: [
+        { id: 12, quantity: 1, unitPriceAmount: 100000, lineSubtotalAmount: 100000, variantSnapshotJson: JSON.stringify({ id: 7, title: "Silver" }) },
+        { id: 11, quantity: 2, unitPriceAmount: 100000, lineSubtotalAmount: 200000, variantSnapshotJson: JSON.stringify({ id: 42, title: "Gold" }) },
+      ],
+    } as any;
+
+    const payload = buildMisaSaleOrderPayload(source);
+
+    expect(payload).toMatchObject({
+      sale_order_amount: 316000,
+      to_currency_summary: "300000",
+      tax_summary: "16000",
+      total_summary: "316000",
+    });
+    expect(payload.sale_order_product_mappings).toEqual([
+      { product_code: "42", amount: 2, shipping_amount: 2, price: "100000", to_currency: 200000, tax_percent: "8%", tax: 16000, total: 216000, description: "Gold" },
+      { product_code: "7", amount: 1, shipping_amount: 1, price: "100000", to_currency: 100000, tax_percent: "KCT", tax: 0, total: 100000, description: "Silver" },
+    ]);
+  });
+
+  it("leaves line VAT out when the order has no matching checkout quote", () => {
+    const source = {
+      order: {
+        orderNumber: "ORD-3",
+        customerName: "Jane",
+        customerPhone: "090-123",
+        customerEmail: null,
+        createdAt: new Date("2026-11-29T03:00:00.000Z"),
+        primaryAddressJson: null,
+        shippingAddressJson: null,
+        subtotalAmount: 10000,
+        vatAmount: 800,
+        totalAmount: 10800,
+        notes: null,
+        vatDetailsJson: null,
+        quoteSnapshotJson: JSON.stringify({ lines: [{ variantId: 99, lineSubtotalAmount: 10000, vatRate: "8%", vatAmount: 800 }] }),
+      },
+      items: [{ id: 1, quantity: 1, unitPriceAmount: 10000, lineSubtotalAmount: 10000, variantSnapshotJson: JSON.stringify({ id: 42, title: "Gold" }) }],
+    } as any;
+
+    const [line] = buildMisaSaleOrderPayload(source).sale_order_product_mappings;
+
+    expect(line).not.toHaveProperty("tax");
+    expect(line).not.toHaveProperty("tax_percent");
+    expect(buildMisaSaleOrderPayload(source).tax_summary).toBe("800");
   });
 
   it("includes the short payment reference in the MISA sale order description", () => {

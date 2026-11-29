@@ -68,7 +68,13 @@ export type MisaSaleOrderPayload = {
   shipping_contact_name: string;
   billing_account?: string;
   phone: string;
+  /** Thành tiền (before VAT). */
   to_currency_summary: string;
+  /** Tiền thuế. */
+  tax_summary: string;
+  /** Tổng tiền (after VAT). */
+  total_summary: string;
+  /** Giá trị đơn hàng (after VAT). */
   sale_order_amount: number;
   description: string;
   form_layout: "Mẫu tiêu chuẩn";
@@ -87,7 +93,14 @@ export type MisaSaleOrderPayload = {
     amount: number;
     shipping_amount: number;
     price: string;
+    /** Thành tiền (before VAT). */
     to_currency: number;
+    /** Thuế suất as MISA labels it, e.g. "8%" or "KCT". */
+    tax_percent?: string;
+    /** Tiền thuế. */
+    tax?: number;
+    /** Tổng tiền = to_currency + tax. */
+    total?: number;
     description?: string;
   }>;
 };
@@ -918,6 +931,28 @@ export function resolveMisaSaleOrderNo(order: {
   return order.paymentDescription?.trim() || toOrderReference(order.orderNumber);
 }
 
+type QuotedVatLine = { variantId: number; lineSubtotalAmount: number; vatRate: string | null; vatAmount: number };
+
+/** Per-line VAT stored by checkout in `orders.quote_snapshot_json`, in the order the items were inserted. */
+function parseQuotedVatLines(quoteSnapshotJson: string | null): QuotedVatLine[] {
+  if (!quoteSnapshotJson) return [];
+  try {
+    const lines = asRecord(JSON.parse(quoteSnapshotJson))?.lines;
+    if (!Array.isArray(lines)) return [];
+    return lines.map((value) => {
+      const line = asRecord(value);
+      return {
+        variantId: Number(line?.variantId),
+        lineSubtotalAmount: Number(line?.lineSubtotalAmount),
+        vatRate: typeof line?.vatRate === "string" && line.vatRate ? line.vatRate : null,
+        vatAmount: Number(line?.vatAmount ?? 0),
+      };
+    });
+  } catch {
+    return [];
+  }
+}
+
 export function buildMisaSaleOrderPayload(
   source: MisaOrderSource,
   accountCode?: string,
@@ -937,19 +972,37 @@ export function buildMisaSaleOrderPayload(
     (hasDuplicateVatTaxCode
       ? undefined
       : `KH-${normalizePhoneForLookup(source.order.customerPhone)}`);
-  const mappings = source.items.map((item) => {
+  const vatLines = parseQuotedVatLines(source.order.quoteSnapshotJson);
+  // Items are inserted in quote-line order, so the item ids line up with the snapshot lines.
+  const items = [...source.items].sort((a, b) => a.id - b.id);
+  const mappings = items.map((item, index) => {
     const variant = parseVariantSnapshot(item.variantSnapshotJson);
     if (!variant || !Number.isInteger(variant.id) || variant.id <= 0) {
       throw new Error(
         `Order ${source.order.orderNumber} item ${item.id} has no variant ID for MISA`,
       );
     }
+    const vatLine = vatLines[index];
+    const vat =
+      vatLine &&
+      vatLine.variantId === variant.id &&
+      vatLine.lineSubtotalAmount === item.lineSubtotalAmount &&
+      Number.isFinite(vatLine.vatAmount)
+        ? vatLine
+        : null;
     return {
       product_code: variant.misaProductCode ?? String(variant.id),
       amount: item.quantity,
       shipping_amount: item.quantity,
       price: String(item.unitPriceAmount),
       to_currency: item.lineSubtotalAmount,
+      ...(vat
+        ? {
+            ...(vat.vatRate ? { tax_percent: vat.vatRate } : {}),
+            tax: vat.vatAmount,
+            total: item.lineSubtotalAmount + vat.vatAmount,
+          }
+        : {}),
       description: variant.title,
     };
   });
@@ -966,7 +1019,9 @@ export function buildMisaSaleOrderPayload(
       : {}),
     ...(contactCode ? { contact_name: contactCode } : {}),
     phone: normalizePhoneForLookup(source.order.customerPhone),
-    to_currency_summary: String(source.order.totalAmount),
+    to_currency_summary: String(source.order.subtotalAmount),
+    tax_summary: String(source.order.vatAmount),
+    total_summary: String(source.order.totalAmount),
     sale_order_amount: source.order.totalAmount,
     description: buildMisaOrderDescription(
       source,

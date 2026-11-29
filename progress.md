@@ -2,6 +2,8 @@
 
 ## Current Session
 
+- 2026-11-29: **MISA SaleOrder carries VAT.** `buildMisaSaleOrderPayload` now sends `sale_order_amount` + `total_summary` (total after VAT), `tax_summary` (order VAT), `to_currency_summary` (subtotal before VAT; it used to be the total), and per line `tax_percent` (e.g. `8%`, `KCT`), `tax`, `total`, taken from the line VAT in `orders.quote_snapshot_json` (matched to items by id order + variantId + line subtotal; omitted when they do not match). Only new SaleOrders get this: existing ones are found by code and not updated. Reference: MISA AMIS CRM OpenAPI "Thêm mới đơn hàng" (Item `tax_percent`, `tax`, `total`). Verified: backend 69 files / 608 tests, `check`, `./init.sh`. Not verified against the live MISA tenant (whether it accepts `KCT`/`0%` as `tax_percent` labels).
+
 - 2026-11-29: **MISA payment push scoped to the credited orders.**
   - Context: prod log showed `PUT /SaleOrders` → `id: id không tồn tại` right after the PT18/PT19 webhooks; the failing order was #8 (stale `misa_sale_order_id`, attempt 4/10), dragged in because the webhook swept the whole backlog. #19 synced fine, so the PUT payload (string `id`) is OK.
   - `lib/misa-payment-sync.ts`: new `pushMisaPaymentsForOrders(env, orderIds)` (same due + backoff rule, no backlog query). `processMisaPaymentSyncs` is now only the cron sweep. `misa.payment.synced/failed` logs include `misaSaleOrderId`.
