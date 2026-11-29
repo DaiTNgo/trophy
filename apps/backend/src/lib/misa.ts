@@ -506,9 +506,23 @@ export async function checkMisaSaleOrderById(
     : payload.data
       ? [payload.data]
       : [];
+  const match = values.find((value) => extractId(value) === saleOrderId);
+  const record = asRecord(match);
+  const label = (key: string) => {
+    const value = record?.[key];
+    return typeof value === "string" && value.trim() ? value.trim() : null;
+  };
   return {
-    found: values.some((value) => extractId(value) === saleOrderId),
+    found: match !== undefined,
     responseHadData: payload.data !== undefined,
+    // Verbatim MISA labels (e.g. "Đang thực hiện", "Đề nghị ghi", "Đã thanh toán").
+    snapshot: match === undefined
+      ? null
+      : {
+          orderStatus: label("status"),
+          revenueStatus: label("revenue_status"),
+          payStatus: label("pay_status"),
+        },
   };
 }
 

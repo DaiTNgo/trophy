@@ -50,10 +50,49 @@ describe("MISA client", () => {
     await expect(checkMisaSaleOrderById(bindings, "9663")).resolves.toEqual({
       found: true,
       responseHadData: true,
+      snapshot: { orderStatus: null, revenueStatus: null, payStatus: null },
     });
     expect(fetchMock.mock.calls[1]?.[0]).toBe(
       "https://crmconnect.misa.vn/api/v2/SaleOrders/id?ids=9663",
     );
+  });
+
+  it("reads the SaleOrder status, revenue and pay labels verbatim", async () => {
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            data: [{
+              id: 9874,
+              sale_order_no: "1001",
+              status: "Đã hủy bỏ",
+              revenue_status: "Đề nghị ghi",
+              pay_status: "Đã thanh toán một phần",
+              delivery_status: "Chưa giao hàng",
+            }],
+          }),
+          { status: 200 },
+        ),
+      );
+
+    await expect(checkMisaSaleOrderById(bindings, "9874")).resolves.toEqual({
+      found: true,
+      responseHadData: true,
+      snapshot: { orderStatus: "Đã hủy bỏ", revenueStatus: "Đề nghị ghi", payStatus: "Đã thanh toán một phần" },
+    });
+  });
+
+  it("returns no snapshot when MISA no longer has the SaleOrder", async () => {
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: [] }), { status: 200 }));
+
+    await expect(checkMisaSaleOrderById(bindings, "9874")).resolves.toEqual({
+      found: false,
+      responseHadData: true,
+      snapshot: null,
+    });
   });
 
   it("deletes MISA SaleOrders by numeric ID", async () => {

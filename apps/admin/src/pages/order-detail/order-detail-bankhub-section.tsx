@@ -23,7 +23,6 @@ function bankhubBadgeColor(status: string): "green" | "red" | "orange" | "grey" 
 function matchStatusColor(status: string): "green" | "red" | "orange" | "grey" {
   if (status === "matched") return "green";
   if (status === "unmatched") return "red";
-  if (status === "order_not_payable") return "orange";
   return "grey";
 }
 
@@ -53,7 +52,6 @@ export function OrderBankhubSection({
 
   const { payment } = order;
   const canInitialize =
-    order.status !== "cancelled" &&
     order.paymentStatus === "pending" &&
     payment.bankhubStatus !== "initialized";
   const currency = order.totals.currencyCode;

@@ -76,8 +76,7 @@ export function PaymentInstructions({
   const { t } = useTranslation("checkout");
   const { order, bank } = instructions;
   const [copied, setCopied] = useState<CopyKind | null>(null);
-  const isBankTransfer = order.paymentMethod === "bank_transfer";
-  const isReady = isBankTransfer && order.bankhubStatus === "initialized" && bank && order.paymentDescription;
+  const isReady = order.bankhubStatus === "initialized" && bank && order.paymentDescription;
   const payment = usePaymentStatus({
     orderNumber: order.orderNumber,
     accessToken,
@@ -117,11 +116,7 @@ export function PaymentInstructions({
             />
           </p>
 
-          {!isBankTransfer ? (
-            <p className="mt-8 border-y border-[#DEDEDE] py-7 text-on-surface-variant">
-              {t("payment.cash_on_delivery")}
-            </p>
-          ) : payment.isPaid ? (
+          {payment.isPaid ? (
             <PaidState orderNumber={order.orderNumber} totalAmount={payment.status.paidAmount} />
           ) : !isReady ? (
             <UnavailableState onRetry={onRetry} retrying={retrying} />

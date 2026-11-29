@@ -16,7 +16,10 @@ import {
 } from "../../lib/orders-client";
 import {
   getBadgeColor,
+  getMisaOrderStatusColor,
+  getMisaRevenueStatusColor,
   getProductionSummary,
+  MISA_NOT_CHECKED_LABEL,
   renderAddress,
 } from "./order-detail-utils";
 import { useAuth } from "../../hooks/use-auth";
@@ -42,10 +45,12 @@ export function OrderDetailSidebar({
   order,
   updatingAction,
   onMisaAction,
+  onRetryMisaPayment,
 }: {
   order: AdminOrderDetail;
   updatingAction: string | null;
   onMisaAction: (action: "connect" | "refresh" | "disconnect") => Promise<void>;
+  onRetryMisaPayment: () => Promise<void>;
 }) {
   const { user } = useAuth();
   const hasProductionReviewItems = order.items.some(
@@ -247,7 +252,55 @@ export function OrderDetailSidebar({
             {misaStatus[order.misa.syncStatus].label}
           </StatusBadge>
         </div>
+        {order.misa.cancelledButPaid ? (
+          <div className="border-b border-ui-border-base bg-ui-tag-red-bg px-6 py-3">
+            <Text size="small" className="text-ui-tag-red-text">
+              MISA cancelled this SaleOrder, but trophy has received{" "}
+              {formatAdminCurrency(order.payment.paidAmount, order.totals.currencyCode)}. Resolve it in MISA.
+            </Text>
+          </div>
+        ) : null}
+        {order.misa.payDrift ? (
+          <div className="border-b border-ui-border-base bg-ui-tag-orange-bg px-6 py-3">
+            <Text size="small" className="text-ui-tag-orange-text">
+              MISA shows “{order.misa.payStatus}” but trophy received{" "}
+              {formatAdminCurrency(order.payment.paidAmount, order.totals.currencyCode)}. Push the payment again.
+            </Text>
+          </div>
+        ) : null}
         <div className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-3 p-6">
+          <Text size="small" className="text-ui-fg-subtle">Order status</Text>
+          <div className="flex justify-end">
+            <StatusBadge color={getMisaOrderStatusColor(order.misa.orderStatus)}>
+              {order.misa.orderStatus ?? MISA_NOT_CHECKED_LABEL}
+            </StatusBadge>
+          </div>
+          <Text size="small" className="text-ui-fg-subtle">Revenue</Text>
+          <div className="flex justify-end">
+            <StatusBadge color={getMisaRevenueStatusColor(order.misa.revenueStatus)}>
+              {order.misa.revenueStatus ?? MISA_NOT_CHECKED_LABEL}
+            </StatusBadge>
+          </div>
+          <Text size="small" className="text-ui-fg-subtle">MISA payment</Text>
+          <Text size="small" className="text-right text-ui-fg-base">
+            {order.misa.payStatus ?? MISA_NOT_CHECKED_LABEL}
+          </Text>
+          <Text size="small" className="text-ui-fg-subtle">Checked</Text>
+          <Text size="small" className="text-right text-ui-fg-base">
+            {order.misa.statusCheckedAt ? formatAdminDate(order.misa.statusCheckedAt) : "Never"}
+          </Text>
+          <Text size="small" className="text-ui-fg-subtle">Payment pushed</Text>
+          <Text size="small" className="text-right text-ui-fg-base">
+            {formatAdminCurrency(order.misa.paymentSyncedAmount, order.totals.currencyCode)}
+          </Text>
+          {order.misa.paymentLastError ? (
+            <>
+              <Text size="small" className="text-ui-fg-subtle">Payment push error</Text>
+              <Text size="small" className="break-words text-right text-ui-fg-error">
+                {order.misa.paymentLastError} ({order.misa.paymentAttemptCount} attempts)
+              </Text>
+            </>
+          ) : null}
           <Text size="small" className="text-ui-fg-subtle">Sale order ID</Text>
           <Text size="small" className="break-all text-right text-ui-fg-base">
             {order.misa.saleOrderId ?? "Not returned"}
@@ -271,6 +324,19 @@ export function OrderDetailSidebar({
             </>
           ) : null}
         </div>
+        {order.misa.syncStatus === "synced" && order.misa.saleOrderId ? (
+          <div className="flex flex-wrap gap-2 border-t border-ui-border-base px-6 py-4">
+            <Button
+              size="small"
+              variant={order.misa.payDrift || order.misa.paymentLastError ? "primary" : "secondary"}
+              isLoading={updatingAction === "misa-payment-retry"}
+              disabled={Boolean(updatingAction) || order.payment.paidAmount === 0}
+              onClick={() => void onRetryMisaPayment()}
+            >
+              Push payment to MISA again
+            </Button>
+          </div>
+        ) : null}
         {isSuperAdmin(user?.role) ? (
           <div className="flex flex-wrap gap-2 border-t border-ui-border-base px-6 py-4">
             {order.misa.syncStatus === "disconnected" ? (
@@ -321,11 +387,11 @@ export function OrderDetailSidebar({
               <div className="flex items-center justify-between">
                 <Text size="small" className="font-medium text-ui-fg-base">
                   {order.paymentStatus === "paid"
-                    ? "Payment marked paid"
-                    : "Awaiting manual payment"}
+                    ? "Paid by bank transfer"
+                    : "Awaiting bank transfer"}
                 </Text>
                 <Text size="xsmall" className="text-ui-fg-muted">
-                  {formatAdminDate(order.updatedAt)}
+                  {formatAdminDate(order.payment.paidAt ?? order.updatedAt)}
                 </Text>
               </div>
               <Text size="small" className="text-ui-fg-muted">

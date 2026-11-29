@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import { Boxes, Calculator, Landmark, Newspaper, Package, Palette, Settings, ShieldCheck, ShoppingCart, Tag, Type, Users } from "lucide-react";
+import { Banknote, Boxes, Calculator, Landmark, Newspaper, Package, Palette, Settings, ShieldCheck, ShoppingCart, Tag, Type, Users } from "lucide-react";
 
 export type SidebarNavItem = {
   label: string;
@@ -17,7 +17,15 @@ export const primarySidebarItems: SidebarNavItem[] = [
     label: "Orders",
     to: "/orders",
     icon: ShoppingCart,
-    prefixes: ["/orders"],
+    prefixes: ["/orders", "/unmatched-transfers"],
+    children: [
+      {
+        label: "Unmatched transfers",
+        to: "/unmatched-transfers",
+        icon: Banknote,
+        prefixes: ["/unmatched-transfers"],
+      },
+    ],
   },
   {
     label: "Products",
@@ -115,7 +123,7 @@ export const bottomSidebarItems: SidebarNavItem[] = [
 ];
 
 export const shellSections = [
-  { label: "Orders", prefixes: ["/orders"] },
+  { label: "Orders", prefixes: ["/orders", "/unmatched-transfers"] },
   { label: "Products", prefixes: ["/products", "/collections", "/categories"] },
   { label: "News", prefixes: ["/articles"] },
   { label: "Customization", prefixes: ["/customization"] },

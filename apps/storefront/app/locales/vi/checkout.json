@@ -107,7 +107,6 @@
     "loading": "Đang tải hướng dẫn thanh toán...",
     "recorded": "Đơn hàng đã được ghi nhận",
     "total": "Tổng thanh toán: <strong>{{amount}}</strong>",
-    "cash_on_delivery": "Bạn thanh toán khi nhận hàng. Đội ngũ Phùng Thị sẽ liên hệ xác nhận đơn hàng.",
     "paid_title": "Thanh toán thành công",
     "paid_body": "Chúng tôi đã nhận <strong>{{amount}}</strong> cho đơn hàng <strong>{{orderNumber}}</strong>. Đội ngũ Phùng Thị sẽ liên hệ xác nhận và tiến hành sản xuất.",
     "transfer_title": "Thông tin chuyển khoản",

@@ -30,7 +30,7 @@ export function OrderDetailPage() {
     order,
     error,
     updatingAction,
-    updateOrderStatus,
+    retryMisaPayment,
     purgeOrder,
     runMisaAction,
     initializeBankhub,
@@ -110,7 +110,6 @@ export function OrderDetailPage() {
           <OrderDetailMainContent
             order={order}
             updatingAction={updatingAction}
-            onUpdateStatus={updateOrderStatus}
             onPreviewItemChange={setPreviewItem}
             onMarkItemReady={markItemReadyForProduction}
             onMarkItemPendingReview={markItemPendingReview}
@@ -123,6 +122,7 @@ export function OrderDetailPage() {
             order={order}
             updatingAction={updatingAction}
             onMisaAction={runMisaAction}
+            onRetryMisaPayment={retryMisaPayment}
           />
         </div>
       </div>

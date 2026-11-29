@@ -19,7 +19,12 @@ import {
 } from "../../lib/orders-client";
 import { useAuth } from "../../hooks/use-auth";
 import { isSuperAdmin } from "../../lib/auth-utils";
-import { getBadgeColor } from "./order-detail-utils";
+import {
+  getBadgeColor,
+  getMisaOrderStatusColor,
+  getMisaRevenueStatusColor,
+  MISA_NOT_CHECKED_LABEL,
+} from "./order-detail-utils";
 
 export function OrderDetailHeader({
   order,
@@ -33,9 +38,7 @@ export function OrderDetailHeader({
   const { user } = useAuth();
   const [purgeOpen, setPurgeOpen] = useState(false);
   const [confirmation, setConfirmation] = useState("");
-  const eligibleForPurge = order.status === "pending" &&
-    order.paymentStatus === "pending" &&
-    order.fulfillmentStatus === "unfulfilled";
+  const eligibleForPurge = order.paymentStatus === "pending" && order.payment.paidAmount === 0;
   const confirmationText = `PURGE ${order.orderNumber}`;
   const canPurge = isSuperAdmin(user?.role) && eligibleForPurge;
 
@@ -62,12 +65,14 @@ export function OrderDetailHeader({
           <StatusBadge color={getBadgeColor(order.paymentStatus)}>
             {formatStatusLabel(order.paymentStatus)}
           </StatusBadge>
-          <StatusBadge color={getBadgeColor(order.fulfillmentStatus)}>
-            {formatStatusLabel(order.fulfillmentStatus)}
+          <StatusBadge color={getMisaOrderStatusColor(order.misa.orderStatus)}>
+            MISA: {order.misa.orderStatus ?? MISA_NOT_CHECKED_LABEL}
           </StatusBadge>
-          <StatusBadge color={getBadgeColor(order.status)}>
-            {formatStatusLabel(order.status)}
-          </StatusBadge>
+          {order.misa.revenueStatus ? (
+            <StatusBadge color={getMisaRevenueStatusColor(order.misa.revenueStatus)}>
+              {order.misa.revenueStatus}
+            </StatusBadge>
+          ) : null}
           {canPurge ? (
             <DropdownMenu>
               <DropdownMenu.Trigger asChild>

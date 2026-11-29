@@ -7,10 +7,9 @@ import {
   checkAdminOrderMisaLink,
   purgeAdminOrder,
   runAdminOrderMisaAction,
+  retryAdminOrderMisaPayment,
   updateAdminOrderItemProductionStatus,
-  updateAdminOrderStatus,
   type AdminOrderDetail,
-  type AdminOrderStatusUpdate,
 } from "../../lib/orders-client";
 
 export function useOrderDetail(orderNumber: string | undefined) {
@@ -55,34 +54,23 @@ export function useOrderDetail(orderNumber: string | undefined) {
     };
   }, [orderNumber]);
 
-  const updateOrderStatus = useCallback(
-    async (
-      payload: AdminOrderStatusUpdate,
-      successMessage: string,
-      actionId: string,
-    ) => {
-      if (!order) return;
-
-      setUpdatingAction(actionId);
-      try {
-        const nextOrder = await updateAdminOrderStatus(
-          order.orderNumber,
-          payload,
-        );
-        setOrder(nextOrder);
-        toast.success(successMessage);
-      } catch (updateError) {
-        toast.error(
-          updateError instanceof Error
-            ? updateError.message
-            : "Failed to update order",
-        );
-      } finally {
-        setUpdatingAction(null);
+  const retryMisaPayment = useCallback(async () => {
+    if (!order) return;
+    setUpdatingAction("misa-payment-retry");
+    try {
+      const nextOrder = await retryAdminOrderMisaPayment(order.orderNumber);
+      setOrder(nextOrder);
+      if (nextOrder.misa.paymentLastError) {
+        toast.error(`MISA rejected the payment: ${nextOrder.misa.paymentLastError}`);
+      } else {
+        toast.success("Payment pushed to MISA");
       }
-    },
-    [order],
-  );
+    } catch (retryError) {
+      toast.error(retryError instanceof Error ? retryError.message : "Failed to push the payment to MISA");
+    } finally {
+      setUpdatingAction(null);
+    }
+  }, [order]);
 
   const markItemReadyForProduction = useCallback(
     async (itemId: number, actionId: string) => {
@@ -204,7 +192,7 @@ export function useOrderDetail(orderNumber: string | undefined) {
     order,
     error,
     updatingAction,
-    updateOrderStatus,
+    retryMisaPayment,
     purgeOrder,
     runMisaAction,
     initializeBankhub,

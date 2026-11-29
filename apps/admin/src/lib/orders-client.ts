@@ -6,11 +6,15 @@ import type {
   CustomizationLayer,
 } from "@trophy/customization";
 
+export type AdminOrderPaymentStatus = "pending" | "paid";
+
 export type AdminOrderListItem = {
   orderNumber: string;
-  status: string;
-  paymentStatus: string;
-  fulfillmentStatus: string;
+  paymentStatus: AdminOrderPaymentStatus | string;
+  paidAmount: number;
+  /** Verbatim MISA SaleOrder labels from the last admin check; null when never checked. */
+  misaOrderStatus: string | null;
+  misaRevenueStatus: string | null;
   customerName: string;
   customerEmail: string | null;
   totalAmount: number;
@@ -56,9 +60,7 @@ export type AdminOrderPayment = {
 export type AdminOrderDetail = {
   id: number;
   orderNumber: string;
-  status: string;
-  paymentStatus: string;
-  fulfillmentStatus: string;
+  paymentStatus: AdminOrderPaymentStatus | string;
   paymentMethod: string;
   customer: {
     name: string;
@@ -98,9 +100,18 @@ export type AdminOrderDetail = {
     saleOrderNo: string | null;
     lastError: string | null;
     attemptCount: number;
-    paymentSyncedAmount?: number;
-    paymentLastError?: string | null;
+    paymentSyncedAmount: number;
+    paymentAttemptCount: number;
+    paymentLastError: string | null;
     syncedAt: string | null;
+    orderStatus: string | null;
+    revenueStatus: string | null;
+    payStatus: string | null;
+    statusCheckedAt: string | null;
+    /** MISA pay_status disagrees with the amount trophy received. */
+    payDrift: boolean;
+    /** MISA cancelled the SaleOrder but trophy has received money for it. */
+    cancelledButPaid: boolean;
   };
   payment: AdminOrderPayment;
   totals: {
@@ -157,11 +168,6 @@ export type AdminOrderDetail = {
   }>;
 };
 
-export type AdminOrderStatusUpdate = {
-  paymentStatus?: "pending" | "paid" | "failed" | "refunded";
-  fulfillmentStatus?: "unfulfilled" | "partially_fulfilled" | "fulfilled";
-};
-
 export type AdminOrderItemProductionUpdate = {
   productionStatus: "not_required" | "pending_review" | "ready";
 };
@@ -189,27 +195,6 @@ export async function fetchAdminOrderDetail(orderNumber: string) {
     }
     const body = (await response.json().catch(() => null)) as { error?: string; message?: string } | null;
     throw new Error(body?.error ?? body?.message ?? "Failed to load order detail");
-  }
-
-  const body = await readJson<{ order: AdminOrderDetail }>(response);
-  return body.order;
-}
-
-export async function updateAdminOrderStatus(
-  orderNumber: string,
-  payload: AdminOrderStatusUpdate,
-) {
-  const response = await backendFetch(`/api/admin/orders/${encodeURIComponent(orderNumber)}/status`, {
-    method: "PATCH",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(payload),
-  });
-
-  if (!response.ok) {
-    const body = (await response.json().catch(() => null)) as { error?: string; message?: string } | null;
-    throw new Error(body?.error ?? body?.message ?? "Failed to update order");
   }
 
   const body = await readJson<{ order: AdminOrderDetail }>(response);
@@ -253,6 +238,52 @@ export async function initializeAdminOrderBankhub(orderNumber: string) {
   }
   const body = await response.json();
   return (body as unknown as { order: AdminOrderDetail }).order;
+}
+
+export async function retryAdminOrderMisaPayment(orderNumber: string) {
+  const response = await backendClient.api.admin.orders[":orderNumber"].misa.payment.retry.$post({
+    param: { orderNumber },
+  });
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(body?.error ?? "Failed to push the payment to MISA");
+  }
+  const body = await response.json();
+  return (body as unknown as { order: AdminOrderDetail }).order;
+}
+
+export type AdminUnmatchedTransaction = {
+  id: number;
+  transId: string;
+  bankTransId: string | null;
+  orderRef: string | null;
+  amount: number;
+  description: string | null;
+  transTime: string | null;
+  createdAt: string;
+};
+
+export async function fetchUnmatchedPaymentTransactions(): Promise<AdminUnmatchedTransaction[]> {
+  const response = await backendClient.api.admin["payment-transactions"].$get({
+    query: { matchStatus: "unmatched" },
+  });
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(body?.error ?? "Failed to load unmatched transfers");
+  }
+  return (await response.json()).transactions;
+}
+
+export async function assignPaymentTransaction(transactionId: number, orderNumber: string) {
+  const response = await backendClient.api.admin["payment-transactions"][":id"].assign.$post({
+    param: { id: String(transactionId) },
+    json: { orderNumber },
+  });
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(body?.error ?? "Failed to assign the transfer");
+  }
+  return (await response.json()).order;
 }
 
 export async function checkAdminOrderMisaLink(orderNumber: string) {

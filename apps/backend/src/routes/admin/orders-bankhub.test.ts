@@ -30,9 +30,7 @@ function createMockDb() {
 const orderRow = {
   id: 123,
   orderNumber: "123",
-  status: "pending",
   paymentStatus: "pending",
-  fulfillmentStatus: "unfulfilled",
   paymentMethod: "bank_transfer",
   customerName: "Nguyen Van A",
   customerPhone: "0912345678",

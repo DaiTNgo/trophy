@@ -13,6 +13,7 @@ import { PaymentSettingsPage } from "./pages/payment-settings";
 import { PricingConfigPage } from "./pages/pricing-config";
 import { SuperAdminRecoveryPage } from "./pages/super-admin-recovery";
 import { OrdersListPage } from "./pages/orders-list";
+import { UnmatchedTransfersPage } from "./pages/unmatched-transfers";
 import { OrderDetailPage } from "./pages/order-detail";
 import { ProductsListPage } from "./pages/products-list";
 import { ProductsTrashPage } from "./pages/products-trash";
@@ -58,6 +59,7 @@ const router = createBrowserRouter([
           { index: true, Component: () => <Navigate to="/orders" replace /> },
           { path: "orders", Component: OrdersListPage },
           { path: "orders/:orderNumber", Component: OrderDetailPage },
+          { path: "unmatched-transfers", Component: UnmatchedTransfersPage },
           { path: "products", Component: ProductsListPage },
           { path: "products/trash", Component: ProductsTrashPage },
           { path: "products/new", Component: CreateProductPage },

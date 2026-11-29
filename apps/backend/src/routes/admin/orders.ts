@@ -23,8 +23,10 @@ import {
   checkMisaSaleOrderById,
   isMisaConfigured,
   MisaRequestError,
+  resolveMisaPayStatus,
   syncMisaOrder,
 } from "../../lib/misa";
+import { processMisaPaymentSyncForOrder } from "../../lib/misa-payment-sync";
 import {
   buildCustomizationValueSummaries,
   parseBackgroundSnapshot,
@@ -56,16 +58,10 @@ const orderItemParamsSchema = v.object({
   itemId: positiveIntParam,
 });
 
-const orderStatusUpdateSchema = v.object({
-  paymentStatus: v.optional(v.picklist(["pending", "paid", "failed", "refunded"])),
-  fulfillmentStatus: v.optional(v.picklist(["unfulfilled", "partially_fulfilled", "fulfilled"])),
-});
-
 const orderItemProductionUpdateSchema = v.object({
   productionStatus: v.picklist(["not_required", "pending_review", "ready"]),
 });
 
-type OrderStatusUpdateInput = v.InferOutput<typeof orderStatusUpdateSchema>;
 type OrderRow = typeof orders.$inferSelect;
 type OrderItemRow = typeof orderItems.$inferSelect;
 
@@ -107,9 +103,7 @@ function serializeAdminOrderDetail(
   return {
     id: orderRow.id,
     orderNumber: orderRow.orderNumber,
-    status: orderRow.status,
     paymentStatus: orderRow.paymentStatus,
-    fulfillmentStatus: orderRow.fulfillmentStatus,
     paymentMethod: orderRow.paymentMethod,
     customer: {
       name: orderRow.customerName,
@@ -120,16 +114,7 @@ function serializeAdminOrderDetail(
     shippingAddress,
     notes: orderRow.notes,
     vat,
-    misa: {
-      syncStatus: orderRow.misaSyncStatus,
-      saleOrderId: orderRow.misaSaleOrderId,
-      saleOrderNo: orderRow.misaSaleOrderNo,
-      lastError: orderRow.misaLastError,
-      attemptCount: orderRow.misaAttemptCount,
-      syncedAt: orderRow.misaSyncedAt?.toISOString() ?? null,
-      paymentSyncedAmount: orderRow.misaPaymentSyncedAmount,
-      paymentLastError: orderRow.misaPaymentLastError,
-    },
+    misa: serializeMisaStatus(orderRow),
     payment: serializeAdminPayment(orderRow, transactionRows),
     totals: {
       subtotalAmount: orderRow.subtotalAmount,
@@ -168,6 +153,8 @@ function serializeAdminOrderDetail(
   };
 }
 
+export const MISA_CANCELLED_ORDER_STATUS = "Đã hủy bỏ";
+
 function serializeMisaStatus(order: OrderRow) {
   return {
     syncStatus: order.misaSyncStatus,
@@ -176,6 +163,18 @@ function serializeMisaStatus(order: OrderRow) {
     lastError: order.misaLastError,
     attemptCount: order.misaAttemptCount,
     syncedAt: order.misaSyncedAt?.toISOString() ?? null,
+    paymentSyncedAmount: order.misaPaymentSyncedAmount,
+    paymentAttemptCount: order.misaPaymentAttemptCount,
+    paymentLastError: order.misaPaymentLastError,
+    // Snapshot of the MISA SaleOrder, refreshed by misa/check (verbatim MISA labels).
+    orderStatus: order.misaOrderStatus,
+    revenueStatus: order.misaRevenueStatus,
+    payStatus: order.misaPayStatus,
+    statusCheckedAt: order.misaStatusCheckedAt?.toISOString() ?? null,
+    // MISA's pay_status disagrees with what trophy's received amount implies.
+    payDrift: order.misaPayStatus != null &&
+      order.misaPayStatus !== resolveMisaPayStatus(order.paidAmount, order.totalAmount),
+    cancelledButPaid: order.misaOrderStatus === MISA_CANCELLED_ORDER_STATUS && order.paidAmount > 0,
   };
 }
 
@@ -196,14 +195,8 @@ async function getOrderDetail(db: ReturnType<typeof getDb>, orderNumber: string)
   return serializeAdminOrderDetail(orderRow, itemRows, transactionRows);
 }
 
-function hasStatusUpdate(input: OrderStatusUpdateInput) {
-  return Boolean(input.paymentStatus || input.fulfillmentStatus);
-}
-
-function isPurgeEligible(order: Pick<OrderRow, "status" | "paymentStatus" | "fulfillmentStatus">) {
-  return order.status === "pending" &&
-    order.paymentStatus === "pending" &&
-    order.fulfillmentStatus === "unfulfilled";
+function isPurgeEligible(order: Pick<OrderRow, "paymentStatus" | "paidAmount">) {
+  return order.paymentStatus === "pending" && order.paidAmount === 0;
 }
 
 async function requireSuperAdmin(c: Context<AppEnv>) {
@@ -257,9 +250,10 @@ export const adminOrdersRoute = new Hono<AppEnv>()
     const orderRows = await db
       .select({
         orderNumber: orders.orderNumber,
-        status: orders.status,
         paymentStatus: orders.paymentStatus,
-        fulfillmentStatus: orders.fulfillmentStatus,
+        paidAmount: orders.paidAmount,
+        misaOrderStatus: orders.misaOrderStatus,
+        misaRevenueStatus: orders.misaRevenueStatus,
         customerName: orders.customerName,
         customerEmail: orders.customerEmail,
         totalAmount: orders.totalAmount,
@@ -274,9 +268,10 @@ export const adminOrdersRoute = new Hono<AppEnv>()
       {
         orders: orderRows.map((row) => ({
           orderNumber: row.orderNumber,
-          status: row.status,
           paymentStatus: row.paymentStatus,
-          fulfillmentStatus: row.fulfillmentStatus,
+          paidAmount: row.paidAmount,
+          misaOrderStatus: row.misaOrderStatus,
+          misaRevenueStatus: row.misaRevenueStatus,
           customerName: row.customerName,
           customerEmail: row.customerEmail,
           totalAmount: row.totalAmount,
@@ -314,8 +309,8 @@ export const adminOrdersRoute = new Hono<AppEnv>()
     if (existingOrder.paymentMethod !== "bank_transfer") {
       return c.json({ error: "Only bank-transfer orders use BankHub" }, 409);
     }
-    if (existingOrder.status === "cancelled" || existingOrder.paymentStatus !== "pending") {
-      return c.json({ error: "BankHub can only be initialized for unpaid, active orders" }, 409);
+    if (existingOrder.paymentStatus !== "pending") {
+      return c.json({ error: "BankHub can only be initialized for unpaid orders" }, 409);
     }
 
     const session = await getAdminSession(c.env, c.req.raw.headers);
@@ -373,7 +368,18 @@ export const adminOrdersRoute = new Hono<AppEnv>()
         responseHadData: result.responseHadData,
       });
       await db.update(orders).set(result.found
-        ? { misaSyncStatus: "synced", misaLastError: null }
+        ? {
+            misaSyncStatus: "synced",
+            misaLastError: null,
+            ...(result.snapshot
+              ? {
+                  misaOrderStatus: result.snapshot.orderStatus,
+                  misaRevenueStatus: result.snapshot.revenueStatus,
+                  misaPayStatus: result.snapshot.payStatus,
+                  misaStatusCheckedAt: new Date(),
+                }
+              : {}),
+          }
         : result.responseHadData
           ? { misaSyncStatus: "missing", misaLastError: "MISA SaleOrder no longer exists" }
           // A malformed but successful response is inconclusive. Preserve the link
@@ -455,7 +461,7 @@ export const adminOrdersRoute = new Hono<AppEnv>()
 
     if (!isPurgeEligible(order)) {
       return c.json(
-        { error: "Only pending, unpaid, unfulfilled orders can be permanently deleted" },
+        { error: "Only orders without any received payment can be permanently deleted" },
         409,
       );
     }
@@ -519,44 +525,40 @@ await statement
 
     return c.json({ deleted: true }, 200);
   })
-  .patch("/:orderNumber/status", async (c) => {
-    const parsedParams = parseParams(c, orderNumberParamsSchema);
-    if (!parsedParams.success) {
-      return parsedParams.response;
-    }
-
-    const parsedBody = await parseJson(c, orderStatusUpdateSchema);
-    if (!parsedBody.success) {
-      return parsedBody.response;
-    }
-
-    if (!hasStatusUpdate(parsedBody.output)) {
-      return c.json({ error: "At least one status field is required" }, 400);
+  .post("/:orderNumber/misa/payment/retry", async (c) => {
+    const parsed = parseParams(c, orderNumberParamsSchema);
+    if (!parsed.success) return parsed.response;
+    if (!isMisaConfigured(c.env)) {
+      return c.json({ error: "MISA integration is not configured" }, 503);
     }
 
     const db = getDb(c.env);
-    const existingOrder = (await db
-      .select({ id: orders.id })
-      .from(orders)
-      .where(eq(orders.orderNumber, parsedParams.output.orderNumber)).limit(1))[0];
-
-    if (!existingOrder) {
-      return c.json({ error: "Order not found" }, 404);
+    const [existingOrder] = await db.select().from(orders)
+      .where(eq(orders.orderNumber, parsed.output.orderNumber)).limit(1);
+    if (!existingOrder) return c.json({ error: "Order not found" }, 404);
+    if (existingOrder.misaSyncStatus !== "synced" || !existingOrder.misaSaleOrderId) {
+      return c.json({ error: "Order has no synced MISA SaleOrder" }, 409);
     }
 
-    await db
-      .update(orders)
-      .set({
-        ...parsedBody.output,
-        updatedAt: new Date(),
-      })
-      .where(eq(orders.id, existingOrder.id));
+    // Forget what MISA was told so the full received amount is pushed again (MISA stores absolute
+    // totals, so re-sending is idempotent), and lift the exhausted retry budget.
+    await db.update(orders).set({
+      misaPaymentSyncedAmount: 0,
+      misaPaymentAttemptCount: 0,
+      misaPaymentNextAttemptAt: null,
+      misaPaymentLastError: null,
+    }).where(eq(orders.id, existingOrder.id));
+    const session = await getAdminSession(c.env, c.req.raw.headers);
+    bankhubLogger.info({
+      event: "misa.payment.admin_retry",
+      orderNumber: existingOrder.orderNumber,
+      previousAttempts: existingOrder.misaPaymentAttemptCount,
+      userId: session?.user.id ?? null,
+    });
+    await processMisaPaymentSyncForOrder(c.env, existingOrder.id);
 
-    const order = await getOrderDetail(db, parsedParams.output.orderNumber);
-    if (!order) {
-      return c.json({ error: "Order not found" }, 404);
-    }
-
+    const order = await getOrderDetail(db, parsed.output.orderNumber);
+    if (!order) return c.json({ error: "Order not found" }, 404);
     return c.json({ order }, 200);
   })
   .patch("/:orderNumber/items/:itemId/production", async (c) => {

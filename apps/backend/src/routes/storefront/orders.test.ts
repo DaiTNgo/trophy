@@ -193,6 +193,8 @@ describe("storefront orders route", () => {
     expect(body.order.orderNumber).toBe("123");
     expect(body.order).not.toHaveProperty("paymentReference");
     expect(body.order.paymentStatus).toBe("pending");
+    expect(body.order).not.toHaveProperty("status");
+    expect(body.order).not.toHaveProperty("fulfillmentStatus");
     expect(vi.mocked(initializeBankhubForOrderId).mock.calls[0]?.[2]).toBe(123);
 
     expect(db.valuesCalls[0]).toMatchObject({
@@ -212,9 +214,7 @@ describe("storefront orders route", () => {
     db.getQueue.push({
       id: 123,
       orderNumber: "123",
-      status: "pending",
       paymentStatus: "pending",
-      fulfillmentStatus: "unfulfilled",
       subtotalAmount: 840_000,
       vatAmount: 67_200,
       totalAmount: 907_200,
@@ -429,7 +429,6 @@ describe("storefront orders route", () => {
     return {
       id: 123,
       orderNumber: "ORD-ABC-1234",
-      status: "pending",
       totalAmount: 10000,
       paidAmount: 0,
       currencyCode: "VND",
@@ -564,6 +563,18 @@ describe("storefront orders route", () => {
     await expect(res.json()).resolves.toMatchObject({
       error: "Validation failed",
     });
+  });
+
+  it("rejects cash on delivery because checkout only takes bank transfers", async () => {
+    const res = await storefrontOrdersRoute.request("/", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...validPayload, payment: { method: "cash_on_delivery" } }),
+    });
+
+    expect(res.status).toBe(400);
+    await expect(res.json()).resolves.toMatchObject({ error: "Validation failed" });
+    expect(db.valuesCalls).toHaveLength(0);
   });
 
   it("rejects a VAT invoice request without complete VAT details", async () => {
@@ -827,9 +838,7 @@ describe("storefront orders route", () => {
     db.getQueue.push({
       id: 5,
       orderNumber: "ORD-ABC-1234",
-      status: "pending",
       paymentStatus: "pending",
-      fulfillmentStatus: "unfulfilled",
       paymentMethod: "manual",
       customerName: "John Doe",
       customerPhone: "0123456789",
@@ -928,9 +937,7 @@ describe("storefront orders route", () => {
     db.getQueue.push({
       id: 6,
       orderNumber: "ORD-LEGACY-1234",
-      status: "pending",
       paymentStatus: "pending",
-      fulfillmentStatus: "unfulfilled",
       customerName: "Legacy Buyer",
       customerPhone: "0123456789",
       customerEmail: null,
@@ -991,9 +998,7 @@ describe("storefront orders route", () => {
     db.getQueue.push({
       id: 5,
       orderNumber: "ORD-ICON-1234",
-      status: "pending",
       paymentStatus: "pending",
-      fulfillmentStatus: "unfulfilled",
       paymentMethod: "manual",
       customerName: "John Doe",
       customerPhone: "0123456789",
@@ -1274,9 +1279,7 @@ describe("storefront orders route", () => {
     db.getQueue.push({
       id: 5,
       orderNumber: "ORD-ABC-1234",
-      status: "pending",
       paymentStatus: "pending",
-      fulfillmentStatus: "unfulfilled",
       paymentMethod: "manual",
       customerName: "John Doe",
       customerPhone: "0123456789",

@@ -19,7 +19,6 @@
 
   "order_number": "Order Number",
   "total": "Total",
-  "status": "Order Status",
   "payment": "Payment",
   "customer": "Customer",
   "address": "Address",

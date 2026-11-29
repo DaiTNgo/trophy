@@ -4,28 +4,54 @@ import type {
 
 export type OrderDetailItem = AdminOrderDetail["items"][number];
 
-export function getBadgeColor(
-  status: string,
-): "green" | "red" | "blue" | "orange" | "grey" | "purple" {
+export type BadgeColor = "green" | "red" | "blue" | "orange" | "grey" | "purple";
+
+export function getBadgeColor(status: string): BadgeColor {
   switch (status) {
-    case "fulfilled":
     case "paid":
     case "ready":
       return "green";
     case "pending":
-    case "unfulfilled":
-    case "partially_fulfilled":
       return "orange";
-    case "confirmed":
+    default:
+      return "grey";
+  }
+}
+
+/** Colors for the verbatim MISA SaleOrder `status` labels; unknown labels stay neutral. */
+export function getMisaOrderStatusColor(label: string | null): BadgeColor {
+  switch (label) {
+    case "Đã thực hiện":
+    case "Đã giao đủ hàng":
+      return "green";
+    case "Đang thực hiện":
       return "blue";
-    case "cancelled":
-    case "failed":
-    case "refunded":
+    case "Chưa thực hiện":
+      return "orange";
+    case "Đã hủy bỏ":
       return "red";
     default:
       return "grey";
   }
 }
+
+/** Colors for the verbatim MISA `revenue_status` labels. */
+export function getMisaRevenueStatusColor(label: string | null): BadgeColor {
+  switch (label) {
+    case "Đã ghi":
+      return "green";
+    case "Đề nghị ghi":
+      return "blue";
+    case "Bản nháp":
+      return "grey";
+    case "Từ chối ghi":
+      return "red";
+    default:
+      return "grey";
+  }
+}
+
+export const MISA_NOT_CHECKED_LABEL = "Not checked";
 
 export function renderAddress(address: AdminOrderDetail["primaryAddress"]) {
   if (!address) {
@@ -44,67 +70,31 @@ export function renderAddress(address: AdminOrderDetail["primaryAddress"]) {
     .join(", ");
 }
 
-/** Sum of matched BankHub transfers; a manually marked paid order counts as fully paid. */
+/** Sum of BankHub transfers credited to the order (webhook matches and admin assignments). */
 export function getPaidAmount(order: AdminOrderDetail) {
-  return order.paymentStatus === "paid"
-    ? Math.max(order.payment.paidAmount, order.totals.totalAmount)
-    : order.payment.paidAmount;
+  return order.payment.paidAmount;
 }
 
 export function getOutstandingAmount(order: AdminOrderDetail) {
-  if (
-    order.paymentStatus === "paid" ||
-    order.paymentStatus === "refunded" ||
-    order.paymentStatus === "cancelled"
-  ) {
-    return 0;
-  }
-
   return Math.max(order.totals.totalAmount - order.payment.paidAmount, 0);
 }
 
 export function getPaymentNotice(order: AdminOrderDetail) {
   if (order.paymentStatus === "paid") {
-    return "Manual payment has been marked as paid.";
+    return order.payment.overpaidAmount > 0
+      ? "Paid in full with a surplus; handle the refund in MISA."
+      : "Paid in full by bank transfer.";
   }
 
-  if (order.paymentStatus === "failed") {
-    return "Manual payment follow-up failed and needs operator review.";
+  if (order.payment.paidAmount > 0) {
+    return "Partial bank transfer received; waiting for the remaining amount.";
   }
 
-  if (order.paymentStatus === "refunded") {
-    return "Payment has been refunded.";
+  if (order.payment.bankhubStatus === "initialized") {
+    return "Waiting for the bank transfer to be confirmed by JETPAY BankHub.";
   }
 
-  if (order.paymentStatus === "cancelled") {
-    return "Payment collection was cancelled with the order.";
-  }
-
-  if (order.paymentMethod === "bank_transfer" && order.payment.bankhubStatus === "initialized") {
-    return order.payment.paidAmount > 0
-      ? "Partial bank transfer received; waiting for the remaining amount via BankHub."
-      : "Waiting for the bank transfer to be confirmed by JETPAY BankHub.";
-  }
-
-  return "Manual payment is pending operator follow-up.";
-}
-
-export function getFulfillmentTitle(status: string) {
-  if (status === "fulfilled") return "Fulfilled Items";
-  if (status === "partially_fulfilled") return "Partially Fulfilled Items";
-  return "Unfulfilled Items";
-}
-
-export function getFulfillmentNotice(status: string) {
-  if (status === "fulfilled") {
-    return "All order items are marked fulfilled.";
-  }
-
-  if (status === "partially_fulfilled") {
-    return "Some order items still need fulfillment follow-up.";
-  }
-
-  return "Order items are awaiting fulfillment.";
+  return "Waiting for the bank transfer. Unmatched transfers can be assigned from Orders → Unmatched transfers.";
 }
 
 export function getProductionSummary(items: OrderDetailItem[]) {

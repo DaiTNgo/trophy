@@ -10,6 +10,7 @@ import { adminBrandAssetsRoute } from "./brand-assets";
 import { adminClipartRoute } from "./clipart";
 import { customizationsRoute as adminCustomizationsRoute } from "./customizations/index";
 import { adminOrdersRoute } from "./orders";
+import { adminPaymentTransactionsRoute } from "./payment-transactions";
 import { adminMisaRoute } from "./misa";
 import { adminOnboardingRoute } from "./onboarding";
 import { adminPricingConfigRoute } from "./pricing-config";
@@ -52,6 +53,7 @@ export const adminRoute = new Hono<AppEnv>()
   .route("/customization/clipart", adminClipartRoute)
   .route("/customizations", adminCustomizationsRoute)
   .route("/orders", adminOrdersRoute)
+  .route("/payment-transactions", adminPaymentTransactionsRoute)
   .route("/misa", adminMisaRoute)
   .route("/settings", adminSettingsRoute)
   .route("/pricing-config", adminPricingConfigRoute)

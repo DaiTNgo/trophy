@@ -86,7 +86,7 @@ export const storefrontPaymentsRoute = new Hono<AppEnv>()
     const db = getDb(c.env);
     const [order] = await db.select().from(orders).where(eq(orders.orderNumber, input.orderNumber)).limit(1);
     if (!order) return jsonError(c, 404, "Order not found");
-    if (order.paymentStatus !== "pending" || order.status === "cancelled") {
+    if (order.paymentStatus !== "pending") {
       return jsonError(c, 409, "Order is not awaiting payment");
     }
     const bank = parseBankhubBank(order.bankhubBankJson);

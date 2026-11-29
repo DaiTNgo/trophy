@@ -10,34 +10,32 @@ import {
   formatStatusLabel,
   type AdminOrderListItem,
 } from "../lib/orders-client";
+import {
+  getMisaOrderStatusColor,
+  getMisaRevenueStatusColor,
+  MISA_NOT_CHECKED_LABEL,
+} from "./order-detail/order-detail-utils";
 
 const PAGE_SIZE = 20;
 const DATE_FILTERS = ["Today", "Last 7 days", "Last 30 days", "Last 90 days"] as const;
 
-type OrderFilterKey = "status" | "payment" | "fulfillment" | "created";
+type OrderFilterKey = "misaStatus" | "payment" | "revenue" | "created";
 type SortField = "createdAt" | "orderNumber" | "customer" | "totalAmount";
 type SortOrder = "asc" | "desc";
 
-function getBadgeColor(
-  status: string,
-): "green" | "red" | "blue" | "orange" | "grey" | "purple" {
-  switch (status) {
-    case "fulfilled":
-    case "paid":
-      return "green";
-    case "pending":
-    case "unfulfilled":
-    case "partially_fulfilled":
-      return "orange";
-    case "confirmed":
-      return "blue";
-    case "cancelled":
-    case "failed":
-    case "refunded":
-      return "red";
-    default:
-      return "grey";
-  }
+function getBadgeColor(status: string): "green" | "orange" | "grey" {
+  if (status === "paid") return "green";
+  if (status === "pending") return "orange";
+  return "grey";
+}
+
+/** MISA snapshot labels; an order nobody has opened since it was synced has none yet. */
+function misaOrderStatusOf(order: AdminOrderListItem) {
+  return order.misaOrderStatus ?? MISA_NOT_CHECKED_LABEL;
+}
+
+function misaRevenueStatusOf(order: AdminOrderListItem) {
+  return order.misaRevenueStatus ?? MISA_NOT_CHECKED_LABEL;
 }
 
 function normalizeStatus(value: string) {
@@ -72,9 +70,10 @@ function downloadOrdersCsv(orders: AdminOrderListItem[]) {
     "Order",
     "Date",
     "Customer",
-    "Status",
     "Payment",
-    "Fulfillment",
+    "Paid",
+    "MISA status",
+    "MISA revenue",
     "Order Total",
     "Currency",
   ];
@@ -82,9 +81,10 @@ function downloadOrdersCsv(orders: AdminOrderListItem[]) {
     `#${order.orderNumber}`,
     formatAdminDate(order.createdAt),
     order.customerEmail || order.customerName,
-    normalizeStatus(order.status),
     normalizeStatus(order.paymentStatus),
-    normalizeStatus(order.fulfillmentStatus),
+    order.paidAmount,
+    misaOrderStatusOf(order),
+    misaRevenueStatusOf(order),
     order.totalAmount,
     order.currencyCode,
   ]);
@@ -152,9 +152,9 @@ export function OrdersListPage() {
   const [orders, setOrders] = useState<AdminOrderListItem[]>([]);
   const [query, setQuery] = useState("");
   const [activeFilters, setActiveFilters] = useState<OrderFilterKey[]>([]);
-  const [statusFilter, setStatusFilter] = useState<string[]>([]);
+  const [misaStatusFilter, setMisaStatusFilter] = useState<string[]>([]);
   const [paymentFilter, setPaymentFilter] = useState<string[]>([]);
-  const [fulfillmentFilter, setFulfillmentFilter] = useState<string[]>([]);
+  const [revenueFilter, setRevenueFilter] = useState<string[]>([]);
   const [createdFilter, setCreatedFilter] = useState<string | null>(null);
   const [sortField, setSortField] = useState<SortField>("createdAt");
   const [sortOrder, setSortOrder] = useState<SortOrder>("desc");
@@ -215,29 +215,29 @@ export function OrdersListPage() {
     return () => document.removeEventListener("visibilitychange", refreshVisibleOrders);
   }, [loadOrders]);
 
-  const statusOptions = useMemo(
-    () => Array.from(new Set(orders.map((order) => order.status))),
+  const misaStatusOptions = useMemo(
+    () => Array.from(new Set(orders.map(misaOrderStatusOf))),
     [orders],
   );
   const paymentOptions = useMemo(
     () => Array.from(new Set(orders.map((order) => order.paymentStatus))),
     [orders],
   );
-  const fulfillmentOptions = useMemo(
-    () => Array.from(new Set(orders.map((order) => order.fulfillmentStatus))),
+  const revenueOptions = useMemo(
+    () => Array.from(new Set(orders.map(misaRevenueStatusOf))),
     [orders],
   );
 
   const filteredOrders = useMemo(() => {
     const normalizedQuery = deferredQuery.trim().toLowerCase();
     let result = orders.filter((order) => {
-      if (statusFilter.length > 0 && !statusFilter.includes(order.status)) {
+      if (misaStatusFilter.length > 0 && !misaStatusFilter.includes(misaOrderStatusOf(order))) {
         return false;
       }
       if (paymentFilter.length > 0 && !paymentFilter.includes(order.paymentStatus)) {
         return false;
       }
-      if (fulfillmentFilter.length > 0 && !fulfillmentFilter.includes(order.fulfillmentStatus)) {
+      if (revenueFilter.length > 0 && !revenueFilter.includes(misaRevenueStatusOf(order))) {
         return false;
       }
       if (!isWithinDateFilter(order.createdAt, createdFilter)) {
@@ -251,9 +251,9 @@ export function OrdersListPage() {
         order.orderNumber,
         order.customerName,
         order.customerEmail ?? "",
-        order.status,
         order.paymentStatus,
-        order.fulfillmentStatus,
+        misaOrderStatusOf(order),
+        misaRevenueStatusOf(order),
       ].some((value) => value.toLowerCase().includes(normalizedQuery));
     });
 
@@ -272,7 +272,7 @@ export function OrdersListPage() {
     });
 
     return result;
-  }, [createdFilter, deferredQuery, fulfillmentFilter, orders, paymentFilter, sortField, sortOrder, statusFilter]);
+  }, [createdFilter, deferredQuery, misaStatusFilter, orders, paymentFilter, revenueFilter, sortField, sortOrder]);
 
   const pageCount = Math.max(1, Math.ceil(filteredOrders.length / PAGE_SIZE));
   const pageStart = pageIndex * PAGE_SIZE;
@@ -282,7 +282,7 @@ export function OrdersListPage() {
 
   useEffect(() => {
     setPageIndex(0);
-  }, [deferredQuery, statusFilter, paymentFilter, fulfillmentFilter, createdFilter, sortField, sortOrder]);
+  }, [deferredQuery, misaStatusFilter, paymentFilter, revenueFilter, createdFilter, sortField, sortOrder]);
 
   const addFilter = (filter: OrderFilterKey) => {
     setActiveFilters((current) => (current.includes(filter) ? current : [...current, filter]));
@@ -290,17 +290,17 @@ export function OrdersListPage() {
 
   const removeFilter = (filter: OrderFilterKey) => {
     setActiveFilters((current) => current.filter((item) => item !== filter));
-    if (filter === "status") setStatusFilter([]);
+    if (filter === "misaStatus") setMisaStatusFilter([]);
     if (filter === "payment") setPaymentFilter([]);
-    if (filter === "fulfillment") setFulfillmentFilter([]);
+    if (filter === "revenue") setRevenueFilter([]);
     if (filter === "created") setCreatedFilter(null);
   };
 
   const clearFilters = () => {
     setActiveFilters([]);
-    setStatusFilter([]);
+    setMisaStatusFilter([]);
     setPaymentFilter([]);
-    setFulfillmentFilter([]);
+    setRevenueFilter([]);
     setCreatedFilter(null);
   };
 
@@ -339,13 +339,13 @@ export function OrdersListPage() {
         {/* Filters */}
         <div className="flex flex-col gap-3 px-6 py-4 border-b border-ui-border-base lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-2">
-            {activeFilters.includes("status") ? (
+            {activeFilters.includes("misaStatus") ? (
               <MultiSelectFilterChip
-                label="Status"
-                options={statusOptions}
-                selected={statusFilter}
-                onChange={setStatusFilter}
-                onRemove={() => removeFilter("status")}
+                label="MISA status"
+                options={misaStatusOptions}
+                selected={misaStatusFilter}
+                onChange={setMisaStatusFilter}
+                onRemove={() => removeFilter("misaStatus")}
               />
             ) : null}
 
@@ -359,13 +359,13 @@ export function OrdersListPage() {
               />
             ) : null}
 
-            {activeFilters.includes("fulfillment") ? (
+            {activeFilters.includes("revenue") ? (
               <MultiSelectFilterChip
-                label="Fulfillment"
-                options={fulfillmentOptions}
-                selected={fulfillmentFilter}
-                onChange={setFulfillmentFilter}
-                onRemove={() => removeFilter("fulfillment")}
+                label="MISA revenue"
+                options={revenueOptions}
+                selected={revenueFilter}
+                onChange={setRevenueFilter}
+                onRemove={() => removeFilter("revenue")}
               />
             ) : null}
 
@@ -400,10 +400,10 @@ export function OrdersListPage() {
                 </Button>
               </DropdownMenu.Trigger>
               <DropdownMenu.Content align="start">
-                {!activeFilters.includes("status") ? <DropdownMenu.Item onClick={() => addFilter("status")}>Status</DropdownMenu.Item> : null}
+                {!activeFilters.includes("misaStatus") ? <DropdownMenu.Item onClick={() => addFilter("misaStatus")}>MISA status</DropdownMenu.Item> : null}
                 {!activeFilters.includes("created") ? <DropdownMenu.Item onClick={() => addFilter("created")}>Created</DropdownMenu.Item> : null}
                 {!activeFilters.includes("payment") ? <DropdownMenu.Item onClick={() => addFilter("payment")}>Payment</DropdownMenu.Item> : null}
-                {!activeFilters.includes("fulfillment") ? <DropdownMenu.Item onClick={() => addFilter("fulfillment")}>Fulfillment</DropdownMenu.Item> : null}
+                {!activeFilters.includes("revenue") ? <DropdownMenu.Item onClick={() => addFilter("revenue")}>MISA revenue</DropdownMenu.Item> : null}
               </DropdownMenu.Content>
             </DropdownMenu>
 
@@ -496,9 +496,9 @@ export function OrdersListPage() {
                   <Table.HeaderCell>Order</Table.HeaderCell>
                   <Table.HeaderCell>Date</Table.HeaderCell>
                   <Table.HeaderCell>Customer</Table.HeaderCell>
-                  <Table.HeaderCell>Status</Table.HeaderCell>
                   <Table.HeaderCell>Payment</Table.HeaderCell>
-                  <Table.HeaderCell>Fulfillment</Table.HeaderCell>
+                  <Table.HeaderCell>MISA status</Table.HeaderCell>
+                  <Table.HeaderCell>MISA revenue</Table.HeaderCell>
                   <Table.HeaderCell className="text-right">Order Total</Table.HeaderCell>
                 </Table.Row>
               </Table.Header>
@@ -524,18 +524,18 @@ export function OrdersListPage() {
                       </Link>
                     </Table.Cell>
                     <Table.Cell>
-                      <StatusBadge color={getBadgeColor(order.status)}>
-                        {formatStatusLabel(order.status)}
-                      </StatusBadge>
-                    </Table.Cell>
-                    <Table.Cell>
                       <StatusBadge color={getBadgeColor(order.paymentStatus)}>
                         {formatStatusLabel(order.paymentStatus)}
                       </StatusBadge>
                     </Table.Cell>
                     <Table.Cell>
-                      <StatusBadge color={getBadgeColor(order.fulfillmentStatus)}>
-                        {formatStatusLabel(order.fulfillmentStatus)}
+                      <StatusBadge color={getMisaOrderStatusColor(order.misaOrderStatus)}>
+                        {misaOrderStatusOf(order)}
+                      </StatusBadge>
+                    </Table.Cell>
+                    <Table.Cell>
+                      <StatusBadge color={getMisaRevenueStatusColor(order.misaRevenueStatus)}>
+                        {misaRevenueStatusOf(order)}
                       </StatusBadge>
                     </Table.Cell>
                     <Table.Cell className="text-right">

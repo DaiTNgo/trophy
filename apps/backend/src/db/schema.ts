@@ -596,12 +596,9 @@ export const orders = pgTable("orders", {
   // Client-supplied key that makes order creation idempotent (nullable: older/admin orders have none).
   idempotencyKey: text("idempotency_key"),
   // statuses: narrow string unions enforced at application layer
-  status: text("status").notNull().default("pending"), // 'pending' | 'confirmed' | 'cancelled'
-  paymentStatus: text("payment_status").notNull().default("pending"), // 'pending' | 'paid' | 'failed' | 'refunded' | 'cancelled'
-  fulfillmentStatus: text("fulfillment_status")
-    .notNull()
-    .default("unfulfilled"), // 'unfulfilled' | 'partially_fulfilled' | 'fulfilled'
-  paymentMethod: text("payment_method").notNull(), // 'bank_transfer' | 'cash_on_delivery'
+  // Trophy only tracks payment; the order lifecycle is owned by MISA (see misa* snapshot below).
+  paymentStatus: text("payment_status").notNull().default("pending"), // 'pending' | 'paid' (derived from paidAmount)
+  paymentMethod: text("payment_method").notNull(), // 'bank_transfer'
   // customer details
   customerName: text("customer_name").notNull(),
   customerPhone: text("customer_phone").notNull(),
@@ -639,6 +636,11 @@ export const orders = pgTable("orders", {
   misaPaymentAttemptCount: integer("misa_payment_attempt_count").notNull().default(0),
   misaPaymentNextAttemptAt: timestamp("misa_payment_next_attempt_at", { withTimezone: true, mode: "date" }),
   misaPaymentLastError: text("misa_payment_last_error"),
+  // Snapshot of the MISA SaleOrder states (verbatim Vietnamese labels), refreshed by admin misa/check.
+  misaOrderStatus: text("misa_order_status"),
+  misaRevenueStatus: text("misa_revenue_status"),
+  misaPayStatus: text("misa_pay_status"),
+  misaStatusCheckedAt: timestamp("misa_status_checked_at", { withTimezone: true, mode: "date" }),
   // JETPAY BankHub transfer initialization: 'pending' | 'initialized' | 'failed' | 'not_configured'
   bankhubStatus: text("bankhub_status").notNull().default("pending"),
   bankhubLastError: text("bankhub_last_error"),
@@ -713,7 +715,7 @@ export const paymentTransactions = pgTable("payment_transactions", {
   description: text("description"),
   transTime: timestamp("trans_time", { withTimezone: true, mode: "date" }),
   confirmType: integer("confirm_type"),
-  // 'matched' | 'unmatched' | 'order_not_payable'
+  // 'matched' | 'unmatched'
   matchStatus: text("match_status").notNull(),
   webhookMsgId: text("webhook_msg_id"),
   // record-level response returned to JETPAY (replayed on duplicate delivery)

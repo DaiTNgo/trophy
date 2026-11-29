@@ -228,14 +228,6 @@ export default function OrderLookupRoute() {
                 <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
                   <div>
                     <p className="text-sm text-on-surface-variant">
-                      {t("status")}
-                    </p>
-                    <p className="mt-1 font-semibold capitalize text-on-surface">
-                      {result.order.status}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-on-surface-variant">
                       {t("payment")}
                     </p>
                     <p className="mt-1 font-semibold capitalize text-on-surface">

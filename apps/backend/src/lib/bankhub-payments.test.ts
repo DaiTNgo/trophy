@@ -9,6 +9,7 @@ vi.mock("./bankhub", async (importOriginal) => ({
 import { BankhubRequestError, createBankhubTransaction, type BankhubConfig } from "./bankhub";
 import {
   applyIncomingPayment,
+  assignUnmatchedTransaction,
   buildBankhubCustomer,
   initializeBankhubForOrder,
   processBankhubWebhookRecord,
@@ -32,9 +33,7 @@ function makeOrder(overrides: Partial<OrderRow> = {}): OrderRow {
   return {
     id: 123,
     orderNumber: "123",
-    status: "pending",
     paymentStatus: "pending",
-    fulfillmentStatus: "unfulfilled",
     paymentMethod: "bank_transfer",
     customerName: "Nguyen Van A",
     customerPhone: "0912345678",
@@ -62,6 +61,10 @@ function makeOrder(overrides: Partial<OrderRow> = {}): OrderRow {
     misaPaymentAttemptCount: 0,
     misaPaymentNextAttemptAt: null,
     misaPaymentLastError: null,
+    misaOrderStatus: null,
+    misaRevenueStatus: null,
+    misaPayStatus: null,
+    misaStatusCheckedAt: null,
     idempotencyKey: null,
     bankhubStatus: "pending",
     bankhubLastError: null,
@@ -339,14 +342,126 @@ describe("processBankhubWebhookRecord", () => {
     expect(db.state.transactions[0]).toMatchObject({ orderId: null, orderRef: "999", matchStatus: "unmatched" });
   });
 
-  it("answers error 2 and leaves a cancelled order untouched", async () => {
-    const db = createFakeDb(makeOrder({ status: "cancelled" }));
+  it("still credits a transfer to an order that is already paid and reports the surplus", async () => {
+    const db = createFakeDb(makeOrder({ paymentStatus: "paid", paidAmount: 250000, paidAt: new Date("2026-11-10T00:00:00Z") }));
 
-    const response = await deliver(db, { transId: "JP3", amount: 250000 });
+    const response = await deliver(db, { transId: "JP3", amount: 100000 });
 
-    expect(response).toMatchObject({ error: 2, message: "Order is cancelled", orderAmount: 250000 });
-    expect(response.customer).toBeUndefined();
-    expect(db.state.order).toMatchObject({ paidAmount: 0, paymentStatus: "pending" });
-    expect(db.state.transactions[0].matchStatus).toBe("order_not_payable");
+    expect(response).toMatchObject({ error: 0, message: "Success", orderAmount: 250000 });
+    expect(db.state.order).toMatchObject({ paidAmount: 350000, paymentStatus: "paid", paidAt: new Date("2026-11-10T00:00:00Z") });
+    expect(db.state.transactions[0].matchStatus).toBe("matched");
+  });
+});
+
+/**
+ * Fake for the assignment path: one orders table and payment_transactions rows. The transaction
+ * update honours the `order_id IS NULL` compare-and-set by checking the row's current state.
+ */
+function createAssignmentDb(orderRows: OrderRow[], transactions: Array<Record<string, any>>) {
+  const state = { orders: orderRows.map((row) => ({ ...row })), transactions };
+  let pendingTransactionId = 0;
+  let pendingOrderNumber = "";
+  const tableName = (t: any) => String(t[Symbol.for("drizzle:Name")]);
+  const db: any = {
+    state,
+    transaction: async (fn: (tx: any) => Promise<unknown>) => fn(db),
+    select: () => {
+      let table = "";
+      const chain: any = {
+        from: (t: any) => ((table = tableName(t)), chain),
+        where: () => chain,
+        limit: () => chain,
+        for: () => chain,
+        then: (resolve: any, reject: any) => {
+          const rows = table === "orders"
+            ? state.orders.filter((row) => row.orderNumber === pendingOrderNumber)
+            : state.transactions.filter((row) => row.id === pendingTransactionId);
+          return Promise.resolve(rows).then(resolve, reject);
+        },
+      };
+      return chain;
+    },
+    update: (t: any) => {
+      const table = tableName(t);
+      let values: Record<string, any> = {};
+      const chain: any = {
+        set: (next: Record<string, any>) => ((values = next), chain),
+        where: () => chain,
+        returning: async () => {
+          const row = state.transactions.find((candidate) => candidate.id === pendingTransactionId);
+          if (!row || row.orderId !== null || row.matchStatus !== "unmatched") return [];
+          Object.assign(row, values);
+          return [{ amount: row.amount, transId: row.transId }];
+        },
+        then: (resolve: any, reject: any) => {
+          if (table === "orders") {
+            const order = state.orders.find((row) => row.orderNumber === pendingOrderNumber);
+            if (order) Object.assign(order, values);
+          }
+          return Promise.resolve(undefined).then(resolve, reject);
+        },
+      };
+      return chain;
+    },
+  };
+  return {
+    db,
+    state,
+    assign: (transactionId: number, orderNumber: string) => {
+      pendingTransactionId = transactionId;
+      pendingOrderNumber = orderNumber;
+      return assignUnmatchedTransaction(db, transactionId, orderNumber, new Date("2026-11-29T03:00:00Z"));
+    },
+  };
+}
+
+describe("assignUnmatchedTransaction", () => {
+  const unmatched = (overrides: Record<string, any> = {}) => ({
+    id: 41,
+    transId: "JP41",
+    orderId: null,
+    matchStatus: "unmatched",
+    amount: 500000,
+    ...overrides,
+  });
+
+  it("credits an unmatched transfer and marks the order paid once the total is covered", async () => {
+    const fake = createAssignmentDb([makeOrder({ id: 7, orderNumber: "1001", totalAmount: 500000 })], [unmatched()]);
+
+    const result = await fake.assign(41, "1001");
+
+    expect(result).toMatchObject({ ok: true, order: { paidAmount: 500000, paymentStatus: "paid" } });
+    expect(fake.state.orders[0]).toMatchObject({ paidAmount: 500000, paymentStatus: "paid", paidAt: new Date("2026-11-29T03:00:00Z") });
+    expect(fake.state.transactions[0]).toMatchObject({ orderId: 7, matchStatus: "matched" });
+  });
+
+  it("keeps the order pending when the assigned transfer covers only part of the total", async () => {
+    const fake = createAssignmentDb(
+      [makeOrder({ id: 7, orderNumber: "1001", totalAmount: 500000 })],
+      [unmatched({ amount: 200000 })],
+    );
+
+    await fake.assign(41, "1001");
+
+    expect(fake.state.orders[0]).toMatchObject({ paidAmount: 200000, paymentStatus: "pending" });
+  });
+
+  it("credits a transfer only once even when it is assigned twice", async () => {
+    const fake = createAssignmentDb([makeOrder({ id: 7, orderNumber: "1001", totalAmount: 1000000 })], [unmatched()]);
+
+    const [first, second] = await Promise.all([fake.assign(41, "1001"), fake.assign(41, "1001")]);
+
+    expect([first.ok, second.ok].sort()).toEqual([false, true]);
+    expect([first, second].find((result) => !result.ok)).toEqual({ ok: false, reason: "already_matched" });
+    expect(fake.state.orders[0].paidAmount).toBe(500000);
+  });
+
+  it("reports an unknown transaction or order without crediting anything", async () => {
+    const fake = createAssignmentDb([makeOrder({ id: 7, orderNumber: "1001" })], [unmatched()]);
+
+    await expect(fake.assign(99, "1001")).resolves.toEqual({ ok: false, reason: "transaction_not_found" });
+    await expect(fake.assign(41, "9999")).resolves.toEqual({ ok: false, reason: "order_not_found" });
+    expect(fake.state.orders[0].paidAmount).toBe(0);
+    expect(fake.state.transactions[0]).toMatchObject({ orderId: null, matchStatus: "unmatched" });
   });
 });

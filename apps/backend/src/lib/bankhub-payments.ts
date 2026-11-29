@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import type { Database, DbExecutor } from "../db/client";
 import { orders, paymentTransactions } from "../db/schema";
 import {
@@ -44,22 +44,14 @@ export function parseBankhubBank(value: string | null): BankhubBankSnapshot | nu
   }
 }
 
-export function isOrderPayable(order: Pick<OrderRow, "status" | "paymentStatus">) {
-  return (
-    order.status !== "cancelled" &&
-    order.paymentStatus !== "refunded" &&
-    order.paymentStatus !== "cancelled"
-  );
-}
-
-/** Accumulates an incoming transfer; only a fully covered pending order becomes `paid`. */
+/** Accumulates an incoming transfer; the order becomes `paid` once the total is covered and stays paid. */
 export function applyIncomingPayment(
   order: Pick<OrderRow, "paidAmount" | "totalAmount" | "paymentStatus" | "paidAt">,
   amount: number,
   now: Date,
 ) {
   const paidAmount = order.paidAmount + amount;
-  const becomesPaid = order.paymentStatus === "pending" && paidAmount >= order.totalAmount;
+  const becomesPaid = order.paymentStatus !== "paid" && paidAmount >= order.totalAmount;
   return {
     paidAmount,
     paymentStatus: becomesPaid ? "paid" : order.paymentStatus,
@@ -188,7 +180,6 @@ export type BankhubWebhookRecordResponse = {
 
 export const WEBHOOK_ERROR_SUCCESS = 0;
 export const WEBHOOK_ERROR_INVALID_ORDER = 1;
-export const WEBHOOK_ERROR_ORDER_NOT_PAYABLE = 2;
 
 function parseTransTime(value: string | null | undefined) {
   if (!value) return null;
@@ -233,7 +224,7 @@ export async function processBankhubWebhookRecord(
       .for("update");
 
     let response: BankhubWebhookRecordResponse;
-    let matchStatus: "matched" | "unmatched" | "order_not_payable";
+    let matchStatus: "matched" | "unmatched";
     if (!order) {
       matchStatus = "unmatched";
       response = {
@@ -242,15 +233,8 @@ export async function processBankhubWebhookRecord(
         message: "Order not found",
         orderAmount: 0,
       };
-    } else if (!isOrderPayable(order)) {
-      matchStatus = "order_not_payable";
-      response = {
-        transId: record.transId,
-        error: WEBHOOK_ERROR_ORDER_NOT_PAYABLE,
-        message: `Order is ${order.status === "cancelled" ? "cancelled" : order.paymentStatus}`,
-        orderAmount: order.totalAmount,
-      };
     } else {
+      // Every transfer for an existing order is credited; cancellation and refunds live in MISA.
       matchStatus = "matched";
       response = {
         transId: record.transId,
@@ -292,9 +276,7 @@ export async function processBankhubWebhookRecord(
       return stored ? (JSON.parse(stored.responseJson) as BankhubWebhookRecordResponse) : response;
     }
 
-    const applied = order && matchStatus === "matched"
-      ? applyIncomingPayment(order, record.amount, now)
-      : null;
+    const applied = order ? applyIncomingPayment(order, record.amount, now) : null;
     if (order && applied) {
       await tx.update(orders).set(applied).where(eq(orders.id, order.id));
     }
@@ -380,4 +362,70 @@ export async function listOrderPaymentTransactions(db: Database, orderId: number
     .from(paymentTransactions)
     .where(eq(paymentTransactions.orderId, orderId))
     .orderBy(desc(paymentTransactions.createdAt));
+}
+
+export async function listUnmatchedPaymentTransactions(db: Database) {
+  return db
+    .select()
+    .from(paymentTransactions)
+    .where(and(eq(paymentTransactions.matchStatus, "unmatched"), isNull(paymentTransactions.orderId)))
+    .orderBy(desc(paymentTransactions.createdAt), desc(paymentTransactions.id));
+}
+
+export type AssignTransactionResult =
+  | { ok: true; order: OrderRow }
+  | { ok: false; reason: "transaction_not_found" | "order_not_found" | "already_matched" };
+
+/**
+ * Credits an unmatched BankHub transfer to an order chosen by an admin. The compare-and-set on
+ * `order_id IS NULL` makes concurrent or repeated assignments credit the amount exactly once.
+ */
+export async function assignUnmatchedTransaction(
+  db: Database,
+  transactionId: number,
+  orderNumber: string,
+  now = new Date(),
+): Promise<AssignTransactionResult> {
+  return db.transaction(async (tx) => {
+    const [transaction] = await tx
+      .select({ id: paymentTransactions.id, orderId: paymentTransactions.orderId })
+      .from(paymentTransactions)
+      .where(eq(paymentTransactions.id, transactionId))
+      .limit(1);
+    if (!transaction) return { ok: false as const, reason: "transaction_not_found" as const };
+
+    const [order] = await tx
+      .select()
+      .from(orders)
+      .where(eq(orders.orderNumber, orderNumber))
+      .limit(1)
+      .for("update");
+    if (!order) return { ok: false as const, reason: "order_not_found" as const };
+
+    const claimed = await tx
+      .update(paymentTransactions)
+      .set({ orderId: order.id, matchStatus: "matched" })
+      .where(and(
+        eq(paymentTransactions.id, transactionId),
+        isNull(paymentTransactions.orderId),
+        eq(paymentTransactions.matchStatus, "unmatched"),
+      ))
+      .returning({ amount: paymentTransactions.amount, transId: paymentTransactions.transId });
+    if (!claimed[0]) return { ok: false as const, reason: "already_matched" as const };
+
+    const applied = applyIncomingPayment(order, claimed[0].amount, now);
+    await tx.update(orders).set(applied).where(eq(orders.id, order.id));
+    bankhubLogger.info({
+      event: "bankhub.transaction.assigned",
+      transactionId,
+      transId: claimed[0].transId,
+      orderId: order.id,
+      orderNumber: order.orderNumber,
+      amount: claimed[0].amount,
+      paidBefore: order.paidAmount,
+      paidAfter: applied.paidAmount,
+      paymentStatusAfter: applied.paymentStatus,
+    });
+    return { ok: true as const, order: { ...order, ...applied } };
+  });
 }

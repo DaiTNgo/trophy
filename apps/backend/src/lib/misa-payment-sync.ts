@@ -1,4 +1,4 @@
-import { and, eq, gt, isNotNull, isNull, lt, lte, or } from "drizzle-orm";
+import { and, eq, gt, isNotNull, isNull, lt, lte, or, type SQL } from "drizzle-orm";
 import { getDb } from "../db/client";
 import { orders } from "../db/schema";
 import { bankhubLogger } from "./bankhub";
@@ -27,48 +27,66 @@ export async function processMisaPaymentSyncs(env: AppBindings) {
   const candidates = await db.select({ id: orders.id }).from(orders).where(due).limit(OUTBOX_BATCH_SIZE);
 
   for (const { id } of candidates) {
-    const [claimed] = await db
-      .update(orders)
-      .set({ misaPaymentNextAttemptAt: new Date(Date.now() + CLAIM_LEASE_MS) })
-      .where(and(eq(orders.id, id), due))
-      .returning({
-        saleOrderId: orders.misaSaleOrderId,
-        paidAmount: orders.paidAmount,
-        totalAmount: orders.totalAmount,
-        paidAt: orders.paidAt,
-        attempts: orders.misaPaymentAttemptCount,
-      });
-    if (!claimed?.saleOrderId) continue;
+    await pushClaimedPayment(env, id, due);
+  }
+}
 
-    try {
-      await updateMisaSaleOrderPayment(env, {
-        saleOrderId: claimed.saleOrderId,
-        paidAmount: claimed.paidAmount,
-        totalAmount: claimed.totalAmount,
-        paidAt: claimed.paidAt,
-      });
-      await db
-        .update(orders)
-        .set({
-          misaPaymentSyncedAmount: claimed.paidAmount,
-          misaPaymentAttemptCount: 0,
-          misaPaymentNextAttemptAt: null,
-          misaPaymentLastError: null,
-        })
-        .where(eq(orders.id, id));
-      bankhubLogger.info({ event: "misa.payment.synced", orderId: id, paidAmount: claimed.paidAmount });
-    } catch (error) {
-      const attempts = claimed.attempts + 1;
-      const message = error instanceof Error ? error.message : "MISA payment synchronization failed";
-      await db
-        .update(orders)
-        .set({
-          misaPaymentAttemptCount: attempts,
-          misaPaymentNextAttemptAt: new Date(outboxRetryAt(attempts)),
-          misaPaymentLastError: message,
-        })
-        .where(eq(orders.id, id));
-      bankhubLogger.error({ event: "misa.payment.failed", orderId: id, attempts, message });
-    }
+/**
+ * Pushes one order's received amount to MISA now. Used by the admin "push payment again" action
+ * after its retry state was reset; does nothing when the order is not due.
+ */
+export async function processMisaPaymentSyncForOrder(env: AppBindings, orderId: number) {
+  if (!isMisaConfigured(env)) return;
+  await pushClaimedPayment(env, orderId, and(
+    eq(orders.misaSyncStatus, "synced"),
+    isNotNull(orders.misaSaleOrderId),
+    gt(orders.paidAmount, orders.misaPaymentSyncedAmount),
+  ));
+}
+
+async function pushClaimedPayment(env: AppBindings, id: number, due: SQL | undefined) {
+  const db = getDb(env);
+  const [claimed] = await db
+    .update(orders)
+    .set({ misaPaymentNextAttemptAt: new Date(Date.now() + CLAIM_LEASE_MS) })
+    .where(and(eq(orders.id, id), due))
+    .returning({
+      saleOrderId: orders.misaSaleOrderId,
+      paidAmount: orders.paidAmount,
+      totalAmount: orders.totalAmount,
+      paidAt: orders.paidAt,
+      attempts: orders.misaPaymentAttemptCount,
+    });
+  if (!claimed?.saleOrderId) return;
+
+  try {
+    await updateMisaSaleOrderPayment(env, {
+      saleOrderId: claimed.saleOrderId,
+      paidAmount: claimed.paidAmount,
+      totalAmount: claimed.totalAmount,
+      paidAt: claimed.paidAt,
+    });
+    await db
+      .update(orders)
+      .set({
+        misaPaymentSyncedAmount: claimed.paidAmount,
+        misaPaymentAttemptCount: 0,
+        misaPaymentNextAttemptAt: null,
+        misaPaymentLastError: null,
+      })
+      .where(eq(orders.id, id));
+    bankhubLogger.info({ event: "misa.payment.synced", orderId: id, paidAmount: claimed.paidAmount });
+  } catch (error) {
+    const attempts = claimed.attempts + 1;
+    const message = error instanceof Error ? error.message : "MISA payment synchronization failed";
+    await db
+      .update(orders)
+      .set({
+        misaPaymentAttemptCount: attempts,
+        misaPaymentNextAttemptAt: new Date(outboxRetryAt(attempts)),
+        misaPaymentLastError: message,
+      })
+      .where(eq(orders.id, id));
+    bankhubLogger.error({ event: "misa.payment.failed", orderId: id, attempts, message });
   }
 }

@@ -12,8 +12,14 @@ vi.mock("../../lib/misa", async (importOriginal) => ({
   syncMisaOrder: vi.fn(),
 }));
 
+vi.mock("../../lib/misa-payment-sync", () => ({
+  processMisaPaymentSyncForOrder: vi.fn(),
+  processMisaPaymentSyncs: vi.fn(),
+}));
+
 import { getDb } from "../../db/client";
-import { checkMisaSaleOrderById, deleteMisaSaleOrders, MisaRequestError, syncMisaOrder } from "../../lib/misa";
+import { checkMisaSaleOrderById, deleteMisaSaleOrders, isMisaConfigured, MisaRequestError, syncMisaOrder } from "../../lib/misa";
+import { processMisaPaymentSyncForOrder } from "../../lib/misa-payment-sync";
 import { adminRoute } from "./index";
 
 function createQueryChain({
@@ -94,6 +100,8 @@ describe("admin orders routes", () => {
     vi.mocked(deleteMisaSaleOrders).mockReset();
     vi.mocked(checkMisaSaleOrderById).mockReset();
     vi.mocked(syncMisaOrder).mockReset();
+    vi.mocked(processMisaPaymentSyncForOrder).mockReset();
+    vi.mocked(isMisaConfigured).mockReturnValue(true);
   });
 
   it("keeps a created SaleOrder synced when MISA returns 200 without lookup data", async () => {
@@ -109,7 +117,7 @@ describe("admin orders routes", () => {
     };
     queueAdminSession(db.getQueue);
     db.getQueue.push(linkedOrder, { ...linkedOrder, misaSyncStatus: "synced", misaLastError: null });
-    vi.mocked(checkMisaSaleOrderById).mockResolvedValue({ found: false, responseHadData: false });
+    vi.mocked(checkMisaSaleOrderById).mockResolvedValue({ found: false, responseHadData: false, snapshot: null });
 
     const res = await adminRoute.request("/orders/23/misa/check", {
       method: "POST",
@@ -131,15 +139,29 @@ describe("admin orders routes", () => {
     db.selectQueue.push([], [
       {
         orderNumber: "ORD-1",
-        status: "pending",
         paymentStatus: "pending",
-        fulfillmentStatus: "unfulfilled",
+        paidAmount: 0,
+        misaOrderStatus: "Đã hủy bỏ",
+        misaRevenueStatus: "Bản nháp",
         customerName: "John Doe",
         customerEmail: "john@example.com",
         totalAmount: 10000,
         currencyCode: "VND",
         itemCount: 2,
         createdAt: new Date("2026-07-05T00:00:00.000Z"),
+      },
+      {
+        orderNumber: "ORD-2",
+        paymentStatus: "paid",
+        paidAmount: 10000,
+        misaOrderStatus: null,
+        misaRevenueStatus: null,
+        customerName: "Jane Doe",
+        customerEmail: null,
+        totalAmount: 10000,
+        currencyCode: "VND",
+        itemCount: 1,
+        createdAt: new Date("2026-07-04T00:00:00.000Z"),
       },
     ]);
 
@@ -158,15 +180,29 @@ describe("admin orders routes", () => {
       orders: [
         {
           orderNumber: "ORD-1",
-          status: "pending",
           paymentStatus: "pending",
-          fulfillmentStatus: "unfulfilled",
+          paidAmount: 0,
+          misaOrderStatus: "Đã hủy bỏ",
+          misaRevenueStatus: "Bản nháp",
           customerName: "John Doe",
           customerEmail: "john@example.com",
           totalAmount: 10000,
           currencyCode: "VND",
           itemCount: 2,
           createdAt: "2026-07-05T00:00:00.000Z",
+        },
+        {
+          orderNumber: "ORD-2",
+          paymentStatus: "paid",
+          paidAmount: 10000,
+          misaOrderStatus: null,
+          misaRevenueStatus: null,
+          customerName: "Jane Doe",
+          customerEmail: null,
+          totalAmount: 10000,
+          currencyCode: "VND",
+          itemCount: 1,
+          createdAt: "2026-07-04T00:00:00.000Z",
         },
       ],
     });
@@ -177,9 +213,7 @@ describe("admin orders routes", () => {
     db.getQueue.push({
       id: 5,
       orderNumber: "ORD-1",
-      status: "pending",
       paymentStatus: "pending",
-      fulfillmentStatus: "unfulfilled",
       paymentMethod: "manual",
       customerName: "John Doe",
       customerPhone: "0123456789",
@@ -275,6 +309,9 @@ describe("admin orders routes", () => {
       lastError: "MISA rejected the order items",
       attemptCount: 1,
       syncedAt: null,
+      statusCheckedAt: null,
+      payDrift: false,
+      cancelledButPaid: false,
     });
     expect(body.order.items[0].customization).toEqual({
       values: [{ fieldId: "text_1", label: "Name", valueSummary: "Alice" }],
@@ -316,9 +353,7 @@ describe("admin orders routes", () => {
     db.getQueue.push({
       id: 5,
       orderNumber: "ORD-malformed",
-      status: "pending",
       paymentStatus: "pending",
-      fulfillmentStatus: "unfulfilled",
       paymentMethod: "manual",
       customerName: "Admin test",
       customerPhone: "0123456789",
@@ -364,132 +399,26 @@ describe("admin orders routes", () => {
     expect(db.select).toHaveBeenCalledTimes(5);
   });
 
-  it("rejects empty admin order status updates", async () => {
+  it("no longer lets admins edit order statuses directly", async () => {
     queueAdminSession(db.getQueue);
 
     const res = await adminRoute.request(
       "/orders/ORD-1/status",
       {
         method: "PATCH",
-        headers: {
-          Authorization: "Bearer token-1",
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({}),
+        headers: { Authorization: "Bearer token-1", "Content-Type": "application/json" },
+        body: JSON.stringify({ paymentStatus: "paid" }),
       },
       {} as never,
     );
 
-    expect(res.status).toBe(400);
-    expect(db.update).not.toHaveBeenCalled();
-  });
-
-  it("updates admin order status fields and returns refreshed detail", async () => {
-    queueAdminSession(db.getQueue);
-    db.getQueue.push(
-      { id: 5 },
-      {
-        id: 5,
-        orderNumber: "ORD-1",
-        status: "pending",
-        paymentStatus: "paid",
-        fulfillmentStatus: "fulfilled",
-        paymentMethod: "manual",
-        customerName: "John Doe",
-        customerPhone: "0123456789",
-        customerEmail: "john@example.com",
-        primaryAddressJson: JSON.stringify({ line1: "123 Main St", city: "HCM", country: "VN" }),
-        shippingAddressJson: null,
-        shipToDifferentAddress: false,
-        subtotalAmount: 10000,
-        totalAmount: 10000,
-        currencyCode: "VND",
-        itemCount: 1,
-        createdAt: new Date("2026-07-05T00:00:00.000Z"),
-        updatedAt: new Date("2026-07-05T02:00:00.000Z"),
-      },
-    );
-    db.selectQueue.push([], [], [
-      {
-        id: 1,
-        orderId: 5,
-        quantity: 1,
-        unitPriceAmount: 10000,
-        lineSubtotalAmount: 10000,
-        productionStatus: "not_required",
-        productSnapshotJson: JSON.stringify({
-          id: 1,
-          title: "Champion Cup",
-          handle: "champion-cup",
-          status: "published",
-        }),
-        variantSnapshotJson: JSON.stringify({
-          id: 10,
-          title: "Gold",
-          sku: "SKU-1",
-          priceAmount: 10000,
-        }),
-        backgroundSnapshotJson: null,
-        customizationSnapshotJson: null,
-      },
-    ]);
-
-    const res = await adminRoute.request(
-      "/orders/ORD-1/status",
-      {
-        method: "PATCH",
-        headers: {
-          Authorization: "Bearer token-1",
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          paymentStatus: "paid",
-          fulfillmentStatus: "fulfilled",
-        }),
-      },
-      {} as never,
-    );
-
-    expect(res.status).toBe(200);
-    expect(db.update).toHaveBeenCalledTimes(1);
-    expect(db.mutations[0]).toMatchObject({
-      paymentStatus: "paid",
-      fulfillmentStatus: "fulfilled",
-    });
-    expect(db.mutations[0].updatedAt).toBeInstanceOf(Date);
-    const body = (await res.json()) as any;
-    expect(body.order.status).toBe("pending");
-    expect(body.order.paymentStatus).toBe("paid");
-    expect(body.order.fulfillmentStatus).toBe("fulfilled");
-    expect(body.order.items[0].productionStatus).toBe("not_required");
-  });
-
-  it("rejects cancellation status updates", async () => {
-    queueAdminSession(db.getQueue);
-
-    const res = await adminRoute.request(
-      "/orders/ORD-1/status",
-      {
-        method: "PATCH",
-        headers: {
-          Authorization: "Bearer token-1",
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          status: "cancelled",
-          paymentStatus: "cancelled",
-        }),
-      },
-      {} as never,
-    );
-
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(404);
     expect(db.update).not.toHaveBeenCalled();
   });
 
   it("retries MISA synchronization for a super-admin and persists the reconciled link", async () => {
     const order = {
-      id: 5, orderNumber: "123", status: "pending", paymentStatus: "pending", fulfillmentStatus: "unfulfilled",
+      id: 5, orderNumber: "123", paymentStatus: "pending",
       paymentMethod: "bank_transfer", customerName: "John Doe", customerPhone: "0123456789", customerEmail: null,
       notes: null, vatDetailsJson: null, primaryAddressJson: JSON.stringify({ line1: "123 Main", city: "HCM", country: "VN" }), shippingAddressJson: null,
       subtotalAmount: 10000, totalAmount: 10000, currencyCode: "VND", itemCount: 1,
@@ -511,7 +440,7 @@ describe("admin orders routes", () => {
 
   it("disconnects only the local MISA SaleOrder link", async () => {
     const order = {
-      id: 5, orderNumber: "123", status: "pending", paymentStatus: "pending", fulfillmentStatus: "unfulfilled",
+      id: 5, orderNumber: "123", paymentStatus: "pending",
       paymentMethod: "bank_transfer", customerName: "John Doe", customerPhone: "0123456789", customerEmail: null,
       notes: null, vatDetailsJson: null, primaryAddressJson: JSON.stringify({ line1: "123 Main", city: "HCM", country: "VN" }), shippingAddressJson: null,
       subtotalAmount: 10000, totalAmount: 10000, currencyCode: "VND", itemCount: 1,
@@ -535,9 +464,8 @@ describe("admin orders routes", () => {
     db.getQueue.push({
       id: 5,
       orderNumber: "ORD-5",
-      status: "pending",
       paymentStatus: "pending",
-      fulfillmentStatus: "unfulfilled",
+      paidAmount: 0,
       misaSaleOrderId: null,
     });
     db.selectQueue.push([]);
@@ -551,6 +479,17 @@ describe("admin orders routes", () => {
     await expect(res.json()).resolves.toEqual({ deleted: true });
     expect(vi.mocked(deleteMisaSaleOrders)).not.toHaveBeenCalled();
     expect(db.transaction).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses to purge an order that already received money", async () => {
+    queueAdminSession(db.getQueue);
+    queueAdminSession(db.getQueue);
+    db.getQueue.push({ id: 5, orderNumber: "ORD-5", paymentStatus: "pending", paidAmount: 200000, misaSaleOrderId: null });
+
+    const res = await adminRoute.request("/orders/ORD-5", { method: "DELETE", headers: { Authorization: "Bearer token-1" } }, {} as never);
+
+    expect(res.status).toBe(409);
+    expect(db.transaction).not.toHaveBeenCalled();
   });
 
   it("requires a super-admin to purge an order", async () => {
@@ -572,9 +511,8 @@ describe("admin orders routes", () => {
     db.getQueue.push({
       id: 5,
       orderNumber: "ORD-5",
-      status: "pending",
       paymentStatus: "pending",
-      fulfillmentStatus: "unfulfilled",
+      paidAmount: 0,
       misaSaleOrderId: "123",
     });
     db.selectQueue.push([]);
@@ -592,7 +530,7 @@ describe("admin orders routes", () => {
   it("treats an absent MISA SaleOrder as an idempotent purge", async () => {
     queueAdminSession(db.getQueue);
     queueAdminSession(db.getQueue);
-    db.getQueue.push({ id: 5, orderNumber: "ORD-5", status: "pending", paymentStatus: "pending", fulfillmentStatus: "unfulfilled", misaSaleOrderId: "123" });
+    db.getQueue.push({ id: 5, orderNumber: "ORD-5", paymentStatus: "pending", paidAmount: 0, misaSaleOrderId: "123" });
     db.selectQueue.push([]);
     vi.mocked(deleteMisaSaleOrders).mockRejectedValue(new MisaRequestError("not found", 404));
 
@@ -605,7 +543,7 @@ describe("admin orders routes", () => {
   it("preserves the local order when MISA deletion fails", async () => {
     queueAdminSession(db.getQueue);
     queueAdminSession(db.getQueue);
-    db.getQueue.push({ id: 5, orderNumber: "ORD-5", status: "pending", paymentStatus: "pending", fulfillmentStatus: "unfulfilled", misaSaleOrderId: "123" });
+    db.getQueue.push({ id: 5, orderNumber: "ORD-5", paymentStatus: "pending", paidAmount: 0, misaSaleOrderId: "123" });
     vi.mocked(deleteMisaSaleOrders).mockRejectedValue(new MisaRequestError("MISA unavailable", 503));
 
     const res = await adminRoute.request("/orders/ORD-5", { method: "DELETE", headers: { Authorization: "Bearer token-1" } }, {} as never);
@@ -620,9 +558,7 @@ describe("admin orders routes", () => {
       {
         id: 5,
         orderNumber: "ORD-1",
-        status: "pending",
         paymentStatus: "pending",
-        fulfillmentStatus: "unfulfilled",
         paymentMethod: "manual",
         customerName: "John Doe",
         customerPhone: "0123456789",
@@ -645,9 +581,7 @@ describe("admin orders routes", () => {
       {
         id: 5,
         orderNumber: "ORD-1",
-        status: "pending",
         paymentStatus: "pending",
-        fulfillmentStatus: "unfulfilled",
         paymentMethod: "manual",
         customerName: "John Doe",
         customerPhone: "0123456789",
@@ -707,24 +641,217 @@ describe("admin orders routes", () => {
     expect(body.order.items[0].productionStatus).toBe("ready");
   });
 
-  it("returns 404 when updating a missing admin order", async () => {
-    queueAdminSession(db.getQueue);
-    db.getQueue.push(null);
 
-    const res = await adminRoute.request(
-      "/orders/ORD-missing/status",
-      {
-        method: "PATCH",
-        headers: {
-          Authorization: "Bearer token-1",
-          "Content-Type": "application/json",
+  describe("MISA status snapshot", () => {
+    const syncedOrder = {
+      id: 7,
+      orderNumber: "1001",
+      paymentStatus: "paid",
+      paymentMethod: "bank_transfer",
+      customerName: "John Doe",
+      customerPhone: "0123456789",
+      customerEmail: null,
+      notes: null,
+      vatDetailsJson: null,
+      primaryAddressJson: JSON.stringify({ line1: "1 Main", city: "HCM", country: "VN" }),
+      shippingAddressJson: null,
+      subtotalAmount: 500000,
+      totalAmount: 500000,
+      paidAmount: 500000,
+      currencyCode: "VND",
+      itemCount: 1,
+      misaSyncStatus: "synced",
+      misaSaleOrderId: "9874",
+      misaSaleOrderNo: "1001",
+      misaLastError: null,
+      misaAttemptCount: 1,
+      misaSyncedAt: new Date("2026-11-20T00:00:00.000Z"),
+      misaPaymentSyncedAmount: 500000,
+      misaPaymentAttemptCount: 0,
+      misaPaymentLastError: null,
+      misaOrderStatus: null,
+      misaRevenueStatus: null,
+      misaPayStatus: null,
+      misaStatusCheckedAt: null,
+      createdAt: new Date("2026-11-20T00:00:00.000Z"),
+      updatedAt: new Date("2026-11-20T00:00:00.000Z"),
+    };
+    const checkedAt = new Date("2026-11-29T03:00:00.000Z");
+
+    it("stores the MISA order, revenue and pay states when an admin checks the order", async () => {
+      queueAdminSession(db.getQueue);
+      db.getQueue.push(syncedOrder, {
+        ...syncedOrder,
+        misaOrderStatus: "Đang thực hiện",
+        misaRevenueStatus: "Đề nghị ghi",
+        misaPayStatus: "Đã thanh toán",
+        misaStatusCheckedAt: checkedAt,
+      });
+      vi.mocked(checkMisaSaleOrderById).mockResolvedValue({
+        found: true,
+        responseHadData: true,
+        snapshot: { orderStatus: "Đang thực hiện", revenueStatus: "Đề nghị ghi", payStatus: "Đã thanh toán" },
+      });
+
+      const res = await adminRoute.request("/orders/1001/misa/check", {
+        method: "POST",
+        headers: { Authorization: "Bearer token-1" },
+      }, {} as never);
+
+      expect(res.status).toBe(200);
+      expect(db.mutations).toContainEqual(expect.objectContaining({
+        misaSyncStatus: "synced",
+        misaOrderStatus: "Đang thực hiện",
+        misaRevenueStatus: "Đề nghị ghi",
+        misaPayStatus: "Đã thanh toán",
+        misaStatusCheckedAt: expect.any(Date),
+      }));
+      await expect(res.json()).resolves.toMatchObject({
+        misa: {
+          orderStatus: "Đang thực hiện",
+          revenueStatus: "Đề nghị ghi",
+          payStatus: "Đã thanh toán",
+          statusCheckedAt: "2026-11-29T03:00:00.000Z",
+          payDrift: false,
+          cancelledButPaid: false,
         },
-        body: JSON.stringify({ paymentStatus: "paid" }),
-      },
-      {} as never,
-    );
+      });
+    });
 
-    expect(res.status).toBe(404);
-    expect(db.update).not.toHaveBeenCalled();
+    it("keeps an unknown MISA label verbatim", async () => {
+      queueAdminSession(db.getQueue);
+      db.getQueue.push(syncedOrder, { ...syncedOrder, misaOrderStatus: "Tạm dừng", misaStatusCheckedAt: checkedAt });
+      vi.mocked(checkMisaSaleOrderById).mockResolvedValue({
+        found: true,
+        responseHadData: true,
+        snapshot: { orderStatus: "Tạm dừng", revenueStatus: null, payStatus: null },
+      });
+
+      const res = await adminRoute.request("/orders/1001/misa/check", {
+        method: "POST",
+        headers: { Authorization: "Bearer token-1" },
+      }, {} as never);
+
+      expect(db.mutations).toContainEqual(expect.objectContaining({ misaOrderStatus: "Tạm dừng" }));
+      await expect(res.json()).resolves.toMatchObject({ misa: { orderStatus: "Tạm dừng" } });
+    });
+
+    it("keeps the previous snapshot when the MISA check fails", async () => {
+      const previous = {
+        ...syncedOrder,
+        misaOrderStatus: "Đang thực hiện",
+        misaRevenueStatus: "Bản nháp",
+        misaPayStatus: "Đã thanh toán",
+        misaStatusCheckedAt: checkedAt,
+      };
+      queueAdminSession(db.getQueue);
+      db.getQueue.push(previous, { ...previous, misaLastError: "MISA unavailable" });
+      vi.mocked(checkMisaSaleOrderById).mockRejectedValue(new Error("MISA unavailable"));
+
+      const res = await adminRoute.request("/orders/1001/misa/check", {
+        method: "POST",
+        headers: { Authorization: "Bearer token-1" },
+      }, {} as never);
+
+      expect(db.mutations).toEqual([{ misaLastError: "MISA unavailable" }]);
+      await expect(res.json()).resolves.toMatchObject({
+        misa: { orderStatus: "Đang thực hiện", revenueStatus: "Bản nháp", lastError: "MISA unavailable" },
+      });
+    });
+
+    it("does not call MISA for an order without a SaleOrder", async () => {
+      queueAdminSession(db.getQueue);
+      db.getQueue.push({ ...syncedOrder, misaSyncStatus: "failed", misaSaleOrderId: null });
+
+      const res = await adminRoute.request("/orders/1001/misa/check", {
+        method: "POST",
+        headers: { Authorization: "Bearer token-1" },
+      }, {} as never);
+
+      expect(checkMisaSaleOrderById).not.toHaveBeenCalled();
+      await expect(res.json()).resolves.toMatchObject({ misa: { orderStatus: null, revenueStatus: null, payStatus: null } });
+    });
+
+    async function fetchDetailMisa(overrides: Record<string, unknown>) {
+      queueAdminSession(db.getQueue);
+      db.getQueue.push({ ...syncedOrder, ...overrides });
+      db.selectQueue.push([], []);
+      const res = await adminRoute.request("/orders/1001", { headers: { Authorization: "Bearer token-1" } }, {} as never);
+      expect(res.status).toBe(200);
+      return ((await res.json()) as any).order.misa;
+    }
+
+    it("flags drift when MISA missed a received payment", async () => {
+      const misa = await fetchDetailMisa({ misaPayStatus: "Chưa thanh toán" });
+      expect(misa.payDrift).toBe(true);
+    });
+
+    it("does not flag drift for a partial payment MISA already knows about", async () => {
+      const misa = await fetchDetailMisa({
+        paymentStatus: "pending",
+        paidAmount: 200000,
+        misaPayStatus: "Đã thanh toán một phần",
+      });
+      expect(misa.payDrift).toBe(false);
+    });
+
+    it("flags money received for an order MISA cancelled", async () => {
+      const misa = await fetchDetailMisa({ misaOrderStatus: "Đã hủy bỏ", misaPayStatus: "Đã thanh toán" });
+      expect(misa).toMatchObject({ cancelledButPaid: true, payDrift: false });
+    });
+
+    it("pushes the received amount to MISA again after resetting the retry state", async () => {
+      queueAdminSession(db.getQueue);
+      db.getQueue.push(
+        { ...syncedOrder, misaPaymentAttemptCount: 10, misaPaymentLastError: "Timeout" },
+        null,
+        { ...syncedOrder, misaPaymentSyncedAmount: 500000, misaPaymentAttemptCount: 0 },
+      );
+      db.selectQueue.push([], []);
+
+      const res = await adminRoute.request("/orders/1001/misa/payment/retry", {
+        method: "POST",
+        headers: { Authorization: "Bearer token-1" },
+      }, {} as never);
+
+      expect(res.status).toBe(200);
+      expect(db.mutations).toContainEqual({
+        misaPaymentSyncedAmount: 0,
+        misaPaymentAttemptCount: 0,
+        misaPaymentNextAttemptAt: null,
+        misaPaymentLastError: null,
+      });
+      expect(processMisaPaymentSyncForOrder).toHaveBeenCalledWith(expect.anything(), 7);
+      await expect(res.json()).resolves.toMatchObject({
+        order: { misa: { paymentSyncedAmount: 500000, paymentAttemptCount: 0, paymentLastError: null } },
+      });
+    });
+
+    it("refuses to push a payment for an order without a synced SaleOrder", async () => {
+      queueAdminSession(db.getQueue);
+      db.getQueue.push({ ...syncedOrder, misaSyncStatus: "failed", misaSaleOrderId: null });
+
+      const res = await adminRoute.request("/orders/1001/misa/payment/retry", {
+        method: "POST",
+        headers: { Authorization: "Bearer token-1" },
+      }, {} as never);
+
+      expect(res.status).toBe(409);
+      expect(db.update).not.toHaveBeenCalled();
+      expect(processMisaPaymentSyncForOrder).not.toHaveBeenCalled();
+    });
+
+    it("reports MISA as unavailable when it is not configured", async () => {
+      queueAdminSession(db.getQueue);
+      vi.mocked(isMisaConfigured).mockReturnValue(false);
+
+      const res = await adminRoute.request("/orders/1001/misa/payment/retry", {
+        method: "POST",
+        headers: { Authorization: "Bearer token-1" },
+      }, {} as never);
+
+      expect(res.status).toBe(503);
+      expect(db.update).not.toHaveBeenCalled();
+    });
   });
 });

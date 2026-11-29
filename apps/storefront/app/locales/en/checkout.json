@@ -107,7 +107,6 @@
     "loading": "Loading payment instructions...",
     "recorded": "Order received",
     "total": "Amount due: <strong>{{amount}}</strong>",
-    "cash_on_delivery": "You pay on delivery. The Phùng Thị team will contact you to confirm the order.",
     "paid_title": "Payment received",
     "paid_body": "We received <strong>{{amount}}</strong> for order <strong>{{orderNumber}}</strong>. The Phùng Thị team will contact you to confirm and start production.",
     "transfer_title": "Bank transfer details",

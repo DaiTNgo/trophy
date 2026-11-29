@@ -473,7 +473,7 @@ export type StorefrontOrderRequest = {
   /** Total (incl. VAT) the shopper saw; the backend answers 409 quote_changed when it differs. */
   expectedTotalAmount: number;
   payment: {
-    method: "bank_transfer" | "cash_on_delivery";
+    method: "bank_transfer";
   };
   notes?: string;
   vatRequested?: boolean;
@@ -497,9 +497,7 @@ export type StorefrontOrderResponse = {
   order: {
     id: number;
     orderNumber: string;
-    status: string;
     paymentStatus: string;
-    fulfillmentStatus: string;
     subtotalAmount: number;
     vatAmount: number;
     totalAmount: number;
@@ -639,7 +637,7 @@ export type StorefrontPaymentInstructionsResponse = {
     totalAmount: number;
     paidAmount: number;
     currencyCode: string;
-    paymentMethod: "bank_transfer" | "cash_on_delivery" | string;
+    paymentMethod: "bank_transfer";
     paymentStatus: string;
     createdAt: string;
     bankhubStatus: StorefrontBankhubStatus;
@@ -689,9 +687,7 @@ export type StorefrontResolvedCartResponse = {
 export type StorefrontOrderLookupResponse = {
   order: {
     orderNumber: string;
-    status: string;
     paymentStatus: string;
-    fulfillmentStatus: string;
     totalAmount: number;
     currencyCode: string;
     itemCount: number;

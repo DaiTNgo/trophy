@@ -64,10 +64,8 @@ import {
   serializeShopperPayment,
 } from "../../lib/bankhub-payments";
 
-type OrderStatus = "pending" | "confirmed" | "cancelled";
-type PaymentStatus = "pending" | "paid" | "failed" | "refunded";
-type FulfillmentStatus = "unfulfilled" | "partially_fulfilled" | "fulfilled";
-type PaymentMethod = "bank_transfer" | "cash_on_delivery";
+type PaymentStatus = "pending" | "paid";
+type PaymentMethod = "bank_transfer";
 type ProductionStatus = "not_required" | "pending_review" | "ready";
 
 function misaVatField(error: MisaRequestError) {
@@ -161,7 +159,7 @@ const createOrderSchema = v.object({
     differentAddress: v.optional(differentShippingAddressSchema),
   }),
   payment: v.object({
-    method: v.picklist(["bank_transfer", "cash_on_delivery"]),
+    method: v.picklist(["bank_transfer"]),
   }),
   items: v.pipe(
     v.array(orderItemInputSchema),
@@ -679,9 +677,7 @@ async function replayCreatedOrder(
       order: {
         id: order.id,
         orderNumber: order.orderNumber,
-        status: order.status as OrderStatus,
         paymentStatus: order.paymentStatus as PaymentStatus,
-        fulfillmentStatus: order.fulfillmentStatus as FulfillmentStatus,
         subtotalAmount: order.subtotalAmount,
         vatAmount: order.vatAmount,
         totalAmount: order.totalAmount,
@@ -787,9 +783,7 @@ function buildLookupOrderResponse(order: OrderRow, items: OrderItemRow[]) {
   return {
     order: {
       orderNumber: order.orderNumber,
-      status: order.status,
       paymentStatus: order.paymentStatus,
-      fulfillmentStatus: order.fulfillmentStatus,
       totalAmount: order.totalAmount,
       currencyCode: order.currencyCode,
       itemCount: order.itemCount,
@@ -1041,7 +1035,6 @@ export const storefrontOrdersRoute = new Hono<AppEnv>()
     if (
       order.paymentMethod === "bank_transfer" &&
       order.paymentStatus === "pending" &&
-      order.status !== "cancelled" &&
       order.bankhubStatus !== "initialized"
     ) {
       order = await initializeBankhubForOrder(db, c.env, order, undefined, "payment_instructions");
@@ -1308,9 +1301,7 @@ export const storefrontOrdersRoute = new Hono<AppEnv>()
             // only after SQLite assigns the row ID. This value never leaves the request.
             orderNumber: `creating-${crypto.randomUUID()}`,
             idempotencyKey: idempotencyKey ?? null,
-            status: "pending" satisfies OrderStatus,
             paymentStatus: "pending" satisfies PaymentStatus,
-            fulfillmentStatus: "unfulfilled" satisfies FulfillmentStatus,
             paymentMethod: input.payment.method satisfies PaymentMethod,
             customerName: input.customer.name,
             customerPhone: normalizedCustomerPhone,
@@ -1477,9 +1468,7 @@ bankhubLogger.error({
         order: {
           id: insertedOrder.id,
           orderNumber,
-          status: "pending" satisfies OrderStatus,
           paymentStatus: "pending" satisfies PaymentStatus,
-          fulfillmentStatus: "unfulfilled" satisfies FulfillmentStatus,
           subtotalAmount,
           vatAmount,
           totalAmount,
