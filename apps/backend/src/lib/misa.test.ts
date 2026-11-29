@@ -856,6 +856,81 @@ describe("MISA client", () => {
     );
   });
 
+  it("creates a SaleOrder without Customer when the VAT tax code already belongs to another MISA Customer", async () => {
+    const order = {
+      id: 9,
+      orderNumber: "ORD-9",
+      customerName: "Jane",
+      customerPhone: "090-123",
+      customerEmail: null,
+      primaryAddressJson: null,
+      shippingAddressJson: null,
+      totalAmount: 10000,
+      notes: null,
+      vatDetailsJson: JSON.stringify({
+        name: "Trophy Co.",
+        taxId: "0314042508",
+        email: "accounting@trophy.test",
+        address: "1 Nguyen Hue",
+      }),
+    };
+    const items = [
+      {
+        id: 1,
+        quantity: 2,
+        unitPriceAmount: 5000,
+        lineSubtotalAmount: 10000,
+        variantSnapshotJson: JSON.stringify({ id: 42, title: "Gold", sku: null }),
+      },
+    ];
+    const orderQuery = {
+      from: vi.fn().mockReturnThis(),
+      where: vi.fn().mockReturnThis(),
+      limit: vi.fn().mockResolvedValue([order]),
+    };
+    const itemsQuery = {
+      from: vi.fn().mockReturnThis(),
+      where: vi.fn().mockReturnThis(),
+      then: (
+        resolve: (value: unknown) => unknown,
+        reject?: (reason: unknown) => unknown,
+      ) => Promise.resolve(items).then(resolve, reject),
+    };
+    vi.mocked(getDb).mockReturnValue({
+      select: vi.fn().mockReturnValueOnce(orderQuery).mockReturnValueOnce(itemsQuery),
+    } as never);
+    const token = () => new Response(JSON.stringify({ data: "token" }), { status: 200 });
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(token())
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: [] }), { status: 200 }))
+      .mockResolvedValueOnce(token())
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: [] }), { status: 200 }))
+      .mockResolvedValueOnce(token())
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            success: false,
+            error_message: "tax_code: Giá trị của Mã số thuế đã bị trùng.",
+          }),
+          { status: 200 },
+        ),
+      )
+      .mockResolvedValueOnce(token())
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { id: 125 } }), { status: 200 }));
+
+    await expect(syncMisaOrder(bindings, 9)).resolves.toEqual({
+      saleOrderId: "125",
+      saleOrderNumber: "PTORD-9",
+    });
+
+    expect(fetchMock.mock.calls[7]?.[0]).toBe("https://crmconnect.misa.vn/api/v2/SaleOrders");
+    const saleOrder = JSON.parse(String((fetchMock.mock.calls[7]?.[1] as RequestInit).body))[0];
+    expect(saleOrder).not.toHaveProperty("account_name");
+    expect(saleOrder).not.toHaveProperty("contact_name");
+    expect(saleOrder.description).toContain("MST 0314042508 da ton tai tren MISA");
+  });
+
   it("surfaces nested MISA validation failures", async () => {
     vi.spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(

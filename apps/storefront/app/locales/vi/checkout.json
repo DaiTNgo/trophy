@@ -112,6 +112,7 @@
     "transfer_title": "Thông tin chuyển khoản",
     "unavailable": "Chưa thể tải thông tin chuyển khoản lúc này. Đơn hàng của bạn vẫn được giữ — vui lòng thử lại sau ít phút.",
     "retry": "Thử lại",
+    "retry_wait": "Bạn có thể thử lại sau {{seconds}} giây.",
     "qr_alt": "Mã VietQR chuyển khoản cho đơn hàng {{orderNumber}}",
     "qr_caption": "Quét mã bằng ứng dụng ngân hàng",
     "bank": "Ngân hàng",
@@ -126,10 +127,7 @@
     "not_received": "Chưa nhận được thanh toán.",
     "check_again": "Kiểm tra lại",
     "waiting": "Đang chờ xác nhận thanh toán…",
-    "continue_shopping": "Tiếp tục mua sắm",
-    "open_bank_app": "Mở ứng dụng ngân hàng để thanh toán",
-    "bank_app_no_deeplink": "{{app}} chưa hỗ trợ mở trực tiếp. Vui lòng quét mã QR hoặc chuyển khoản thủ công.",
-    "bank_app_failed": "Không thể mở ứng dụng ngân hàng."
+    "continue_shopping": "Tiếp tục mua sắm"
   },
   "confirmation": {
     "title": "Cảm ơn bạn!",

@@ -643,6 +643,8 @@ export type StorefrontPaymentInstructionsResponse = {
     bankhubStatus: StorefrontBankhubStatus;
     paymentDescription: string | null;
     vietQrUrl: string | null;
+    /** While transfer details are unavailable: earliest time the retry button may be used again. */
+    retryAvailableAt: string | null;
   };
   bank: StorefrontPaymentBank | null;
 };
@@ -786,6 +788,27 @@ export async function fetchStorefrontPaymentInstructions(payload: {
   return res.json();
 }
 
+/** Asks the backend to re-create the JETPAY transaction; limited to one attempt per 30 seconds. */
+export async function retryStorefrontPaymentInstructions(payload: {
+  orderNumber: string;
+  accessToken: string;
+}): Promise<StorefrontPaymentInstructionsResponse> {
+  const res = await fetchBackendWithLog(
+    "retryStorefrontPaymentInstructions",
+    backendUrl("/api/storefront/orders/payment-instructions/retry"),
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    },
+  );
+  if (!res.ok) {
+    const body = await res.json().catch(() => null) as { error?: string } | null;
+    throw new Error(body?.error ?? "Không thể tải hướng dẫn thanh toán.");
+  }
+  return res.json();
+}
+
 export async function fetchStorefrontPaymentStatus(payload: {
   orderNumber: string;
   accessToken: string;
@@ -801,46 +824,6 @@ export async function fetchStorefrontPaymentStatus(payload: {
   if (!res.ok) {
     const body = await res.json().catch(() => null) as { error?: string } | null;
     throw new Error(body?.error ?? "Không thể kiểm tra trạng thái thanh toán.");
-  }
-  return res.json();
-}
-
-export type StorefrontBankApp = {
-  bankAppCode: string;
-  appName: string;
-  bankShortName: string;
-  logoSmall: string | null;
-  isDeepLinkSupport: boolean;
-};
-
-export async function fetchStorefrontBankApps(): Promise<StorefrontBankApp[]> {
-  const res = await fetchBackendWithLog(
-    "fetchStorefrontBankApps",
-    backendUrl("/api/storefront/payments/bank-apps"),
-  );
-  if (!res.ok) throw new Error("Không thể tải danh sách ngân hàng.");
-  const body = (await res.json()) as { apps: StorefrontBankApp[] };
-  return body.apps;
-}
-
-export async function createStorefrontPaymentDeeplink(payload: {
-  orderNumber: string;
-  accessToken: string;
-  bankAppCode: string;
-  redirectUrl: string;
-}): Promise<{ deepLinkUrl: string | null; qrCodeData: string | null }> {
-  const res = await fetchBackendWithLog(
-    "createStorefrontPaymentDeeplink",
-    backendUrl("/api/storefront/payments/deeplink"),
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    },
-  );
-  if (!res.ok) {
-    const body = await res.json().catch(() => null) as { error?: string } | null;
-    throw new Error(body?.error ?? "Không thể mở ứng dụng ngân hàng.");
   }
   return res.json();
 }

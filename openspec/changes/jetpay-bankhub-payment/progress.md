@@ -34,3 +34,6 @@
 
 ### Next step
 Start Postgres (`docker compose up -d db`), `pnpm --filter backend db:push`, then verify storefront payment page + admin Settings → Payments in the browser; then JETPAY TEST E2E with a tunnel.
+
+### 2026-11-29: deeplink shortcut removed
+- User decision: drop `GET /api/storefront/payments/bank-apps` (JETPAY `deeplink/bank-apps/list` returns 404 in production). The deeplink picker depended on that list, so `POST /api/storefront/payments/deeplink`, `BankAppPicker`, `listBankhubBankApps` / `generateBankhubDeeplink` and the `payment.*bank_app*` strings were removed too. Task 8.2 and `specs/bankhub-deeplink` describe a feature that no longer exists.

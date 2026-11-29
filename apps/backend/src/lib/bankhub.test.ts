@@ -2,9 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import {
   BankhubRequestError,
   createBankhubTransaction,
-  generateBankhubDeeplink,
   getBankhubEnvStatus,
-  listBankhubBankApps,
   parseBankhubTransactionResponse,
   resetBankhubCaches,
   resolveBankhubConfig,
@@ -192,46 +190,6 @@ describe("BankHub transaction initialization", () => {
     });
     expect(result.order.description).toBe("DH123");
     expect(result.order.vietQrUrl).toBeNull();
-  });
-});
-
-describe("BankHub deeplink", () => {
-  it("caches the bank-app list", async () => {
-    fetchMock.mockResolvedValueOnce(tokenResponse()).mockResolvedValueOnce(
-      json({
-        data: [
-          { bankCode: "ACB", bankAppCode: "ACB", appName: "ACB One", bankName: "Á Châu", bankShortName: "ACB", isDeepLinkSupport: true },
-        ],
-        isSuccess: true,
-        errorCode: "200",
-        errorMessage: null,
-      }),
-    );
-
-    const first = await listBankhubBankApps(env);
-    const second = await listBankhubBankApps(env);
-
-    expect(first).toEqual(second);
-    expect(first[0]).toMatchObject({ bankAppCode: "ACB", appName: "ACB One", isDeepLinkSupport: true });
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-  });
-
-  it("returns a null deeplink when the bank has no real deeplink", async () => {
-    fetchMock
-      .mockResolvedValueOnce(tokenResponse())
-      .mockResolvedValueOnce(json({ data: { deepLinkUrl: null, qrCodeData: "0002010102" }, isSuccess: true }));
-
-    const result = await generateBankhubDeeplink(env, {
-      bankAppCode: "VCB",
-      redirectUrl: "https://shop.test/checkout",
-      benAccNo: "1",
-      benAccName: "A",
-      benBankCode: "VCB",
-      taxCode: "1",
-      amount: 1,
-      description: "DH1",
-    });
-    expect(result).toEqual({ deepLinkUrl: null, qrCodeData: "0002010102" });
   });
 });
 

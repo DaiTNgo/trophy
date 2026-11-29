@@ -645,6 +645,8 @@ export const orders = pgTable("orders", {
   bankhubStatus: text("bankhub_status").notNull().default("pending"),
   bankhubLastError: text("bankhub_last_error"),
   bankhubInitializedAt: timestamp("bankhub_initialized_at", { withTimezone: true, mode: "date" }),
+  // Earliest time a shopper may ask to re-run a failed BankHub init (also the claim against parallel retries).
+  bankhubNextAttemptAt: timestamp("bankhub_next_attempt_at", { withTimezone: true, mode: "date" }),
   // transfer description (syntax) and VietQR returned by BankHub
   paymentDescription: text("payment_description"),
   vietQrUrl: text("viet_qr_url"),

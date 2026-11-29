@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull, lte, ne, or } from "drizzle-orm";
 import type { Database, DbExecutor } from "../db/client";
 import { orders, paymentTransactions } from "../db/schema";
 import {
@@ -144,6 +144,54 @@ export async function initializeBankhubForOrder(
   return { ...order, ...update };
 }
 
+/** Minimum time between two shopper-requested BankHub init retries for the same order. */
+export const BANKHUB_RETRY_COOLDOWN_MS = 30_000;
+
+export type BankhubRetryResult =
+  | { status: "not_found" }
+  | { status: "not_awaiting_payment"; order: OrderRow }
+  /** `retried`: this call ran the init; `ready`: already initialized; `cooling_down`: try after bankhubNextAttemptAt. */
+  | { status: "retried" | "ready" | "cooling_down"; order: OrderRow };
+
+/**
+ * Shopper-requested retry of a failed BankHub init. The conditional update claims the order and
+ * sets the cooldown in one statement, so parallel requests (two tabs, double click) cannot create
+ * two JETPAY transactions for the same order; only the winner calls JETPAY.
+ */
+export async function retryBankhubInitialization(
+  db: Database,
+  bindings: AppBindings,
+  orderNumber: string,
+  now = new Date(),
+): Promise<BankhubRetryResult> {
+  const [claimed] = await db
+    .update(orders)
+    .set({ bankhubNextAttemptAt: new Date(now.getTime() + BANKHUB_RETRY_COOLDOWN_MS) })
+    .where(
+      and(
+        eq(orders.orderNumber, orderNumber),
+        eq(orders.paymentMethod, "bank_transfer"),
+        eq(orders.paymentStatus, "pending"),
+        ne(orders.bankhubStatus, "initialized"),
+        or(isNull(orders.bankhubNextAttemptAt), lte(orders.bankhubNextAttemptAt, now)),
+      ),
+    )
+    .returning();
+  if (claimed) {
+    return {
+      status: "retried",
+      order: await initializeBankhubForOrder(db, bindings, claimed, undefined, "payment_instructions"),
+    };
+  }
+
+  const [order] = await db.select().from(orders).where(eq(orders.orderNumber, orderNumber)).limit(1);
+  if (!order) return { status: "not_found" };
+  if (order.paymentMethod !== "bank_transfer" || order.paymentStatus !== "pending") {
+    return { status: "not_awaiting_payment", order };
+  }
+  return { status: order.bankhubStatus === "initialized" ? "ready" : "cooling_down", order };
+}
+
 /** Loads the order and initializes it; used where only the id is at hand (checkout, admin retry). */
 export async function initializeBankhubForOrderId(
   db: Database,
@@ -197,7 +245,22 @@ export async function processBankhubWebhookRecord(
   msgId: string,
   now = new Date(),
 ): Promise<BankhubWebhookRecordResponse> {
-  return db.transaction(async (tx) => {
+  return (await applyBankhubWebhookRecord(db, record, msgId, now)).response;
+}
+
+type AppliedWebhookRecord = {
+  response: BankhubWebhookRecordResponse;
+  /** The order this delivery credited; null for unmatched records and replayed duplicates. */
+  creditedOrderId: number | null;
+};
+
+async function applyBankhubWebhookRecord(
+  db: DbExecutor,
+  record: BankhubWebhookRecord,
+  msgId: string,
+  now: Date,
+): Promise<AppliedWebhookRecord> {
+  return db.transaction(async (tx): Promise<AppliedWebhookRecord> => {
     const existing = await tx
       .select({ responseJson: paymentTransactions.responseJson })
       .from(paymentTransactions)
@@ -213,7 +276,7 @@ export async function processBankhubWebhookRecord(
         amount: record.amount,
         replayedError: replay.error,
       });
-      return replay;
+      return { response: replay, creditedOrderId: null };
     }
 
     const [order] = await tx
@@ -273,7 +336,10 @@ export async function processBankhubWebhookRecord(
         .from(paymentTransactions)
         .where(eq(paymentTransactions.transId, record.transId))
         .limit(1);
-      return stored ? (JSON.parse(stored.responseJson) as BankhubWebhookRecordResponse) : response;
+      return {
+        response: stored ? (JSON.parse(stored.responseJson) as BankhubWebhookRecordResponse) : response,
+        creditedOrderId: null,
+      };
     }
 
     const applied = order ? applyIncomingPayment(order, record.amount, now) : null;
@@ -315,12 +381,12 @@ export async function processBankhubWebhookRecord(
         transId: record.transId,
       });
     }
-    return response;
+    return { response, creditedOrderId: order && applied ? order.id : null };
   });
 }
 
 export type BankhubWebhookMessageResult =
-  | { ok: true; records: BankhubWebhookRecordResponse[] }
+  | { ok: true; records: BankhubWebhookRecordResponse[]; creditedOrderIds: number[] }
   | { ok: false; reason: "msg_id_reused" };
 
 /**
@@ -349,10 +415,13 @@ export async function processBankhubWebhookMessage(
       }
     }
     const responses: BankhubWebhookRecordResponse[] = [];
+    const creditedOrderIds = new Set<number>();
     for (const record of records) {
-      responses.push(await processBankhubWebhookRecord(tx, record, msgId, now));
+      const applied = await applyBankhubWebhookRecord(tx, record, msgId, now);
+      responses.push(applied.response);
+      if (applied.creditedOrderId !== null) creditedOrderIds.add(applied.creditedOrderId);
     }
-    return { ok: true as const, records: responses };
+    return { ok: true as const, records: responses, creditedOrderIds: [...creditedOrderIds] };
   });
 }
 

@@ -2,6 +2,25 @@
 
 ## Current Session
 
+- 2026-11-29: **MISA payment push scoped to the credited orders.**
+  - Context: prod log showed `PUT /SaleOrders` → `id: id không tồn tại` right after the PT18/PT19 webhooks; the failing order was #8 (stale `misa_sale_order_id`, attempt 4/10), dragged in because the webhook swept the whole backlog. #19 synced fine, so the PUT payload (string `id`) is OK.
+  - `lib/misa-payment-sync.ts`: new `pushMisaPaymentsForOrders(env, orderIds)` (same due + backoff rule, no backlog query). `processMisaPaymentSyncs` is now only the cron sweep. `misa.payment.synced/failed` logs include `misaSaleOrderId`.
+  - `lib/bankhub-payments.ts`: `processBankhubWebhookMessage` returns `creditedOrderIds` (orders a delivery actually credited; duplicates/unmatched excluded). Webhook route and admin "assign unmatched transfer" push only those orders.
+  - After a late MISA order sync succeeds (cron retry, admin refresh), the order's pending payment is pushed immediately instead of waiting for the next cron run.
+  - Verified: `pnpm --filter backend test` 70 files / 604 tests, `check`, `build`, `./init.sh` exit 0. Not verified against live MISA/Jetpay.
+  - Ops follow-up: order #8 needs its MISA link reconciled in admin (check MISA → reconcile/resync → push payment again).
+  - Follow-up (same day, user-approved):
+    - Checkout no longer waits for MISA: the order is inserted with `misa_sync_status = pending` and `misa_next_attempt_at = now`, then `syncQueuedMisaOrder` runs un-awaited after the BankHub init. The cron sweep (`processMisaOrderRetries`) now also picks queued `pending` orders. VAT Customer validation stays synchronous (422 for MST the shopper must fix).
+    - Duplicate-MST handling moved into `syncMisaOrder` (`isDuplicateMisaTaxCode` in `lib/misa.ts`): it used to live only in checkout, so cron/admin retries of such orders failed forever.
+    - `runMisaOrderSync` in `lib/misa-order-retry.ts` is the single writer of the sync result (checkout kick, cron, admin refresh/retry) and pushes a pending payment after success.
+    - Removed `GET /storefront/payments/bank-apps` and the dependent deeplink shortcut (route, BankHub client functions, `BankAppPicker`, i18n strings). See `openspec/changes/jetpay-bankhub-payment/progress.md`.
+    - Verified: backend test 69 files / 598 tests, `check`; storefront `typecheck`; `./init.sh` exit 0.
+    - `GET /payment-instructions` is now read-only. A failed BankHub init is retried only via `POST /api/storefront/orders/payment-instructions/retry` (same checkout access token, JSON body). `retryBankhubInitialization` claims the order with one conditional UPDATE that also sets `orders.bankhub_next_attempt_at = now + 30 s`, so parallel requests cannot create two JETPAY transactions; requests during the cooldown get the current state. Responses carry `order.retryAvailableAt`; the storefront retry button is disabled with a countdown until then. 409 for paid orders, 404 for a bad token.
+    - Hono RPC exception: the storefront has no `hc<AppType>()` client yet; the new call follows the existing `fetchBackendWithLog` wrappers in `apps/storefront/app/lib/api.ts`.
+    - Schema: new nullable column `orders.bankhub_next_attempt_at` (applied locally with `db:push`; production needs `db:push` too, no migration kept).
+    - Verified: backend 69 files / 606 tests, `check`; storefront `typecheck`; `./init.sh` exit 0. Browser check on local dev with a temporary order (deleted afterwards): GET left status unchanged, first POST ran the init and set the cooldown, second POST within 30 s returned the same `retryAvailableAt` without re-running, bad token 404; button showed the countdown and kept it after reload; no bank-apps request.
+    - Note: `apps/backend/.env.development` points at the real MISA tenant; local checkouts now queue real MISA SaleOrders.
+
 - 2026-11-29: **Backend file logging for trace (pino + pino-roll).**
   - `apps/backend/src/lib/logger.ts`: stdout JSON (prod) / pino-pretty (dev) plus a `pino-roll` file target when `LOG_DIR` is set (daily + 20 MB rotation, keeps 30 files incl. ones from earlier runs, `current.log` symlink). Redacts `cookie`, `authorization`, `x-api-key`, `set-cookie` headers. ISO timestamps.
   - `app.ts`: `hono/request-id` before `hono-pino` → every request log has `reqId`, response carries `X-Request-Id` (caller-supplied id is echoed). `onError` logs `reqId`.

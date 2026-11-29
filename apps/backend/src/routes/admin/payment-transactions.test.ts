@@ -8,12 +8,12 @@ vi.mock("../../lib/bankhub-payments", async (importOriginal) => ({
 }));
 vi.mock("../../lib/misa-payment-sync", () => ({
   processMisaPaymentSyncForOrder: vi.fn(),
-  processMisaPaymentSyncs: vi.fn(),
+  pushMisaPaymentsForOrders: vi.fn(),
 }));
 
 import { getDb } from "../../db/client";
 import { assignUnmatchedTransaction, listUnmatchedPaymentTransactions } from "../../lib/bankhub-payments";
-import { processMisaPaymentSyncs } from "../../lib/misa-payment-sync";
+import { pushMisaPaymentsForOrders } from "../../lib/misa-payment-sync";
 import { adminRoute } from "./index";
 
 function createSessionDb() {
@@ -59,7 +59,7 @@ describe("admin payment transactions routes", () => {
     vi.mocked(getDb).mockReturnValue(db as never);
     vi.mocked(assignUnmatchedTransaction).mockReset();
     vi.mocked(listUnmatchedPaymentTransactions).mockReset();
-    vi.mocked(processMisaPaymentSyncs).mockReset();
+    vi.mocked(pushMisaPaymentsForOrders).mockReset();
   });
 
   it("rejects listing unmatched transfers without an admin session", async () => {
@@ -100,11 +100,11 @@ describe("admin payment transactions routes", () => {
     });
   });
 
-  it("assigns an unmatched transfer, completes the payment and triggers the MISA push", async () => {
+  it("assigns an unmatched transfer, completes the payment and pushes only that order to MISA", async () => {
     queueAdminSession(db.sessions);
     vi.mocked(assignUnmatchedTransaction).mockResolvedValue({
       ok: true,
-      order: { orderNumber: "1001", paymentStatus: "paid", paidAmount: 500000, totalAmount: 500000 } as never,
+      order: { id: 77, orderNumber: "1001", paymentStatus: "paid", paidAmount: 500000, totalAmount: 500000 } as never,
     });
 
     const res = await assignRequest("42", { orderNumber: " 1001 " });
@@ -114,16 +114,16 @@ describe("admin payment transactions routes", () => {
       order: { orderNumber: "1001", paymentStatus: "paid", paidAmount: 500000, totalAmount: 500000 },
     });
     expect(assignUnmatchedTransaction).toHaveBeenCalledWith(db, 42, "1001");
-    expect(processMisaPaymentSyncs).toHaveBeenCalledTimes(1);
+    expect(pushMisaPaymentsForOrders).toHaveBeenCalledWith(expect.anything(), [77]);
   });
 
   it("keeps the assignment when the MISA push fails", async () => {
     queueAdminSession(db.sessions);
     vi.mocked(assignUnmatchedTransaction).mockResolvedValue({
       ok: true,
-      order: { orderNumber: "1001", paymentStatus: "paid", paidAmount: 500000, totalAmount: 500000 } as never,
+      order: { id: 77, orderNumber: "1001", paymentStatus: "paid", paidAmount: 500000, totalAmount: 500000 } as never,
     });
-    vi.mocked(processMisaPaymentSyncs).mockRejectedValue(new Error("MISA down"));
+    vi.mocked(pushMisaPaymentsForOrders).mockRejectedValue(new Error("MISA down"));
 
     const res = await assignRequest("42", { orderNumber: "1001" });
 
@@ -137,7 +137,7 @@ describe("admin payment transactions routes", () => {
     const res = await assignRequest("42", { orderNumber: "1001" });
 
     expect(res.status).toBe(409);
-    expect(processMisaPaymentSyncs).not.toHaveBeenCalled();
+    expect(pushMisaPaymentsForOrders).not.toHaveBeenCalled();
   });
 
   it("reports an unknown order or transaction as not found", async () => {

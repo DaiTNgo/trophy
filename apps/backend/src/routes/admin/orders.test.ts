@@ -14,12 +14,12 @@ vi.mock("../../lib/misa", async (importOriginal) => ({
 
 vi.mock("../../lib/misa-payment-sync", () => ({
   processMisaPaymentSyncForOrder: vi.fn(),
-  processMisaPaymentSyncs: vi.fn(),
+  pushMisaPaymentsForOrders: vi.fn(async () => undefined),
 }));
 
 import { getDb } from "../../db/client";
 import { checkMisaSaleOrderById, deleteMisaSaleOrders, isMisaConfigured, MisaRequestError, syncMisaOrder } from "../../lib/misa";
-import { processMisaPaymentSyncForOrder } from "../../lib/misa-payment-sync";
+import { processMisaPaymentSyncForOrder, pushMisaPaymentsForOrders } from "../../lib/misa-payment-sync";
 import { adminRoute } from "./index";
 
 function createQueryChain({
@@ -436,6 +436,7 @@ describe("admin orders routes", () => {
     expect(res.status).toBe(200);
     expect(vi.mocked(syncMisaOrder)).toHaveBeenCalledWith(expect.anything(), 5);
     expect(db.mutations).toContainEqual(expect.objectContaining({ misaSyncStatus: "synced", misaSaleOrderNo: "123", misaSaleOrderId: "1234", misaAttemptCount: 2 }));
+    expect(pushMisaPaymentsForOrders).toHaveBeenCalledWith(expect.anything(), [5]);
   });
 
   it("disconnects only the local MISA SaleOrder link", async () => {

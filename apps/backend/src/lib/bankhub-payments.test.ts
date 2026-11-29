@@ -11,8 +11,10 @@ import {
   applyIncomingPayment,
   assignUnmatchedTransaction,
   buildBankhubCustomer,
+  BANKHUB_RETRY_COOLDOWN_MS,
   initializeBankhubForOrder,
   processBankhubWebhookRecord,
+  retryBankhubInitialization,
   serializeShopperPayment,
   type OrderRow,
 } from "./bankhub-payments";
@@ -69,6 +71,7 @@ function makeOrder(overrides: Partial<OrderRow> = {}): OrderRow {
     bankhubStatus: "pending",
     bankhubLastError: null,
     bankhubInitializedAt: null,
+    bankhubNextAttemptAt: null,
     paymentDescription: null,
     vietQrUrl: null,
     bankhubBankJson: null,
@@ -270,6 +273,78 @@ describe("initializeBankhubForOrder", () => {
 
     expect(updated.bankhubStatus).toBe("not_configured");
     expect(createBankhubTransaction).not.toHaveBeenCalled();
+  });
+});
+
+/** Fake db for the retry claim: the conditional update returns `claimed`, the fallback read returns `current`. */
+function createRetryDb(claimed: OrderRow | null, current: OrderRow | null) {
+  const sets: Array<Record<string, unknown>> = [];
+  const updateChain: any = {
+    set: vi.fn((value: Record<string, unknown>) => {
+      sets.push(value);
+      return updateChain;
+    }),
+    where: vi.fn(() => updateChain),
+    returning: vi.fn(async () => (claimed ? [claimed] : [])),
+    then: (resolve: (value: unknown) => unknown) => Promise.resolve(undefined).then(resolve),
+  };
+  const selectChain: any = {
+    from: vi.fn(() => selectChain),
+    where: vi.fn(() => selectChain),
+    limit: vi.fn(async () => (current ? [current] : [])),
+  };
+  return { sets, update: vi.fn(() => updateChain), select: vi.fn(() => selectChain) } as any;
+}
+
+describe("retryBankhubInitialization", () => {
+  const now = new Date("2026-11-29T15:00:00.000Z");
+
+  beforeEach(() => {
+    vi.mocked(createBankhubTransaction).mockReset();
+    vi.mocked(loadBankhubConfig).mockReset().mockResolvedValue(config as never);
+  });
+
+  it("claims a failed order, sets a 30 second cooldown and calls JETPAY once", async () => {
+    const failed = makeOrder({ bankhubStatus: "failed" });
+    const db = createRetryDb(failed, null);
+    vi.mocked(createBankhubTransaction).mockResolvedValue({
+      bank: { bankCode: "VCB", bankName: "Vietcombank", bankAccountNumber: "1", bankAccountName: "A", branchName: null, bankLogoUrl: null },
+      order: { orderId: "PT123", amount: 250000, description: "DSDPT123", vietQrUrl: "https://qr.test/123.png" },
+    });
+
+    const result = await retryBankhubInitialization(db, {}, "123", now);
+
+    expect(BANKHUB_RETRY_COOLDOWN_MS).toBe(30_000);
+    expect(db.sets[0]).toEqual({ bankhubNextAttemptAt: new Date("2026-11-29T15:00:30.000Z") });
+    expect(createBankhubTransaction).toHaveBeenCalledTimes(1);
+    expect(result).toMatchObject({ status: "retried", order: { bankhubStatus: "initialized", paymentDescription: "DSDPT123" } });
+  });
+
+  it("does not call JETPAY while another retry holds the cooldown", async () => {
+    const coolingDown = makeOrder({ bankhubStatus: "failed", bankhubNextAttemptAt: new Date("2026-11-29T15:00:20.000Z") });
+    const db = createRetryDb(null, coolingDown);
+
+    const result = await retryBankhubInitialization(db, {}, "123", now);
+
+    expect(createBankhubTransaction).not.toHaveBeenCalled();
+    expect(result).toEqual({ status: "cooling_down", order: coolingDown });
+  });
+
+  it("reports an already initialized order as ready without calling JETPAY", async () => {
+    const db = createRetryDb(null, makeOrder({ bankhubStatus: "initialized" }));
+
+    const result = await retryBankhubInitialization(db, {}, "123", now);
+
+    expect(result.status).toBe("ready");
+    expect(createBankhubTransaction).not.toHaveBeenCalled();
+  });
+
+  it("refuses a paid order and reports an unknown one", async () => {
+    const paid = createRetryDb(null, makeOrder({ paymentStatus: "paid", bankhubStatus: "failed" }));
+    expect((await retryBankhubInitialization(paid, {}, "123", now)).status).toBe("not_awaiting_payment");
+
+    const missing = createRetryDb(null, null);
+    expect(await retryBankhubInitialization(missing, {}, "999", now)).toEqual({ status: "not_found" });
   });
 });
 

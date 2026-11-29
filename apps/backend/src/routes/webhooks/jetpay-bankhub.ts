@@ -9,7 +9,7 @@ import {
   verifyWebhookSignature,
 } from "../../lib/bankhub";
 import { processBankhubWebhookMessage } from "../../lib/bankhub-payments";
-import { processMisaPaymentSyncs } from "../../lib/misa-payment-sync";
+import { pushMisaPaymentsForOrders } from "../../lib/misa-payment-sync";
 import type { AppEnv } from "../../lib/env";
 
 // JETPAY may send ids as numbers; normalize to trimmed strings.
@@ -116,10 +116,11 @@ export const jetpayBankhubWebhookRoute = new Hono<AppEnv>().post("/", async (c) 
   if (!processed.ok) {
     return c.json({ error: "msgId was already used for different records" }, 409);
   }
-  const { records } = processed;
+  const { records, creditedOrderIds } = processed;
 
-  // Tell MISA about the new payment without holding up Jetpay's response; the cron retries on failure.
-  void processMisaPaymentSyncs(c.env).catch((error) =>
+  // Tell MISA about the payments this delivery credited without holding up Jetpay's response;
+  // the scheduled sweep retries failures and owns the rest of the backlog.
+  void pushMisaPaymentsForOrders(c.env, creditedOrderIds).catch((error) =>
     bankhubLogger.error({
       event: "misa.payment.trigger_failed",
       message: error instanceof Error ? error.message : String(error),

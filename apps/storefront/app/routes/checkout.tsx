@@ -7,6 +7,7 @@ import type { Route } from "./+types/checkout";
 import {
   createStorefrontOrder,
   fetchStorefrontPaymentInstructions,
+  retryStorefrontPaymentInstructions,
   resolveStorefrontCartLines,
   type CheckoutDaysOption,
   type CheckoutQuote,
@@ -165,8 +166,8 @@ export default function Checkout() {
   const [vatErrors, setVatErrors] = useState<Partial<Record<"name" | "taxId" | "email" | "address", string>>>({});
   const [showMobileSummary, setShowMobileSummary] = useState(false);
   const [paymentInstructions, setPaymentInstructions] = useState<StorefrontPaymentInstructionsResponse | null>(null);
-  const [paymentInstructionsReload, setPaymentInstructionsReload] = useState(0);
   const [paymentInstructionsLoading, setPaymentInstructionsLoading] = useState(false);
+  const [paymentInstructionsRetrying, setPaymentInstructionsRetrying] = useState(false);
   const [paymentInstructionsError, setPaymentInstructionsError] = useState("");
   const [agreementChecked, setAgreementChecked] = useState(false);
   const daysLabel = useDaysOptionLabel();
@@ -233,7 +234,22 @@ export default function Checkout() {
     return () => {
       cancelled = true;
     };
-  }, [paymentAccessToken, paymentOrderNumber, paymentInstructionsReload]);
+  }, [paymentAccessToken, paymentOrderNumber]);
+
+  async function retryPaymentInstructions() {
+    if (!paymentOrderNumber || !paymentAccessToken) return;
+    setPaymentInstructionsRetrying(true);
+    try {
+      setPaymentInstructions(
+        await retryStorefrontPaymentInstructions({ orderNumber: paymentOrderNumber, accessToken: paymentAccessToken }),
+      );
+      setPaymentInstructionsError("");
+    } catch (reason) {
+      setPaymentInstructionsError(reason instanceof Error ? reason.message : t("errors.payment_instructions"));
+    } finally {
+      setPaymentInstructionsRetrying(false);
+    }
+  }
 
   useEffect(() => {
     if (!isReady || lines.length === 0) {
@@ -422,8 +438,9 @@ export default function Checkout() {
           <PaymentInstructions
             instructions={paymentInstructions}
             accessToken={paymentAccessToken}
-            onRetry={() => setPaymentInstructionsReload((current) => current + 1)}
-            retrying={paymentInstructionsLoading}
+            onRetry={() => void retryPaymentInstructions()}
+            retrying={paymentInstructionsRetrying}
+            retryError={paymentInstructionsError}
           />
         </div>
       );

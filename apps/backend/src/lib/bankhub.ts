@@ -380,82 +380,6 @@ export async function createBankhubTransaction(
   return parseBankhubTransactionResponse(payload);
 }
 
-// ─── Deeplink (3.2.4 / 3.2.5) ──────────────────────────────────────────────────
-
-export type BankhubBankApp = {
-  bankCode: string;
-  bankAppCode: string;
-  appName: string;
-  bankName: string;
-  bankShortName: string;
-  isDeepLinkSupport: boolean;
-  logoBank: string | null;
-  logoSmall: string | null;
-};
-
-const BANK_APPS_TTL_MS = 60 * 60 * 1000;
-let bankAppsCache: { expiresAt: number; apps: BankhubBankApp[] } | null = null;
-
-function unwrapEnvelope(payload: unknown, resource: string) {
-  const body = asRecord(payload);
-  if (body?.isSuccess === false) {
-    throw new BankhubRequestError(
-      `BankHub ${resource} failed ${[asString(body.errorCode), asString(body.errorMessage)].filter(Boolean).join(": ")}`,
-      502,
-      asString(body.errorCode),
-    );
-  }
-  return body?.data;
-}
-
-export async function listBankhubBankApps(env: BankhubEnvConfig, now = Date.now()) {
-  if (bankAppsCache && bankAppsCache.expiresAt > now) return bankAppsCache.apps;
-  const data = unwrapEnvelope(
-    await bankhubFetch(env, "bank-apps", "/deeplink/bank-apps/list", { method: "GET" }),
-    "bank-apps",
-  );
-  const apps = (Array.isArray(data) ? data : [])
-    .map(asRecord)
-    .filter((item): item is Record<string, unknown> => item !== null)
-    .map((item) => ({
-      bankCode: asString(item.bankCode) ?? "",
-      bankAppCode: asString(item.bankAppCode) ?? "",
-      appName: asString(item.appName) ?? "",
-      bankName: asString(item.bankName) ?? "",
-      bankShortName: asString(item.bankShortName) ?? "",
-      isDeepLinkSupport: item.isDeepLinkSupport === true,
-      logoBank: asString(item.logoBank) || null,
-      logoSmall: asString(item.logoSmall) || null,
-    }))
-    .filter((app) => app.bankAppCode);
-  bankAppsCache = { expiresAt: now + BANK_APPS_TTL_MS, apps };
-  return apps;
-}
-
-export type BankhubDeeplinkInput = {
-  bankAppCode: string;
-  redirectUrl: string;
-  benAccNo: string;
-  benAccName: string;
-  benBankCode: string;
-  taxCode: string;
-  amount: number;
-  description: string;
-};
-
-export async function generateBankhubDeeplink(env: BankhubEnvConfig, input: BankhubDeeplinkInput) {
-  const data = asRecord(
-    unwrapEnvelope(
-      await bankhubFetch(env, "deeplink", "/deeplink/generate", { method: "POST", body: input }),
-      "deeplink",
-    ),
-  );
-  return {
-    deepLinkUrl: asString(data?.deepLinkUrl) || null,
-    qrCodeData: asString(data?.qrCodeData) || null,
-  };
-}
-
 // ─── Webhook signature (3.2.3) ─────────────────────────────────────────────────
 
 export function md5Hex(value: string) {
@@ -474,8 +398,7 @@ export function signWebhookResponse(key: string, msgId: string, responseMsgId: s
   return md5Hex(key + msgId + responseMsgId);
 }
 
-/** Test helper: drop in-memory token and bank-app caches. */
+/** Test helper: drop the in-memory token cache. */
 export function resetBankhubCaches() {
   tokenCache.clear();
-  bankAppsCache = null;
 }

@@ -7,17 +7,23 @@ vi.mock("../../db/client", () => ({
 
 vi.mock("../../lib/misa", () => ({
   isMisaConfigured: vi.fn(() => false),
-  syncMisaOrder: vi.fn(),
+  isDuplicateMisaTaxCode: (error: unknown) =>
+    error instanceof Error && /^tax_code:/i.test(error.message) && /trùng/i.test(error.message),
   validateMisaCheckoutCustomer: vi.fn(),
   MisaRequestError: class MisaRequestError extends Error {
     resource = "/Customers";
   },
 }));
 
+vi.mock("../../lib/misa-order-retry", () => ({
+  syncQueuedMisaOrder: vi.fn(async () => undefined),
+}));
+
 vi.mock("../../lib/bankhub-payments", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../lib/bankhub-payments")>()),
   initializeBankhubForOrder: vi.fn(async (_db: unknown, _env: unknown, order: unknown) => order),
   initializeBankhubForOrderId: vi.fn(async () => null),
+  retryBankhubInitialization: vi.fn(),
 }));
 
 vi.mock("../../lib/pricing/store", async (importOriginal) => ({
@@ -37,13 +43,14 @@ import { loadVariantPricing } from "../../lib/pricing/variant-pricing";
 import {
   initializeBankhubForOrder,
   initializeBankhubForOrderId,
+  retryBankhubInitialization,
 } from "../../lib/bankhub-payments";
 import {
   isMisaConfigured,
   MisaRequestError,
-  syncMisaOrder,
   validateMisaCheckoutCustomer,
 } from "../../lib/misa";
+import { syncQueuedMisaOrder } from "../../lib/misa-order-retry";
 import { createCheckoutAccessToken, storefrontOrdersRoute } from "./orders";
 
 function createQueryChain({
@@ -120,12 +127,13 @@ describe("storefront orders route", () => {
     db = createMockDb();
     vi.mocked(getDb).mockReturnValue(db as never);
     vi.mocked(isMisaConfigured).mockReturnValue(false);
-    vi.mocked(syncMisaOrder).mockReset();
+    vi.mocked(syncQueuedMisaOrder).mockClear();
     vi.mocked(validateMisaCheckoutCustomer).mockReset();
     vi.mocked(initializeBankhubForOrder)
       .mockReset()
       .mockImplementation(async (_db, _env, order) => order);
     vi.mocked(initializeBankhubForOrderId).mockReset().mockResolvedValue(null);
+    vi.mocked(retryBankhubInitialization).mockReset();
     clearActiveConfigCache();
     vi.mocked(getPricingConfigStore).mockReturnValue(createSeededPricingStore());
     vi.mocked(loadVariantPricing).mockReset().mockResolvedValue([
@@ -472,49 +480,99 @@ describe("storefront orders route", () => {
         bankhubStatus: "initialized",
         paymentDescription: "DH123",
         vietQrUrl: "https://qr.test/123.png",
+        retryAvailableAt: null,
       },
       bank: bankSnapshot,
     });
     expect(initializeBankhubForOrder).not.toHaveBeenCalled();
   });
 
-  it("retries BankHub initialization once when the order was not initialized", async () => {
-    db.getQueue.push(
-      pendingOrder({ bankhubStatus: "failed", paymentDescription: null, vietQrUrl: null, bankhubBankJson: null }),
-    );
-    vi.mocked(initializeBankhubForOrder).mockImplementation(async (_db, _env, order) => ({
-      ...order,
-      bankhubStatus: "initialized",
-      paymentDescription: "DH123",
-      vietQrUrl: "https://qr.test/123.png",
-      bankhubBankJson: JSON.stringify(bankSnapshot),
-    }));
+  it("only reads payment instructions: a failed BankHub init is not retried by GET", async () => {
+    db.getQueue.push(pendingOrder({ bankhubStatus: "failed", paymentDescription: null, vietQrUrl: null, bankhubBankJson: null }));
 
     const res = await paymentQuery("/payment-instructions");
     const body = (await res.json()) as any;
 
-    expect(initializeBankhubForOrder).toHaveBeenCalledTimes(1);
-    expect(body.order.bankhubStatus).toBe("initialized");
+    expect(res.status).toBe(200);
+    expect(body.order).toMatchObject({ bankhubStatus: "failed", paymentDescription: null, vietQrUrl: null });
+    expect(body.bank).toBeNull();
+    expect(initializeBankhubForOrder).not.toHaveBeenCalled();
+    expect(retryBankhubInitialization).not.toHaveBeenCalled();
+  });
+
+  it("tells the shopper when the next retry is allowed", async () => {
+    const retryAt = new Date(Date.now() + 20_000);
+    db.getQueue.push(pendingOrder({ bankhubStatus: "failed", bankhubNextAttemptAt: retryAt }));
+
+    const body = (await (await paymentQuery("/payment-instructions")).json()) as any;
+
+    expect(body.order.retryAvailableAt).toBe(retryAt.toISOString());
+  });
+
+  async function retryRequest(body: unknown) {
+    return storefrontOrdersRoute.request(
+      "/payment-instructions/retry",
+      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) },
+      { BETTER_AUTH_SECRET: "test-secret" } as never,
+    );
+  }
+
+  async function signedRetryBody() {
+    const { token } = await createCheckoutAccessToken({ BETTER_AUTH_SECRET: "test-secret" } as never, "ORD-ABC-1234");
+    return { orderNumber: "ORD-ABC-1234", accessToken: token };
+  }
+
+  it("retries BankHub through POST and returns the fresh instructions", async () => {
+    vi.mocked(retryBankhubInitialization).mockResolvedValue({ status: "retried", order: pendingOrder() as never });
+
+    const res = await retryRequest(await signedRetryBody());
+    const body = (await res.json()) as any;
+
+    expect(res.status).toBe(200);
+    expect(retryBankhubInitialization).toHaveBeenCalledWith(db, expect.anything(), "ORD-ABC-1234");
+    expect(body.order).toMatchObject({ bankhubStatus: "initialized", paymentDescription: "DH123", retryAvailableAt: null });
     expect(body.bank.bankAccountNumber).toBe("9987996745");
   });
 
-  it("hides bank details while BankHub is still unavailable", async () => {
-    db.getQueue.push(pendingOrder({ bankhubStatus: "failed" }));
-    vi.mocked(initializeBankhubForOrder).mockImplementation(async (_db, _env, order) => order);
+  it("answers a retry during the cooldown with the current state and the next allowed time", async () => {
+    const retryAt = new Date(Date.now() + 25_000);
+    vi.mocked(retryBankhubInitialization).mockResolvedValue({
+      status: "cooling_down",
+      order: pendingOrder({ bankhubStatus: "failed", bankhubNextAttemptAt: retryAt }) as never,
+    });
 
-    const res = await paymentQuery("/payment-instructions");
+    const res = await retryRequest(await signedRetryBody());
     const body = (await res.json()) as any;
 
-    expect(body.order).toMatchObject({ bankhubStatus: "failed", paymentDescription: null, vietQrUrl: null });
+    expect(res.status).toBe(200);
+    expect(body.order).toMatchObject({ bankhubStatus: "failed", retryAvailableAt: retryAt.toISOString() });
     expect(body.bank).toBeNull();
   });
 
-  it("does not re-initialize BankHub for a paid order", async () => {
-    db.getQueue.push(pendingOrder({ bankhubStatus: "failed", paymentStatus: "paid" }));
+  it("refuses a retry for an order that is no longer awaiting payment", async () => {
+    vi.mocked(retryBankhubInitialization).mockResolvedValue({
+      status: "not_awaiting_payment",
+      order: pendingOrder({ paymentStatus: "paid" }) as never,
+    });
 
-    await paymentQuery("/payment-instructions");
+    const res = await retryRequest(await signedRetryBody());
 
-    expect(initializeBankhubForOrder).not.toHaveBeenCalled();
+    expect(res.status).toBe(409);
+    await expect(res.json()).resolves.toEqual({ error: "Order is not awaiting payment" });
+  });
+
+  it("rejects a retry with an invalid checkout token without touching BankHub", async () => {
+    const res = await retryRequest({ orderNumber: "ORD-ABC-1234", accessToken: "invalid.token" });
+
+    expect(res.status).toBe(404);
+    expect(retryBankhubInitialization).not.toHaveBeenCalled();
+  });
+
+  it("rejects a retry without payment access fields", async () => {
+    const res = await retryRequest({ orderNumber: "ORD-ABC-1234" });
+
+    expect(res.status).toBe(400);
+    expect(retryBankhubInitialization).not.toHaveBeenCalled();
   });
 
   it("reports payment status for polling", async () => {
@@ -648,7 +706,7 @@ describe("storefront orders route", () => {
     expect(db.valuesCalls).toEqual([]);
   });
 
-  it("continues checkout when MISA reports a duplicate VAT tax ID", async () => {
+  it("continues checkout when MISA reports a duplicate VAT tax ID and queues the SaleOrder sync", async () => {
     vi.mocked(isMisaConfigured).mockReturnValue(true);
     vi.mocked(validateMisaCheckoutCustomer).mockRejectedValue(
       new MisaRequestError(
@@ -657,10 +715,6 @@ describe("storefront orders route", () => {
         { resource: "/Customers" },
       ),
     );
-    vi.mocked(syncMisaOrder).mockResolvedValue({
-      saleOrderId: "456",
-      saleOrderNumber: "123",
-    });
     db.getQueue.push(
       {
         id: 1,
@@ -689,13 +743,10 @@ describe("storefront orders route", () => {
     expect(res.status).toBe(201);
     expect(db.valuesCalls[0]).toMatchObject({
       vatDetailsJson: JSON.stringify(validPayload.vat),
+      misaNextAttemptAt: expect.any(Date),
     });
-    expect(syncMisaOrder).toHaveBeenCalledWith(
-      expect.anything(),
-      123,
-      undefined,
-      true,
-    );
+    // The SaleOrder is created off the request: checkout only queues and kicks the sync.
+    expect(syncQueuedMisaOrder).toHaveBeenCalledWith(expect.anything(), 123);
   });
 
   it("resolves a valid cart line with shopper-safe display data", async () => {

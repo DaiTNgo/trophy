@@ -7,12 +7,14 @@ const { processBankhubWebhookRecord, processBankhubWebhookMessage } = vi.hoisted
   const processBankhubWebhookMessage = vi.fn(async (db: unknown, records: any[], msgId: string) => {
     const out = [];
     for (const record of records) out.push(await processBankhubWebhookRecord(db, record, msgId));
-    return { ok: true, records: out };
+    return { ok: true, records: out, creditedOrderIds: [] as number[] };
   });
   return { processBankhubWebhookRecord, processBankhubWebhookMessage };
 });
 vi.mock("../../lib/bankhub-payments", () => ({ processBankhubWebhookRecord, processBankhubWebhookMessage }));
+vi.mock("../../lib/misa-payment-sync", () => ({ pushMisaPaymentsForOrders: vi.fn(async () => undefined) }));
 
+import { pushMisaPaymentsForOrders } from "../../lib/misa-payment-sync";
 import { webhooksRoute } from "./index";
 
 const KEY = "ma-bao-mat";
@@ -77,6 +79,19 @@ describe("JETPAY BankHub webhook", () => {
     ]);
     expect(vi.mocked(processBankhubWebhookRecord).mock.calls[0][1]).toEqual(record);
     expect(vi.mocked(processBankhubWebhookRecord).mock.calls[0][2]).toBe("20230710135000");
+  });
+
+  it("pushes to MISA only the orders this delivery credited", async () => {
+    processBankhubWebhookMessage.mockResolvedValueOnce({
+      ok: true,
+      records: [{ transId: "JP1688971897877", error: 0, message: "Success", orderAmount: 250000 }],
+      creditedOrderIds: [19],
+    } as never);
+
+    const res = await post(signed([record]));
+
+    expect(res.status).toBe(200);
+    expect(pushMisaPaymentsForOrders).toHaveBeenCalledWith(env, [19]);
   });
 
   it("accepts an uppercase hex signature", async () => {

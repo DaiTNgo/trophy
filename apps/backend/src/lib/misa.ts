@@ -1192,12 +1192,30 @@ async function createMisaSaleOrderWithCustomerRecovery(
   }
 }
 
-export async function syncMisaOrder(
-  bindings: AppBindings,
-  orderId: number,
-  prevalidatedCustomerCode?: string,
-  omitCustomerForDuplicateVatTaxCode = false,
-) {
+/** MISA refuses the Customer because another Customer already owns this tax code (MST). */
+export function isDuplicateMisaTaxCode(error: unknown) {
+  return (
+    error instanceof MisaRequestError &&
+    /^tax_code:/i.test(error.message) &&
+    /trùng|duplicate/i.test(error.message)
+  );
+}
+
+/**
+ * Resolves the Customer for a SaleOrder. A tax code already owned by another MISA Customer cannot
+ * be looked up through the public API, so the SaleOrder is created without a Customer and the
+ * VAT details stay in its description for MISA staff to reconcile.
+ */
+async function resolveMisaOrderCustomer(bindings: AppBindings, source: MisaOrderSource) {
+  try {
+    return await ensureMisaCustomer(bindings, source);
+  } catch (error) {
+    if (isDuplicateMisaTaxCode(error)) return null;
+    throw error;
+  }
+}
+
+export async function syncMisaOrder(bindings: AppBindings, orderId: number) {
   const db = getDb(bindings);
   const order = (await db
     .select()
@@ -1231,11 +1249,7 @@ export async function syncMisaOrder(
     };
   }
 
-  const customer = omitCustomerForDuplicateVatTaxCode
-    ? null
-    : prevalidatedCustomerCode
-      ? { customerCode: prevalidatedCustomerCode }
-      : await ensureMisaCustomer(bindings, source);
+  const customer = await resolveMisaOrderCustomer(bindings, source);
   const contact =
     customer && parseVatDetails(source.order.vatDetailsJson)?.taxId
       ? await ensureMisaContact(bindings, source, customer.customerCode)

@@ -32,6 +32,6 @@ describe("BankHub webhook msgId replay guard", () => {
   it("accepts a first delivery of a msgId with no stored transactions", async () => {
     const result = await processBankhubWebhookMessage(dbWithStored([]), [], "M1");
 
-    expect(result).toEqual({ ok: true, records: [] });
+    expect(result).toEqual({ ok: true, records: [], creditedOrderIds: [] });
   });
 });

@@ -9,24 +9,41 @@ import { OUTBOX_BATCH_SIZE, outboxRetryAt } from "./outbox-schedule";
 export const MISA_PAYMENT_MAX_ATTEMPTS = 10;
 const CLAIM_LEASE_MS = 5 * 60 * 1000;
 
-/**
- * Reports received bank transfers to MISA for orders already synced there: any order whose
- * `paidAmount` exceeds what MISA was last told. Safe to call often (webhook, cron): claimed
- * rows are skipped by overlapping runs, and failures back off exponentially.
- */
-export async function processMisaPaymentSyncs(env: AppBindings) {
-  if (!isMisaConfigured(env)) return;
-  const db = getDb(env);
-  const due = and(
+/** Orders whose received amount MISA has not been told yet and whose retry backoff has elapsed. */
+function duePaymentSync(now = new Date()) {
+  return and(
     eq(orders.misaSyncStatus, "synced"),
     isNotNull(orders.misaSaleOrderId),
     gt(orders.paidAmount, orders.misaPaymentSyncedAmount),
     lt(orders.misaPaymentAttemptCount, MISA_PAYMENT_MAX_ATTEMPTS),
-    or(isNull(orders.misaPaymentNextAttemptAt), lte(orders.misaPaymentNextAttemptAt, new Date())),
+    or(isNull(orders.misaPaymentNextAttemptAt), lte(orders.misaPaymentNextAttemptAt, now)),
   );
+}
+
+/**
+ * Backlog sweep for the scheduled task: reports received bank transfers to MISA for every due
+ * order. Claimed rows are skipped by overlapping runs, and failures back off exponentially.
+ * Request handlers push only the orders they just credited ({@link pushMisaPaymentsForOrders}).
+ */
+export async function processMisaPaymentSyncs(env: AppBindings) {
+  if (!isMisaConfigured(env)) return;
+  const db = getDb(env);
+  const due = duePaymentSync();
   const candidates = await db.select({ id: orders.id }).from(orders).where(due).limit(OUTBOX_BATCH_SIZE);
 
   for (const { id } of candidates) {
+    await pushClaimedPayment(env, id, due);
+  }
+}
+
+/**
+ * Pushes the payments a request just credited (webhook delivery, admin assignment) without
+ * touching the rest of the backlog. Orders still in retry backoff are left to the scheduled sweep.
+ */
+export async function pushMisaPaymentsForOrders(env: AppBindings, orderIds: readonly number[]) {
+  if (orderIds.length === 0 || !isMisaConfigured(env)) return;
+  const due = duePaymentSync();
+  for (const id of new Set(orderIds)) {
     await pushClaimedPayment(env, id, due);
   }
 }
@@ -75,7 +92,12 @@ async function pushClaimedPayment(env: AppBindings, id: number, due: SQL | undef
         misaPaymentLastError: null,
       })
       .where(eq(orders.id, id));
-    bankhubLogger.info({ event: "misa.payment.synced", orderId: id, paidAmount: claimed.paidAmount });
+    bankhubLogger.info({
+      event: "misa.payment.synced",
+      orderId: id,
+      misaSaleOrderId: claimed.saleOrderId,
+      paidAmount: claimed.paidAmount,
+    });
   } catch (error) {
     const attempts = claimed.attempts + 1;
     const message = error instanceof Error ? error.message : "MISA payment synchronization failed";
@@ -87,6 +109,12 @@ async function pushClaimedPayment(env: AppBindings, id: number, due: SQL | undef
         misaPaymentLastError: message,
       })
       .where(eq(orders.id, id));
-    bankhubLogger.error({ event: "misa.payment.failed", orderId: id, attempts, message });
+    bankhubLogger.error({
+      event: "misa.payment.failed",
+      orderId: id,
+      misaSaleOrderId: claimed.saleOrderId,
+      attempts,
+      message,
+    });
   }
 }

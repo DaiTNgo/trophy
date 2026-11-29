@@ -24,7 +24,6 @@ import {
   isMisaConfigured,
   MisaRequestError,
   resolveMisaPayStatus,
-  syncMisaOrder,
 } from "../../lib/misa";
 import { processMisaPaymentSyncForOrder } from "../../lib/misa-payment-sync";
 import {
@@ -38,7 +37,7 @@ import {
   parseVariantSnapshot,
 } from "../../lib/order-utils";
 import { parseJson, parseParams } from "../../lib/validation";
-import { nextMisaRetryAt } from "../../lib/misa-order-retry";
+import { runMisaOrderSync } from "../../lib/misa-order-retry";
 import { storageCleanupJobValues } from "../../lib/storage-cleanup-outbox";
 
 const orderNumberParamsSchema = v.object({
@@ -209,41 +208,6 @@ function parseMisaSaleOrderId(value: string) {
   return Number.isInteger(id) && id > 0 ? id : null;
 }
 
-async function synchronizeOrderWithMisa(
-  db: ReturnType<typeof getDb>,
-  order: OrderRow,
-  bindings: AppEnv["Bindings"],
-) {
-  try {
-    const synced = await syncMisaOrder(bindings, order.id);
-    await db
-      .update(orders)
-      .set({
-        misaSyncStatus: "synced",
-        misaSaleOrderId: synced.saleOrderId,
-        misaSaleOrderNo: synced.saleOrderNumber,
-        misaLastError: null,
-        misaAttemptCount: order.misaAttemptCount + 1,
-        misaSyncedAt: new Date(),
-        misaNextAttemptAt: null,
-      })
-      .where(eq(orders.id, order.id));
-    return { ok: true as const };
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "MISA order synchronization failed";
-    await db
-      .update(orders)
-      .set({
-        misaSyncStatus: "failed",
-        misaLastError: message,
-        misaAttemptCount: order.misaAttemptCount + 1,
-        misaNextAttemptAt: nextMisaRetryAt(order.misaAttemptCount + 1),
-      })
-      .where(eq(orders.id, order.id));
-    return { ok: false as const, message };
-  }
-}
-
 export const adminOrdersRoute = new Hono<AppEnv>()
   .get("/", async (c) => {
     const db = getDb(c.env);
@@ -340,7 +304,7 @@ export const adminOrdersRoute = new Hono<AppEnv>()
       .where(eq(orders.orderNumber, parsed.output.orderNumber)).limit(1))[0];
     if (!existingOrder) return c.json({ error: "Order not found" }, 404);
 
-    const result = await synchronizeOrderWithMisa(db, existingOrder, c.env);
+    const result = await runMisaOrderSync(c.env, existingOrder.id, existingOrder.misaAttemptCount + 1);
     if (!result.ok) return c.json({ error: result.message }, 502);
     const order = await getOrderDetail(db, parsed.output.orderNumber);
     if (!order) return c.json({ error: "Order not found" }, 404);
@@ -411,7 +375,7 @@ export const adminOrdersRoute = new Hono<AppEnv>()
       .where(eq(orders.orderNumber, parsed.output.orderNumber)).limit(1))[0];
     if (!existingOrder) return c.json({ error: "Order not found" }, 404);
 
-    const result = await synchronizeOrderWithMisa(db, existingOrder, c.env);
+    const result = await runMisaOrderSync(c.env, existingOrder.id, existingOrder.misaAttemptCount + 1);
     if (!result.ok) return c.json({ error: result.message }, 502);
     const order = await getOrderDetail(db, parsed.output.orderNumber);
     if (!order) return c.json({ error: "Order not found" }, 404);

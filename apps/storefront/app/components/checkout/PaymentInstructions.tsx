@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { CheckCircle2, Copy, Loader2, RefreshCw } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
@@ -7,7 +7,6 @@ import { usePaymentStatus } from "../../hooks/use-payment-status";
 import { formatCurrency } from "../../lib/utils";
 import { Button } from "../ui/button";
 import { Container } from "../container";
-import { BankAppPicker } from "./BankAppPicker";
 
 type CopyKind = "account" | "description";
 
@@ -48,16 +47,51 @@ function PaidState({ orderNumber, totalAmount }: { orderNumber: string; totalAmo
   );
 }
 
-function UnavailableState({ onRetry, retrying }: { onRetry: () => void; retrying: boolean }) {
+/** Seconds until `retryAvailableAt`, re-rendering every second while the cooldown runs. */
+function useRetryCountdown(retryAvailableAt: string | null) {
+  const [now, setNow] = useState(() => Date.now());
+  const target = retryAvailableAt ? Date.parse(retryAvailableAt) : 0;
+  const remaining = Math.max(Math.ceil((target - now) / 1000), 0);
+  useEffect(() => {
+    if (remaining <= 0) return;
+    const timer = window.setTimeout(() => setNow(Date.now()), 1000);
+    return () => window.clearTimeout(timer);
+  }, [remaining, now]);
+  useEffect(() => setNow(Date.now()), [retryAvailableAt]);
+  return remaining;
+}
+
+function UnavailableState({
+  onRetry,
+  retrying,
+  retryAvailableAt,
+  retryError,
+}: {
+  onRetry: () => void;
+  retrying: boolean;
+  retryAvailableAt: string | null;
+  retryError: string;
+}) {
   const { t } = useTranslation("checkout");
+  const waitSeconds = useRetryCountdown(retryAvailableAt);
   return (
     <div className="mt-8 border-y border-[#DEDEDE] py-7">
       <h2 className="font-heading text-2xl uppercase text-brand-strong">{t("payment.transfer_title")}</h2>
       <p className="mt-3 text-on-surface-variant">{t("payment.unavailable")}</p>
-      <Button type="button" variant="outline" className="mt-5" onClick={onRetry} disabled={retrying}>
+      <Button type="button" variant="outline" className="mt-5" onClick={onRetry} disabled={retrying || waitSeconds > 0}>
         {retrying ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <RefreshCw className="size-4" aria-hidden="true" />}
         {t("payment.retry")}
       </Button>
+      {waitSeconds > 0 ? (
+        <p className="mt-3 text-sm text-on-surface-variant" role="status">
+          {t("payment.retry_wait", { seconds: waitSeconds })}
+        </p>
+      ) : null}
+      {retryError ? (
+        <p className="mt-3 text-sm text-error" role="alert">
+          {retryError}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -67,11 +101,13 @@ export function PaymentInstructions({
   accessToken,
   onRetry,
   retrying,
+  retryError,
 }: {
   instructions: StorefrontPaymentInstructionsResponse;
   accessToken: string;
   onRetry: () => void;
   retrying: boolean;
+  retryError: string;
 }) {
   const { t } = useTranslation("checkout");
   const { order, bank } = instructions;
@@ -119,7 +155,12 @@ export function PaymentInstructions({
           {payment.isPaid ? (
             <PaidState orderNumber={order.orderNumber} totalAmount={payment.status.paidAmount} />
           ) : !isReady ? (
-            <UnavailableState onRetry={onRetry} retrying={retrying} />
+            <UnavailableState
+              onRetry={onRetry}
+              retrying={retrying}
+              retryAvailableAt={order.retryAvailableAt}
+              retryError={retryError}
+            />
           ) : (
             <div className="mt-8 border-y border-[#DEDEDE] py-7">
               <h2 className="font-heading text-2xl uppercase text-brand-strong">{t("payment.transfer_title")}</h2>
@@ -173,8 +214,6 @@ export function PaymentInstructions({
                   </div>
                 </dl>
               </div>
-
-              <BankAppPicker orderNumber={order.orderNumber} accessToken={accessToken} />
 
               {payment.status.paidAmount > 0 ? (
                 <p className="mt-6 text-sm text-on-surface">

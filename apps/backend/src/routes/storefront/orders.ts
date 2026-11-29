@@ -50,17 +50,17 @@ import { isPurchasable } from "../../lib/pricing/purchasability";
 import { daysOptionKeySchema, wardCodeSchema } from "./checkout";
 import {
   isMisaConfigured,
+  isDuplicateMisaTaxCode,
   MisaRequestError,
-  syncMisaOrder,
   validateMisaCheckoutCustomer,
 } from "../../lib/misa";
 import { transferOrderItemMedia } from "../../lib/order-media-transfer-service";
 import { bankhubLogger } from "../../lib/bankhub";
 import { isUniqueViolation } from "../../lib/db-errors";
-import { nextMisaRetryAt } from "../../lib/misa-order-retry";
+import { syncQueuedMisaOrder } from "../../lib/misa-order-retry";
 import {
-  initializeBankhubForOrder,
   initializeBankhubForOrderId,
+  retryBankhubInitialization,
   serializeShopperPayment,
 } from "../../lib/bankhub-payments";
 
@@ -76,12 +76,6 @@ function misaVatField(error: MisaRequestError) {
     office_email: "vat.email",
     billing_address: "vat.address",
   }[fieldName ?? ""];
-}
-
-function isDuplicateMisaTaxCode(error: MisaRequestError) {
-  return (
-    /^tax_code:/i.test(error.message) && /trùng|duplicate/i.test(error.message)
-  );
 }
 
 // Ward/province come from the active ward zoning (by wardCode); only the street is free text.
@@ -856,11 +850,15 @@ function buildLookupOrderResponse(order: OrderRow, items: OrderItemRow[]) {
   };
 }
 
-async function verifyPaymentAccessQuery(c: Context<AppEnv>) {
-  const parsed = v.safeParse(paymentInstructionsQuerySchema, {
+function verifyPaymentAccessQuery(c: Context<AppEnv>) {
+  return verifyPaymentAccess(c, {
     orderNumber: c.req.query("orderNumber"),
     accessToken: c.req.query("accessToken"),
   });
+}
+
+async function verifyPaymentAccess(c: Context<AppEnv>, input: unknown) {
+  const parsed = v.safeParse(paymentInstructionsQuerySchema, input);
   if (!parsed.success) {
     return { ok: false as const, response: jsonError(c, 400, "Invalid payment access") };
   }
@@ -874,6 +872,31 @@ async function verifyPaymentAccessQuery(c: Context<AppEnv>) {
     return { ok: false as const, response: jsonError(c, 404, "Order not found") };
   }
   return { ok: true as const, orderNumber: parsed.output.orderNumber };
+}
+
+/** Shopper-safe payment page payload; bank details stay hidden until BankHub is initialized. */
+function buildPaymentInstructionsResponse(order: typeof orders.$inferSelect, now = new Date()) {
+  const payment = serializeShopperPayment(order);
+  const retryAvailableAt =
+    order.bankhubStatus !== "initialized" && order.bankhubNextAttemptAt && order.bankhubNextAttemptAt > now
+      ? order.bankhubNextAttemptAt.toISOString()
+      : null;
+  return {
+    order: {
+      orderNumber: order.orderNumber,
+      totalAmount: order.totalAmount,
+      paidAmount: order.paidAmount,
+      currencyCode: order.currencyCode,
+      paymentMethod: order.paymentMethod,
+      paymentStatus: order.paymentStatus,
+      createdAt: order.createdAt.toISOString(),
+      bankhubStatus: payment.bankhubStatus,
+      paymentDescription: payment.paymentDescription,
+      vietQrUrl: payment.vietQrUrl,
+      retryAvailableAt,
+    },
+    bank: payment.bank,
+  };
 }
 
 export const storefrontOrdersRoute = new Hono<AppEnv>()
@@ -1023,42 +1046,26 @@ export const storefrontOrdersRoute = new Hono<AppEnv>()
     const access = await verifyPaymentAccessQuery(c);
     if (!access.ok) return access.response;
 
-    const db = getDb(c.env);
-    let [order] = await db
+    // Read-only: a failed BankHub init is retried only through POST /payment-instructions/retry.
+    const [order] = await getDb(c.env)
       .select()
       .from(orders)
       .where(eq(orders.orderNumber, access.orderNumber))
       .limit(1);
     if (!order) return jsonError(c, 404, "Payment instructions not found");
 
-    // Lazy retry: a failed / not-yet-configured BankHub init is attempted once per request.
-    if (
-      order.paymentMethod === "bank_transfer" &&
-      order.paymentStatus === "pending" &&
-      order.bankhubStatus !== "initialized"
-    ) {
-      order = await initializeBankhubForOrder(db, c.env, order, undefined, "payment_instructions");
-    }
+    return c.json(buildPaymentInstructionsResponse(order), 200);
+  })
+  .post("/payment-instructions/retry", async (c) => {
+    const body = await c.req.json().catch(() => null);
+    const access = await verifyPaymentAccess(c, body);
+    if (!access.ok) return access.response;
 
-    const payment = serializeShopperPayment(order);
-    return c.json(
-      {
-        order: {
-          orderNumber: order.orderNumber,
-          totalAmount: order.totalAmount,
-          paidAmount: order.paidAmount,
-          currencyCode: order.currencyCode,
-          paymentMethod: order.paymentMethod,
-          paymentStatus: order.paymentStatus,
-          createdAt: order.createdAt.toISOString(),
-          bankhubStatus: payment.bankhubStatus,
-          paymentDescription: payment.paymentDescription,
-          vietQrUrl: payment.vietQrUrl,
-        },
-        bank: payment.bank,
-      },
-      200,
-    );
+    const result = await retryBankhubInitialization(getDb(c.env), c.env, access.orderNumber);
+    if (result.status === "not_found") return jsonError(c, 404, "Payment instructions not found");
+    if (result.status === "not_awaiting_payment") return jsonError(c, 409, "Order is not awaiting payment");
+
+    return c.json(buildPaymentInstructionsResponse(result.order), 200);
   })
   .get("/payment-status", async (c) => {
     const access = await verifyPaymentAccessQuery(c);
@@ -1253,11 +1260,13 @@ export const storefrontOrdersRoute = new Hono<AppEnv>()
           })
         : null;
 
-    let prevalidatedMisaCustomerCode: string | undefined;
-    let omitMisaCustomerForDuplicateVatTaxCode = false;
-    if (isMisaConfigured(c.env) && input.vat?.taxId) {
+    // VAT details MISA rejects must be fixed by the shopper, so they are checked before the order
+    // exists. A tax code already owned by another MISA Customer is not the shopper's error: the
+    // background SaleOrder sync handles it.
+    const misaConfigured = isMisaConfigured(c.env);
+    if (misaConfigured && input.vat?.taxId) {
       try {
-        const customer = await validateMisaCheckoutCustomer(c.env, {
+        await validateMisaCheckoutCustomer(c.env, {
           order: {
             customerName: input.customer.name,
             customerPhone: normalizedCustomerPhone,
@@ -1267,14 +1276,7 @@ export const storefrontOrdersRoute = new Hono<AppEnv>()
             vatDetailsJson: JSON.stringify(input.vat),
           },
         });
-        prevalidatedMisaCustomerCode = customer.customerCode;
       } catch (error) {
-        if (
-          error instanceof MisaRequestError &&
-          isDuplicateMisaTaxCode(error)
-        ) {
-          omitMisaCustomerForDuplicateVatTaxCode = true;
-        }
         if (
           error instanceof MisaRequestError &&
           error.resource === "/Customers" &&
@@ -1318,6 +1320,8 @@ export const storefrontOrdersRoute = new Hono<AppEnv>()
             quoteSnapshotJson: JSON.stringify(buildQuoteSnapshot(quoted, selection)),
             currencyCode: "VND",
             itemCount,
+            // Queues the MISA SaleOrder sync (outbox); null leaves it unqueued when MISA is off.
+            misaNextAttemptAt: misaConfigured ? new Date(now) : null,
             createdAt: new Date(now),
             updatedAt: new Date(now),
           })
@@ -1419,7 +1423,7 @@ export const storefrontOrdersRoute = new Hono<AppEnv>()
         await initializeBankhubForOrderId(db, c.env, insertedOrder.id);
       } catch (error) {
         // BankHub must never block checkout; payment-instructions retries lazily.
-bankhubLogger.error({
+        bankhubLogger.error({
           event: "bankhub.init.unexpected_error",
           orderId: insertedOrder.id,
           message: error instanceof Error ? error.message : "Unknown error",
@@ -1427,39 +1431,14 @@ bankhubLogger.error({
       }
     }
 
-    if (isMisaConfigured(c.env)) {
-      try {
-        const synced = await syncMisaOrder(
-          c.env,
-          insertedOrder.id,
-          prevalidatedMisaCustomerCode,
-          omitMisaCustomerForDuplicateVatTaxCode,
-        );
-        await db
-          .update(orders)
-          .set({
-            misaSyncStatus: "synced",
-            misaSaleOrderId: synced.saleOrderId,
-            misaSaleOrderNo: synced.saleOrderNumber,
-            misaLastError: null,
-            misaAttemptCount: 1,
-            misaSyncedAt: new Date(),
-          })
-          .where(eq(orders.id, insertedOrder.id));
-      } catch (error) {
-        await db
-          .update(orders)
-          .set({
-            misaSyncStatus: "failed",
-            misaLastError:
-              error instanceof Error
-                ? error.message
-                : "MISA order synchronization failed",
-            misaAttemptCount: 1,
-            misaNextAttemptAt: nextMisaRetryAt(1),
-          })
-          .where(eq(orders.id, insertedOrder.id));
-      }
+    // MISA SaleOrder sync runs off the request; the scheduled sweep retries it on failure.
+    if (misaConfigured) {
+      void syncQueuedMisaOrder(c.env, insertedOrder.id).catch((error) =>
+        console.error("MISA order sync after checkout failed", {
+          orderId: insertedOrder.id,
+          message: error instanceof Error ? error.message : String(error),
+        }),
+      );
     }
 
     const checkoutAccess = await createCheckoutAccessToken(c.env, orderNumber);

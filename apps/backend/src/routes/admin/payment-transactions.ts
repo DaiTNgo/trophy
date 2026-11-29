@@ -7,7 +7,7 @@ import {
   listUnmatchedPaymentTransactions,
 } from "../../lib/bankhub-payments";
 import type { AppEnv } from "../../lib/env";
-import { processMisaPaymentSyncs } from "../../lib/misa-payment-sync";
+import { pushMisaPaymentsForOrders } from "../../lib/misa-payment-sync";
 import { parseParams } from "../../lib/validation";
 
 const listQuerySchema = v.object({
@@ -75,9 +75,9 @@ export const adminPaymentTransactionsRoute = new Hono<AppEnv>()
       return c.json({ error: failure.error }, failure.status);
     }
 
-    // The credited amount is now due for the MISA payment push; never fail the assignment over it.
+    // Push this order's newly credited amount to MISA; never fail the assignment over it.
     try {
-      await processMisaPaymentSyncs(c.env);
+      await pushMisaPaymentsForOrders(c.env, [result.order.id]);
     } catch (error) {
       console.error("MISA payment push after assignment failed", error);
     }

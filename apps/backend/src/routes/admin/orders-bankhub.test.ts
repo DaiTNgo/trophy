@@ -53,6 +53,7 @@ const orderRow = {
   bankhubStatus: "initialized",
   bankhubLastError: null,
   bankhubInitializedAt: new Date("2026-11-11T01:00:00.000Z"),
+  bankhubNextAttemptAt: null,
   paymentDescription: "DH123",
   vietQrUrl: "https://qr.test/123.png",
   bankhubBankJson: JSON.stringify({ bankCode: "VCB", bankName: "Vietcombank", bankAccountNumber: "9987996745", bankAccountName: "CTCP PHUNG THI", branchName: null, bankLogoUrl: null }),

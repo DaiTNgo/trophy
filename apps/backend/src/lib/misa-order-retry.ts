@@ -1,8 +1,9 @@
-import { and, eq, isNull, lt, lte, or } from "drizzle-orm";
+import { and, eq, isNull, lt, lte, or, type SQL } from "drizzle-orm";
 import { getDb } from "../db/client";
 import { orders } from "../db/schema";
 import type { AppBindings } from "./env";
 import { isMisaConfigured, syncMisaOrder } from "./misa";
+import { pushMisaPaymentsForOrders } from "./misa-payment-sync";
 import { OUTBOX_BATCH_SIZE, outboxRetryAt } from "./outbox-schedule";
 
 /** After this many failed attempts an order stays `failed` until an admin retries it by hand. */
@@ -14,55 +15,102 @@ export function nextMisaRetryAt(attempts: number) {
   return new Date(outboxRetryAt(attempts));
 }
 
-/** Retries orders whose MISA synchronization failed, with exponential backoff. */
+/**
+ * Orders waiting for their MISA SaleOrder: queued by checkout (`pending` with a scheduled attempt)
+ * or failed earlier, under the attempt limit, whose scheduled attempt has come.
+ * A `pending` order without a schedule was never queued (MISA was not configured) and is left alone.
+ */
+function dueOrderSync(now = new Date()) {
+  return and(
+    lt(orders.misaAttemptCount, MISA_MAX_AUTO_ATTEMPTS),
+    or(
+      and(
+        eq(orders.misaSyncStatus, "failed"),
+        or(isNull(orders.misaNextAttemptAt), lte(orders.misaNextAttemptAt, now)),
+      ),
+      and(eq(orders.misaSyncStatus, "pending"), lte(orders.misaNextAttemptAt, now)),
+    ),
+  );
+}
+
+export type MisaOrderSyncResult = { ok: true } | { ok: false; message: string };
+
+/**
+ * Creates (or finds) the order's MISA SaleOrder and records the outcome on the order: the link on
+ * success, the error plus the next retry time on failure. The single place that writes a sync result.
+ * On success, a payment received while the order was missing from MISA is reported right away.
+ */
+export async function runMisaOrderSync(
+  env: AppBindings,
+  orderId: number,
+  attempts: number,
+): Promise<MisaOrderSyncResult> {
+  const db = getDb(env);
+  try {
+    const synced = await syncMisaOrder(env, orderId);
+    await db
+      .update(orders)
+      .set({
+        misaSyncStatus: "synced",
+        misaSaleOrderId: synced.saleOrderId,
+        misaSaleOrderNo: synced.saleOrderNumber,
+        misaLastError: null,
+        misaAttemptCount: attempts,
+        misaSyncedAt: new Date(),
+        misaNextAttemptAt: null,
+      })
+      .where(eq(orders.id, orderId));
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "MISA order synchronization failed";
+    await db
+      .update(orders)
+      .set({
+        misaSyncStatus: "failed",
+        misaLastError: message,
+        misaAttemptCount: attempts,
+        misaNextAttemptAt: nextMisaRetryAt(attempts),
+      })
+      .where(eq(orders.id, orderId));
+    return { ok: false, message };
+  }
+
+  await pushMisaPaymentsForOrders(env, [orderId]).catch((error) =>
+    console.error("MISA payment push after order sync failed", { orderId, error }),
+  );
+  return { ok: true };
+}
+
+/** Claims the order by pushing its next attempt out (so overlapping runs skip it), then syncs it. */
+async function claimAndSync(env: AppBindings, orderId: number, due: SQL | undefined) {
+  const [claimed] = await getDb(env)
+    .update(orders)
+    .set({ misaNextAttemptAt: new Date(Date.now() + CLAIM_LEASE_MS) })
+    .where(and(eq(orders.id, orderId), due))
+    .returning({ attempts: orders.misaAttemptCount });
+  if (!claimed) return;
+  await runMisaOrderSync(env, orderId, claimed.attempts + 1);
+}
+
+/**
+ * Syncs a just-created order to MISA right away, off the checkout request. If this attempt is lost
+ * (restart, MISA down), the order is still due and the scheduled sweep picks it up.
+ */
+export async function syncQueuedMisaOrder(env: AppBindings, orderId: number) {
+  if (!isMisaConfigured(env)) return;
+  await claimAndSync(env, orderId, dueOrderSync());
+}
+
+/** Scheduled sweep: syncs queued and failed orders, with exponential backoff between attempts. */
 export async function processMisaOrderRetries(env: AppBindings) {
   if (!isMisaConfigured(env)) return;
-  const db = getDb(env);
-  const due = and(
-    eq(orders.misaSyncStatus, "failed"),
-    lt(orders.misaAttemptCount, MISA_MAX_AUTO_ATTEMPTS),
-    or(isNull(orders.misaNextAttemptAt), lte(orders.misaNextAttemptAt, new Date())),
-  );
-  const candidates = await db
+  const due = dueOrderSync();
+  const candidates = await getDb(env)
     .select({ id: orders.id })
     .from(orders)
     .where(due)
     .limit(OUTBOX_BATCH_SIZE);
 
   for (const { id } of candidates) {
-    // Claim by pushing the next attempt out, so overlapping runs or replicas skip this order.
-    const [claimed] = await db
-      .update(orders)
-      .set({ misaNextAttemptAt: new Date(Date.now() + CLAIM_LEASE_MS) })
-      .where(and(eq(orders.id, id), due))
-      .returning({ id: orders.id, attempts: orders.misaAttemptCount });
-    if (!claimed) continue;
-
-    const attempts = claimed.attempts + 1;
-    try {
-      const synced = await syncMisaOrder(env, id);
-      await db
-        .update(orders)
-        .set({
-          misaSyncStatus: "synced",
-          misaSaleOrderId: synced.saleOrderId,
-          misaSaleOrderNo: synced.saleOrderNumber,
-          misaLastError: null,
-          misaAttemptCount: attempts,
-          misaSyncedAt: new Date(),
-          misaNextAttemptAt: null,
-        })
-        .where(eq(orders.id, id));
-    } catch (error) {
-      await db
-        .update(orders)
-        .set({
-          misaSyncStatus: "failed",
-          misaLastError: error instanceof Error ? error.message : "MISA order synchronization failed",
-          misaAttemptCount: attempts,
-          misaNextAttemptAt: nextMisaRetryAt(attempts),
-        })
-        .where(eq(orders.id, id));
-    }
+    await claimAndSync(env, id, due);
   }
 }
