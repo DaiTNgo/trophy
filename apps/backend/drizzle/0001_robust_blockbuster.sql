@@ -1,0 +1,1 @@
+ALTER TABLE "orders" ADD COLUMN "bankhub_next_attempt_at" timestamp with time zone;
