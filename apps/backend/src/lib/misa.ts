@@ -606,8 +606,8 @@ export function resolveMisaPayStatus(paidAmount: number, totalAmount: number): M
 }
 
 /**
- * Pushes the amount received to an existing MISA SaleOrder (`PUT /SaleOrders`, only `id` plus the
- * changed fields). `balance_receipt_amount` is computed by MISA, so it is not sent.
+ * Pushes the amount received to an existing MISA SaleOrder (`PUT /SaleOrders`, `id` + the required
+ * `form_layout` plus the changed fields). `balance_receipt_amount` is computed by MISA, so it is not sent.
  */
 export async function updateMisaSaleOrderPayment(
   bindings: AppBindings,
@@ -619,6 +619,7 @@ export async function updateMisaSaleOrderPayment(
     body: JSON.stringify([
       {
         id: input.saleOrderId,
+        form_layout: "Mẫu tiêu chuẩn",
         pay_status: payStatus,
         total_receipted_amount: input.paidAmount,
         ...(payStatus === "Đã thanh toán" && input.paidAt

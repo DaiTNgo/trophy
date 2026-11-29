@@ -6,7 +6,7 @@
     "./client": "./src/client.ts"
   },
   "scripts": {
-    "dev": "vpx --watch src/index.ts",
+    "dev": "vpx --watch --env-file=.env.development src/index.ts",
     "build": "vp build",
     "check": "tsc --noEmit",
     "test": "vp test run --config vitest.config.ts",

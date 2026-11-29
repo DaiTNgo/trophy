@@ -1411,6 +1411,7 @@ describe("MISA payment status", () => {
     const [body] = JSON.parse(String(init.body));
     expect(body).toMatchObject({
       id: "555",
+      form_layout: "Mẫu tiêu chuẩn",
       pay_status: "Đã thanh toán",
       total_receipted_amount: 907_200,
     });
@@ -1426,6 +1427,11 @@ describe("MISA payment status", () => {
     await updateMisaSaleOrderPayment(bindings, { saleOrderId: "555", paidAmount: 100, totalAmount: 1000, paidAt: null });
 
     const [body] = JSON.parse(String((fetchMock.mock.calls[1]?.[1] as RequestInit).body));
-    expect(body).toEqual({ id: "555", pay_status: "Đã thanh toán một phần", total_receipted_amount: 100 });
+    expect(body).toEqual({
+      id: "555",
+      form_layout: "Mẫu tiêu chuẩn",
+      pay_status: "Đã thanh toán một phần",
+      total_receipted_amount: 100,
+    });
   });
 });
