@@ -1,0 +1,13 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1795957380699,
+      "tag": "0000_careful_roland_deschain",
+      "breakpoints": true
+    }
+  ]
+}
