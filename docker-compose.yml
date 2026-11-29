@@ -189,6 +189,8 @@ services:
     image: nginx:alpine
     container_name: trophy_gateway
     restart: unless-stopped
+    # Reload every 6h so certificates renewed by the certbot service are picked up without a restart.
+    command: /bin/sh -c 'while :; do sleep 6h & wait $${!}; nginx -s reload; done & nginx -g "daemon off;"'
     security_opt:
       - no-new-privileges:true
     ports:

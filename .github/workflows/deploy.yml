@@ -138,8 +138,8 @@ jobs:
           username: ${{ secrets.VPS_USERNAME }}
           port: 24700
           key: ${{ secrets.VPS_SSH_KEY }}
-          source: "docker-compose.yml"
-          target: "/opt/trophy" # Thư mục chứa app trên VPS
+          source: "docker-compose.yml,docker/nginx/nginx.conf"
+          target: "/opt/trophy" # Thư mục chứa app trên VPS (giữ nguyên cấu trúc docker/nginx/)
 
       - name: Execute deployment commands via SSH
         uses: appleboy/ssh-action@v1.0.3
@@ -157,6 +157,9 @@ jobs:
 
             # Tạo file .env cho Docker runtime
             cat <<EOT > /opt/trophy/.env
+            POSTGRES_USER=${{ secrets.POSTGRES_USER }}
+            POSTGRES_PASSWORD=${{ secrets.POSTGRES_PASSWORD }}
+            POSTGRES_DB=${{ secrets.POSTGRES_DB }}
             ADMIN_APP_ORIGIN=${{ secrets.ADMIN_APP_ORIGIN }}
             STOREFRONT_APP_ORIGIN=${{ secrets.STOREFRONT_APP_ORIGIN }}
             BACKEND_PUBLIC_URL=${{ secrets.BACKEND_PUBLIC_URL }}
@@ -182,7 +185,7 @@ jobs:
             echo "${{ secrets.CR_PAT }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
 
             # Cấp quyền cho thư mục Bind Mount để NodeJS (user 1000) có quyền ghi file
-            mkdir -p /opt/trophy/storage /opt/trophy/logs/backend
+            mkdir -p /opt/trophy/storage /opt/trophy/logs/backend /opt/trophy/certbot/conf /opt/trophy/certbot/www
             sudo chown -R 1000:1000 /opt/trophy/storage /opt/trophy/logs
 
             # 1. Pull các image mới nhất về (mà không cần build)
@@ -193,11 +196,11 @@ jobs:
               -e IMAGE_BACKEND=$IMAGE_BACKEND \
               backend node dist/backend/migrate.js
 
-            # 3. Khởi động lại các container (Docker sẽ tự swap container cũ/mới mượt mà)
-            IMAGE_BACKEND=$IMAGE_BACKEND \
-            IMAGE_STOREFRONT=$IMAGE_STOREFRONT \
-            IMAGE_ADMIN=$IMAGE_ADMIN \
-            docker compose up -d backend storefront admin
+            # 3. Khởi động cả stack (db, app, gateway, certbot); chỉ container có thay đổi mới bị tạo lại
+            docker compose up -d
+
+            # 3b. Restart gateway để nạp nginx.conf mới vừa copy lên
+            docker compose restart gateway
 
             # 4. Dọn dẹp các image cũ để giải phóng ổ cứng VPS
             docker image prune -af
