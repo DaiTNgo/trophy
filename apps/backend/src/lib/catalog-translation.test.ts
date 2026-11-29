@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { isValidLocale } from "./locale";
 import { hydrateTranslations, loadTranslationsForOwner, upsertTranslations } from "./catalog-translation";
 

@@ -1,4 +1,5 @@
 import { ChevronDown, ChevronUp, ShoppingCart } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import type { CartLine } from "../../lib/cart";
 import { getLocalized } from "../../lib/translation";
 import { formatCurrency } from "../../lib/utils";
@@ -7,7 +8,8 @@ export type CheckoutLocale = "vi" | "en";
 export type CheckoutItem = {
   line: CartLine;
   valid: boolean;
-  priceAmount: number | null;
+  /** Unit price from the server-side quote; null until a quote with a production time exists. */
+  unitPriceAmount: number | null;
   title: string;
   variantTitle: string;
   thumbnail: string | null;
@@ -46,9 +48,11 @@ function OrderSummaryItem({
           <h4 className="text-[14px] font-semibold uppercase leading-tight tracking-[0.06em] text-brand-strong">
             {getLocalized(item.title, locale)}
           </h4>
-          <p className="whitespace-nowrap font-heading text-[20px] uppercase leading-none text-text-base">
-            {formatCurrency(item.priceAmount)}
-          </p>
+          {item.unitPriceAmount !== null ? (
+            <p className="whitespace-nowrap font-heading text-[20px] uppercase leading-none text-text-base">
+              {formatCurrency(item.unitPriceAmount * item.line.quantity)}
+            </p>
+          ) : null}
         </div>
         <div className="mt-1 flex flex-col gap-0.5 text-[13px] text-text-muted">
           {item.variantTitle && item.variantTitle !== "Default Title" ? (
@@ -72,37 +76,55 @@ function OrderSummaryItem({
   );
 }
 
+export type CheckoutTotals = {
+  subtotalAmount: number;
+  vatAmount: number;
+  totalAmount: number;
+};
+
 function OrderTotals({
   itemCount,
-  subtotal,
+  totals,
+  loading,
 }: {
   itemCount: number;
-  subtotal: number;
+  totals: CheckoutTotals | null;
+  loading: boolean;
 }) {
+  const { t } = useTranslation("checkout");
+  if (!totals) {
+    return (
+      <p className="text-[14px] text-text-muted">
+        {loading ? t("summary.quote_loading") : t("summary.price_pending")}
+      </p>
+    );
+  }
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between text-[14px]">
-        <span className="text-text-base">Subtotal · {itemCount} items</span>
+        <span className="text-text-base">{t("summary.subtotal", { count: itemCount })}</span>
         <span className="font-medium text-text-base">
-          {formatCurrency(subtotal)}
+          {formatCurrency(totals.subtotalAmount)}
         </span>
       </div>
       <div className="flex items-center justify-between text-[14px]">
-        <span className="text-text-base">Shipping</span>
-        <span className="text-text-muted">Miễn phí</span>
+        <span className="text-text-base">{t("summary.vat")}</span>
+        <span className="font-medium text-text-base">{formatCurrency(totals.vatAmount)}</span>
       </div>
       <div className="flex items-center justify-between pt-2">
         <span className="font-heading text-[28px] uppercase leading-none tracking-[0.03em] text-brand-strong">
-          Total
+          {t("summary.total")}
         </span>
         <span className="font-heading text-[28px] uppercase leading-none tracking-[0.03em] text-text-base">
           <span className="mr-2 text-sm font-normal text-text-muted">VND</span>
-          {formatCurrency(subtotal)}
+          {formatCurrency(totals.totalAmount)}
         </span>
       </div>
     </div>
   );
 }
+
+const totalQuantity = (items: CheckoutItem[]) => items.reduce((sum, item) => sum + item.line.quantity, 0);
 
 function SummaryItems({
   items,
@@ -124,17 +146,20 @@ export function MobileOrderSummary({
   isOpen,
   onToggle,
   items,
-  subtotal,
+  totals,
+  loading,
   locale,
 }: {
   isOpen: boolean;
   onToggle: () => void;
   items: CheckoutItem[];
-  subtotal: number;
+  totals: CheckoutTotals | null;
+  loading: boolean;
   locale: CheckoutLocale;
 }) {
+  const { t } = useTranslation("checkout");
   return (
-    <div className="border-y border-[#DEDEDE] bg-[#F5F5F5] px-4 py-4 sm:px-6 lg:hidden">
+    <div className="border-y-2 border-primary/20 bg-[#F5F5F5] px-4 py-4 sm:px-6 lg:hidden">
       <button
         type="button"
         onClick={onToggle}
@@ -142,21 +167,23 @@ export function MobileOrderSummary({
       >
         <span className="flex items-center gap-2 font-medium">
           <ShoppingCart className="text-xl" />
-          {isOpen ? "Ẩn tóm tắt đơn hàng" : "Hiển thị tóm tắt đơn hàng"}
+          {isOpen ? t("summary.hide") : t("summary.show")}
           {isOpen ? (
             <ChevronUp className="text-xl" />
           ) : (
             <ChevronDown className="text-xl" />
           )}
         </span>
-        <span className="font-heading text-[24px] uppercase leading-none tracking-[0.02em] text-text-base">
-          {formatCurrency(subtotal)}
-        </span>
+        {totals ? (
+          <span className="font-heading text-[24px] uppercase leading-none tracking-[0.02em] text-text-base">
+            {formatCurrency(totals.totalAmount)}
+          </span>
+        ) : null}
       </button>
       <div className={`mt-6 space-y-6 ${isOpen ? "block" : "hidden"}`}>
         <SummaryItems items={items} locale={locale} />
         <div className="border-t border-[#DEDEDE] pt-4">
-          <OrderTotals itemCount={items.length} subtotal={subtotal} />
+          <OrderTotals itemCount={totalQuantity(items)} totals={totals} loading={loading} />
         </div>
       </div>
     </div>
@@ -165,11 +192,13 @@ export function MobileOrderSummary({
 
 export function DesktopOrderSummary({
   items,
-  subtotal,
+  totals,
+  loading,
   locale,
 }: {
   items: CheckoutItem[];
-  subtotal: number;
+  totals: CheckoutTotals | null;
+  loading: boolean;
   locale: CheckoutLocale;
 }) {
   return (
@@ -179,7 +208,7 @@ export function DesktopOrderSummary({
           <SummaryItems items={items} locale={locale} />
         </div>
         <div className="mt-6 flex-none border-t border-[#DEDEDE] pt-6">
-          <OrderTotals itemCount={items.length} subtotal={subtotal} />
+          <OrderTotals itemCount={totalQuantity(items)} totals={totals} loading={loading} />
         </div>
       </div>
     </div>

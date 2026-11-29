@@ -1,11 +1,14 @@
 import { localizedNullableText, localizedString } from '../../lib/locale'
 import * as v from 'valibot'
+import { VAT_RATES } from '../../lib/vat-rate'
 
 const trimmedString = (min = 1, max = 255) =>
   v.pipe(v.string(), v.trim(), v.minLength(min), v.maxLength(max))
 
 const nullableText = (max = 65535) =>
   v.optional(v.nullable(v.pipe(v.string(), v.trim(), v.maxLength(max), v.transform((value) => value.length === 0 ? null : value))))
+
+export const vatRateSchema = v.optional(v.nullable(v.picklist(VAT_RATES)))
 
 const optionalHandle = v.optional(v.nullable(v.pipe(v.string(), v.trim(), v.maxLength(255), v.transform((value) => value.length === 0 ? null : value))))
 const positiveIntParam = v.pipe(v.string(), v.transform(Number), v.number(), v.integer(), v.minValue(1))
@@ -115,8 +118,8 @@ const assetIdSchema = v.pipe(v.string(), v.uuid())
 // Multipart field names are client-local correlation tokens, not persisted asset IDs.
 const mediaIdSchema = v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(120), v.regex(/^[A-Za-z0-9_-]+$/))
 const localizedVariantTitleSchema = v.union([trimmedString(1, 200), localizedString(1, 200)])
-export const variantDetailSchema = v.object({ title: localizedVariantTitleSchema, sku: nullableText(120), optionValueIds: v.optional(v.array(v.pipe(v.number(), v.integer(), v.minValue(1)))), attributes: v.optional(variantAttributesSchema) })
-export const atomicVariantCreateSchema = v.object({ title: localizedVariantTitleSchema, sku: nullableText(120), priceAmount: v.optional(v.nullable(v.pipe(v.number(), v.integer(), v.minValue(0)))), referencePriceAmount: v.optional(v.nullable(v.pipe(v.number(), v.integer(), v.minValue(0)))), optionValueIds: v.optional(v.array(v.pipe(v.number(), v.integer(), v.minValue(1)))), attributes: v.optional(variantAttributesSchema), galleryMedia: v.array(v.object({ mediaId: mediaIdSchema, widthPx: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))), heightPx: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))) })), customizationMedia: v.optional(v.nullable(v.object({ mediaId: mediaIdSchema, widthPx: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))), heightPx: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))) }))) })
+export const variantDetailSchema = v.object({ title: localizedVariantTitleSchema, sku: nullableText(120), vatRate: vatRateSchema, optionValueIds: v.optional(v.array(v.pipe(v.number(), v.integer(), v.minValue(1)))), attributes: v.optional(variantAttributesSchema) })
+export const atomicVariantCreateSchema = v.object({ title: localizedVariantTitleSchema, sku: nullableText(120), vatRate: vatRateSchema, priceAmount: v.optional(v.nullable(v.pipe(v.number(), v.integer(), v.minValue(0)))), referencePriceAmount: v.optional(v.nullable(v.pipe(v.number(), v.integer(), v.minValue(0)))), optionValueIds: v.optional(v.array(v.pipe(v.number(), v.integer(), v.minValue(1)))), attributes: v.optional(variantAttributesSchema), galleryMedia: v.array(v.object({ mediaId: mediaIdSchema, widthPx: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))), heightPx: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))) })), customizationMedia: v.optional(v.nullable(v.object({ mediaId: mediaIdSchema, widthPx: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))), heightPx: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))) }))) })
 export const priceUpdateSchema = v.object({ items: v.pipe(v.array(v.object({ id: v.pipe(v.number(), v.integer(), v.minValue(1)), priceAmount: v.nullable(v.pipe(v.number(), v.integer(), v.minValue(0))), referencePriceAmount: v.optional(v.nullable(v.pipe(v.number(), v.integer(), v.minValue(0)))) })), v.minLength(1)) })
 export const variantMediaSchema = v.object({ items: v.array(v.object({ assetId: assetIdSchema })) })
 export const variantCustomizationMediaSchema = v.object({ assetId: assetIdSchema })
@@ -151,6 +154,6 @@ export const fullCreateProductSchema = v.object({
       swatchAssetId: optionSwatchAssetIdSchema,
     })), v.check((values) => new Set(values.map((value) => (typeof value.value === 'string' ? value.value : value.value.vi).toLowerCase())).size === values.length, 'Option values must be unique within the same option'))
   })),
-  variants: v.array(v.object({ title: localizedVariantTitleSchema, sku: nullableText(120), priceAmount: v.optional(v.nullable(v.pipe(v.number(), v.integer(), v.minValue(0)))), referencePriceAmount: v.optional(v.nullable(v.pipe(v.number(), v.integer(), v.minValue(0)))), isDefault: v.optional(v.boolean()), attributes: v.optional(variantAttributesSchema), optionValues: v.optional(v.array(v.object({ optionTitle: trimmedString(1, 120), value: trimmedString(1, 120) }))), media: v.array(v.object({ mediaId: mediaIdSchema, widthPx: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))), heightPx: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))) })), customizationMedia: v.optional(v.nullable(v.object({ mediaId: mediaIdSchema, widthPx: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))), heightPx: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))) }))) })),
+  variants: v.array(v.object({ title: localizedVariantTitleSchema, sku: nullableText(120), vatRate: vatRateSchema, priceAmount: v.optional(v.nullable(v.pipe(v.number(), v.integer(), v.minValue(0)))), referencePriceAmount: v.optional(v.nullable(v.pipe(v.number(), v.integer(), v.minValue(0)))), isDefault: v.optional(v.boolean()), attributes: v.optional(variantAttributesSchema), optionValues: v.optional(v.array(v.object({ optionTitle: trimmedString(1, 120), value: trimmedString(1, 120) }))), media: v.array(v.object({ mediaId: mediaIdSchema, widthPx: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))), heightPx: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))) })), customizationMedia: v.optional(v.nullable(v.object({ mediaId: mediaIdSchema, widthPx: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))), heightPx: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))) }))) })),
   customization: v.optional(v.nullable(fullCreateCustomizationSchema))
 })

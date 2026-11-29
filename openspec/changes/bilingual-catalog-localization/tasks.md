@@ -28,7 +28,7 @@
 - [x] 4.3 Migrate create product option titles to localized controls and option value rows/badges to inline Vietnamese/English editing.
 - [x] 4.4 Migrate product detail overview/options/attributes/customization sections to read and write localized values.
 - [x] 4.5 Migrate category and collection create/detail modals/pages to localized controls for shopper-facing fields.
-- [x] 4.6 Ensure SKU, inventory, VND prices, handles, media, variant identity, and customization geometry remain single canonical controls.
+- [x] 4.6 Ensure SKU, VND prices, handles, media, variant identity, and customization geometry remain single canonical controls.
 
 ## 5. Storefront Localization
 

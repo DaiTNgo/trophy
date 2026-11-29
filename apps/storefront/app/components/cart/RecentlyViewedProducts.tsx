@@ -28,6 +28,7 @@ export function RecentlyViewedProducts({ items }: RecentlyViewedProductsProps) {
           hoverImage={item.hoverImage}
           imageAlt={item.title}
           priceAmount={item.priceAmount}
+          purchasable={item.purchasable}
           variant="listing"
           from="home"
         />

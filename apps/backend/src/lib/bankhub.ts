@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { AppBindings } from "./env";
+import { fetchWithRetry } from "./http-retry";
 import { logger } from "./logger";
 
 /**
@@ -183,7 +184,8 @@ async function loggedFetch(
   const startedAt = Date.now();
   let response: Response;
   try {
-    response = await fetch(url, init);
+    // Token request is safe to repeat; transaction creation (POST) is not retried.
+    response = await fetchWithRetry(url, init, { retryUnsafe: resource === "token" });
   } catch (error) {
     bankhubLogger.error({
       event: "bankhub.http",

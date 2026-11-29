@@ -14,8 +14,12 @@ import { logsRoute } from "./routes/logs";
 import { webhooksRoute } from "./routes/webhooks";
 import { logger } from "./lib/logger";
 import { logger as honoPino } from "hono-pino";
+import { requestId } from "hono/request-id";
 
 const app = new Hono<AppEnv>();
+
+// Sets c.var.requestId and the X-Request-Id response header; hono-pino adds it as reqId.
+app.use("*", requestId());
 
 app.use(
   "*",
@@ -51,6 +55,7 @@ app.onError((err, c) => {
   logger.error(
     {
       event: "unhandled.error",
+      reqId: c.get("requestId"),
       path: c.req.path,
       method: c.req.method,
       message: err.message,

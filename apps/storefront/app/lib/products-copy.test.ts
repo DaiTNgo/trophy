@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import viProducts from "../locales/vi/products.json";
 import enProducts from "../locales/en/products.json";
 

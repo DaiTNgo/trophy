@@ -10,7 +10,7 @@ The admin needs a create product experience that matches Medusa's information ar
 - Define the purpose of each tab and the expected footer actions across the workflow.
 - Specify the variant-enabled UX in `Details`, including the product-options authoring model with option titles and multiple values.
 - Keep project-specific descriptive `attributes` in `Details`.
-- Specify the `Variants` tab as the place where admins edit variant rows and commercial data such as SKU, inventory quantity, optional backorder behavior, and prices.
+- Specify the `Variants` tab as the place where admins edit variant rows and commercial data such as SKU and prices. Trophy does not track inventory or backorders.
 - Extend the `Variants` tab contract so each variant can manage its own uploaded media assets for shopper preview and variant disambiguation.
 - Clarify draft and publish validation rules for default-variant and variant-enabled products.
 - Keep the create contract mock-first compatible while aligning the shape with the approved Medusa-thin catalog scope.

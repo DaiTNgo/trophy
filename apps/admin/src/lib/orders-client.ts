@@ -47,6 +47,7 @@ export type AdminOrderPayment = {
     branchName: string | null;
     bankLogoUrl: string | null;
   } | null;
+  overpaidAmount: number;
   paidAmount: number;
   paidAt: string | null;
   transactions: AdminPaymentTransaction[];
@@ -97,6 +98,8 @@ export type AdminOrderDetail = {
     saleOrderNo: string | null;
     lastError: string | null;
     attemptCount: number;
+    paymentSyncedAmount?: number;
+    paymentLastError?: string | null;
     syncedAt: string | null;
   };
   payment: AdminOrderPayment;

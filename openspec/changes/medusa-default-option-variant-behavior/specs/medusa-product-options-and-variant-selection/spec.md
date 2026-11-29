@@ -69,7 +69,7 @@ The storefront product detail API SHALL return enough shopper-safe option and va
 
 #### Scenario: Detail includes option values and variant selections
 - **WHEN** a shopper requests a published product detail
-- **THEN** the response includes product options, option values, variants, each variant's selected option values, variant position, variant ID, price amount, inventory quantity, and backorder setting
+- **THEN** the response includes product options, option values, variants, each variant's selected option values, variant position, variant ID, and price amount
 
 #### Scenario: Detail preserves default option data
 - **WHEN** a shopper requests detail for a product with only `Default option` / `Default option value`
@@ -110,23 +110,15 @@ The storefront SHALL move the shopper to the first valid variant when the curren
 - **THEN** the storefront disables purchase and inquiry actions for that product detail state
 
 ### Requirement: Storefront purchase CTA separates selection validity from purchase availability
-The storefront SHALL keep existing variants selectable even when Contact Price, inventory, or backorder state changes the primary call to action.
+The storefront SHALL keep existing variants selectable even when Contact Price changes the primary call to action. Trophy does not track inventory or backorders.
 
 #### Scenario: Contact Price variant remains selectable
 - **WHEN** a selected valid variant has no public price amount
 - **THEN** the storefront keeps the variant selected and shows `Contact for price` as the primary CTA
 
-#### Scenario: Contact Price CTA precedes stock state
-- **WHEN** a selected valid variant has no public price amount and inventory is zero
-- **THEN** the primary CTA is `Contact for price` rather than `Out of stock`
-
-#### Scenario: Out-of-stock priced variant remains selected
-- **WHEN** a selected valid variant has a numeric price, zero inventory, and backorders disabled
-- **THEN** the storefront keeps the option combination selected and shows a disabled `Out of stock` CTA
-
-#### Scenario: Backorder variant remains purchasable
-- **WHEN** a selected valid variant has a numeric price, zero inventory, and backorders enabled
-- **THEN** the storefront keeps the primary CTA as `Add to cart` and may show backorder context separately
+#### Scenario: Priced variant is always purchasable
+- **WHEN** a selected valid variant has a numeric price
+- **THEN** the storefront shows `Add to cart` as the primary CTA, with no stock or backorder state
 
 ### Requirement: Contact Price inquiry captures selected variant context
 The system SHALL start a Contact Price inquiry only when the shopper has a valid selected variant, and SHALL capture the selected product, variant, option snapshot, any entered customization values, and shopper contact details.

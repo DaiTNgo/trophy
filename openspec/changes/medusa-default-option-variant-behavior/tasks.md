@@ -11,11 +11,11 @@
 
 ## 2. Backend Storefront Contracts
 
-- [ ] 2.1 Update storefront product detail response types to include variant inventory quantity, allow-backorder state, position, ID, price amount, option selections, and any validity fields needed by the storefront.
+- [ ] 2.1 Update storefront product detail response types to include variant position, ID, price amount, option selections, and any validity fields needed by the storefront.
 - [ ] 2.2 Ensure storefront product detail keeps already-published products visible even if some variants are unreconciled.
-- [ ] 2.3 Add or update pure helper coverage for valid variant selection, missing option detection, Contact Price selection, out-of-stock purchase availability, and auto-reselection ordering.
+- [ ] 2.3 Add or update pure helper coverage for valid variant selection, missing option detection, Contact Price selection, and auto-reselection ordering.
 - [ ] 2.4 Add admin product route contract tests for default option/value creation, option/value rename, used value deletion, `Missing value`, and publish blocking.
-- [ ] 2.5 Add storefront product route contract tests for default option data, disabled-combination data, Contact Price fields, and inventory/backorder fields.
+- [ ] 2.5 Add storefront product route contract tests for default option data, disabled-combination data, and Contact Price fields.
 
 ## 3. Admin UI
 
@@ -33,8 +33,8 @@
 - [ ] 4.2 Render `Default option` / `Default option value` as real option data while auto-selecting it when it is the only path.
 - [ ] 4.3 Disable only option values that are invalid for the current combination, without globally hiding unavailable values.
 - [ ] 4.4 Auto-reselect the first valid variant on initial load and after any selection change that invalidates the current variant.
-- [ ] 4.5 Keep Contact Price variants selectable and show `Contact for price` as the primary CTA before stock/backorder states.
-- [ ] 4.6 Keep out-of-stock variants selectable; show disabled `Out of stock` for priced variants without backorder and `Add to cart` for priced variants with backorder.
+- [ ] 4.5 Keep Contact Price variants selectable and show `Contact for price` as the primary CTA.
+- [ ] 4.6 Show `Add to cart` for every priced valid variant (no inventory or backorder tracking).
 - [ ] 4.7 Ensure cart add only runs for selected priced variants that are purchasable under the purchase availability rules.
 
 ## 5. Contact Price Inquiry

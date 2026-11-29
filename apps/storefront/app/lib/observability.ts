@@ -1,3 +1,5 @@
+import { retryIdempotentFetch } from "./http-retry";
+
 type LogDetails = Record<string, string | number | boolean | null | undefined>;
 export type BackendFetch = (
   input: RequestInfo | URL,
@@ -119,7 +121,7 @@ export async function fetchBackendWithLog(
   });
 
   try {
-    const response = await backendFetch(input, init);
+    const response = await retryIdempotentFetch(() => backendFetch(input, init), method);
     const details = {
       label,
       method,

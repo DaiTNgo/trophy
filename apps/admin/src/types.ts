@@ -1,3 +1,4 @@
+import type { VatRate } from "./lib/vat-rate";
 export type AuthUser = {
   id: string;
   username?: string | null;
@@ -115,6 +116,7 @@ export type ProductVariant = {
   misaLastError?: string | null;
   price: number;
   referencePrice: number;
+  vatRate?: VatRate | null;
   options: VariantOptionValue[];
   attributes: ProductAttribute[];
   media: ProductVariantMedia[];

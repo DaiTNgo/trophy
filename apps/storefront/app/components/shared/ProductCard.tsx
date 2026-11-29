@@ -17,6 +17,8 @@ interface ProductCardProps {
   title: string;
   price?: string | number | null;
   priceAmount?: number | null;
+  /** False → "Liên hệ"; true with no priceAmount → no price shown. */
+  purchasable?: boolean;
   imageSrc?: string;
   thumbnail?: string | null;
   hoverImage?: string | null;
@@ -64,6 +66,7 @@ export function ProductCard({
   title,
   price,
   priceAmount,
+  purchasable,
   imageSrc,
   thumbnail,
   hoverImage,
@@ -81,7 +84,16 @@ export function ProductCard({
       ? price
       : formatCurrency(Number(price) || 0);
   const imgSrc = imageSrc || thumbnail || "";
-  const isContactPrice = (priceAmount === undefined ? (typeof price === "string" ? false : price === null) : priceAmount === null);
+  const isContactPrice =
+    purchasable !== undefined
+      ? !purchasable
+      : priceAmount === undefined
+        ? typeof price === "string"
+          ? false
+          : price === null
+        : priceAmount === null;
+  // Purchasable without a display price: show neither a price nor "Liên hệ".
+  const hidePrice = purchasable === true && (priceAmount === null || priceAmount === undefined);
 
   const fullStars = Math.floor(rating); // rating UI, commented out
   const hasHalfStar = rating % 1 !== 0; // rating UI, commented out
@@ -136,7 +148,7 @@ export function ProductCard({
               <span className="text-action-support">
                 <Headset className={`inline ${style.icon} align-text-bottom`} /> {t("contact_short", "Liên Hệ")}
               </span>
-            ) : (
+            ) : hidePrice ? null : (
               <>{priceFrom ? `${t("price_from", "Từ")} ` : ""}{displayPrice}</>
             )}
           </span>
@@ -181,7 +193,7 @@ export function ProductCard({
             <span className="text-primary">
               <Headset className="!text-[14px] inline align-text-bottom" /> {t("contact_short", "Liên Hệ")}
             </span>
-          ) : (
+          ) : hidePrice ? null : (
             <>{priceFrom ? `${t("price_from", "Từ")} ` : ""}{displayPrice}</>
           )}
         </span>

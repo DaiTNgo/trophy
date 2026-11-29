@@ -9,6 +9,10 @@ import { resolveLocalizedInput } from "@trophy/customization";
 export type OrderAddressSnapshot = {
   line1: string;
   line2?: string;
+  /** GSO ward code from the active ward zoning (checkout since upload-driven pricing). */
+  wardCode?: string;
+  provinceCode?: string;
+  /** Ward name. */
   city?: string;
   province?: string;
   postalCode?: string;

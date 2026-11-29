@@ -1,3 +1,4 @@
+import { VatRateSelect } from "../../components/vat-rate-select";
 import { Button, DropdownMenu, Input, Table, Text } from "@medusajs/ui";
 import { Adjustments } from "@medusajs/icons";
 import { ExternalLink, Loader2, Trash2, Upload } from "lucide-react";
@@ -31,8 +32,9 @@ export function CreateProductVariants({ state }: CreateProductVariantsProps) {
   const variantViewColumns = [
     { id: "sku", label: "SKU" },
     { id: "media", label: "Media" },
-    { id: "price", label: "Price" },
-    { id: "referencePrice", label: "Reference price" },
+    { id: "price", label: "Giá hiển thị" },
+    { id: "referencePrice", label: "Giá tham chiếu" },
+    { id: "vat", label: "Thuế GTGT" },
   ] as const;
 
   return (
@@ -92,10 +94,13 @@ export function CreateProductVariants({ state }: CreateProductVariantsProps) {
                   <Table.HeaderCell>Media</Table.HeaderCell>
                 ) : null}
                 {showColumns.price ? (
-                  <Table.HeaderCell>Price</Table.HeaderCell>
+                  <Table.HeaderCell>Giá hiển thị</Table.HeaderCell>
                 ) : null}
                 {showColumns.referencePrice ? (
-                  <Table.HeaderCell>Reference price</Table.HeaderCell>
+                  <Table.HeaderCell>Giá tham chiếu</Table.HeaderCell>
+                ) : null}
+                {showColumns.vat ? (
+                  <Table.HeaderCell>Thuế GTGT</Table.HeaderCell>
                 ) : null}
               </Table.Row>
             </Table.Header>
@@ -413,6 +418,17 @@ export function CreateProductVariants({ state }: CreateProductVariantsProps) {
                               min="0"
                               className="border-0 bg-transparent shadow-none"
                               placeholder="Optional"
+                            />
+                          </div>
+                        </Table.Cell>
+                      ) : null}
+                      {showColumns.vat ? (
+                        <Table.Cell className="py-4">
+                          <div className="min-w-[140px]">
+                            <VatRateSelect
+                              size="small"
+                              value={variant.vatRate}
+                              onChange={(next) => updateVariantRow(originalIndex, "vatRate", next)}
                             />
                           </div>
                         </Table.Cell>

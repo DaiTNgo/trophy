@@ -1,0 +1,151 @@
+{
+  "header": {
+    "logo_alt": "Logo Phùng Thị",
+    "cart": "Giỏ hàng"
+  },
+  "empty": {
+    "title": "Không có sản phẩm để thanh toán",
+    "description": "Thêm sản phẩm vào giỏ trước khi tiếp tục.",
+    "browse": "Xem sản phẩm"
+  },
+  "customer": {
+    "title": "Thông tin khách hàng",
+    "name_label": "Họ và Tên",
+    "name_placeholder": "Nhập họ và tên của bạn",
+    "phone_label": "Số Điện Thoại",
+    "phone_placeholder": "0xxx xxx xxx",
+    "email_label": "Email (Tùy chọn)",
+    "email_placeholder": "email@vi-du.com",
+    "address_label": "Địa chỉ chi tiết",
+    "address_placeholder": "Số nhà, tên ngõ, đường..."
+  },
+  "address": {
+    "province_label": "Tỉnh / Thành phố",
+    "province_placeholder": "-- Chọn Tỉnh / Thành phố --",
+    "ward_label": "Xã / Phường",
+    "ward_placeholder": "-- Chọn Xã / Phường --",
+    "ward_loading": "-- Đang tải danh sách xã/phường... --",
+    "ward_select_province_first": "-- Vui lòng chọn Tỉnh/TP trước --",
+    "province_search": "Tìm tỉnh / thành phố…",
+    "ward_search": "Tìm xã / phường…",
+    "no_results": "Không tìm thấy kết quả"
+  },
+  "production_time": {
+    "title": "Thời gian sản xuất",
+    "hint": "Thời gian sản xuất càng gấp thì đơn giá càng cao.",
+    "select_address_first": "Chọn Tỉnh/TP và Xã/Phường để xem các lựa chọn thời gian sản xuất.",
+    "days_range": "{{min}}–{{max}} ngày",
+    "days_from": "Từ {{min}} ngày",
+    "reset": "Số lượng đơn hàng đã sang nhóm giá {{band}} nên thời gian sản xuất được chọn lại: {{label}}.",
+    "required": "Vui lòng chọn thời gian sản xuất."
+  },
+  "payment_method": {
+    "title": "Hình thức thanh toán",
+    "bank_transfer": "Chuyển khoản ngân hàng (100%)",
+    "bank_transfer_desc": "Sau khi đặt hàng, thông tin số tài khoản và mã nội dung chuyển khoản sẽ hiển thị ngay trên màn hình.",
+    "note": "* Lưu ý: Do đặc thù sản phẩm chế tác theo yêu cầu, xưởng bắt đầu sản xuất ngay sau khi nhận được chuyển khoản."
+  },
+  "additional": {
+    "title": "Yêu cầu bổ sung",
+    "notes_label": "Ghi chú đơn hàng",
+    "notes_placeholder": "Ghi chú về đơn hàng, ví dụ: thời gian hay chỉ dẫn địa điểm giao hàng chi tiết hơn.",
+    "vat_toggle": "Thông tin nhận hóa đơn VAT",
+    "vat_hint": "Nếu không chọn, hóa đơn mặc định xuất theo thông tin người mua",
+    "vat_name": "Tên đơn vị/Cá nhân",
+    "vat_tax_id": "Mã số thuế",
+    "vat_email": "Email nhận hóa đơn",
+    "vat_address": "Địa chỉ hóa đơn"
+  },
+  "notice": {
+    "title": "Lưu ý mua hàng & Quy định dịch vụ",
+    "description": "Kính mời Quý khách đọc kỹ các quy định sau trước khi hoàn tất đặt hàng tại Phùng Thị:",
+    "payment_title": "1. Thanh toán chuyển khoản 100%",
+    "payment_body": "Do cúp vinh danh, kỷ niệm chương và quà tặng là sản phẩm sản xuất theo yêu cầu riêng (in ấn, khắc laser thông tin cá nhân/doanh nghiệp), chúng tôi chỉ bắt đầu chế tác sau khi nhận đủ 100% thanh toán qua chuyển khoản ngân hàng.",
+    "proof_title": "2. Duyệt maket thiết kế",
+    "proof_body": "Sau khi đơn hàng được tạo, chuyên viên thiết kế sẽ gửi bản duyệt maket chi tiết qua Zalo/SĐT để Quý khách xác nhận trước khi tiến hành in/khắc thực tế.",
+    "lead_time_title": "3. Thời gian gia công & Giao hàng",
+    "lead_time_body": "Thời gian chế tác tiêu chuẩn từ 1 – 3 ngày làm việc kể từ thời điểm chốt maket và xác nhận thanh toán. Đơn hàng được đóng gói bọc xốp chống sốc và chuyển phát tận nơi.",
+    "returns_title": "4. Đồng kiểm & Đổi trả",
+    "returns_body": "Quý khách có quyền đồng kiểm khi nhận hàng. Nếu sản phẩm bị nứt vỡ do vận chuyển hoặc sai lệch nội dung in/khắc so với bản duyệt, Phùng Thị cam kết sản xuất lại và đổi mới 1:1 miễn phí.",
+    "accept": "Tôi đã hiểu và đồng ý"
+  },
+  "agreement_prefix": "Tôi đã đọc hiểu và đồng ý nội dung trong",
+  "agreement_link": "lưu ý mua hàng",
+  "submit": "Đặt hàng và nhận thông tin chuyển khoản",
+  "submitting": "Đang gửi đơn...",
+  "summary": {
+    "show": "Hiển thị tóm tắt đơn hàng",
+    "hide": "Ẩn tóm tắt đơn hàng",
+    "subtotal": "Tạm tính · {{count}} sản phẩm",
+    "vat": "Thuế GTGT",
+    "total": "Tổng cộng",
+    "price_pending": "Chọn địa chỉ giao hàng và thời gian sản xuất để xem giá.",
+    "quote_loading": "Đang tính giá…"
+  },
+  "contact": {
+    "quantity_exceeds_limit": "Đơn hàng số lượng lớn (trên {{max}} sản phẩm) vui lòng liên hệ trực tiếp hotline để được phục vụ tốt nhất!",
+    "region_not_served": "Vui lòng liên hệ hotline, quý khách đang chọn khu vực không có tuyến vận chuyển khả dụng hoặc thời gian quá gấp!",
+    "variant_unpurchasable": "Giỏ hàng có sản phẩm cần liên hệ để báo giá, chưa thể đặt hàng trực tuyến.",
+    "pricing_unavailable": "Hệ thống chưa thể báo giá tự động lúc này. Vui lòng liên hệ hotline để được báo giá.",
+    "hotline": "Hotline: 0816 999 296 · 0966 100 050",
+    "cta": "Gửi yêu cầu báo giá",
+    "message_intro": "Yêu cầu báo giá đơn hàng:",
+    "message_delivery": "Giao đến: {{address}}"
+  },
+  "errors": {
+    "ward_unknown": "Xã/phường đã chọn không còn trong danh mục giao hàng. Vui lòng chọn lại địa chỉ.",
+    "product_unavailable": "Một số sản phẩm không còn được bán. Vui lòng cập nhật giỏ hàng.",
+    "quote_changed": "Giá đơn hàng vừa được cập nhật. Vui lòng kiểm tra lại tổng tiền rồi đặt hàng.",
+    "quote_failed": "Không tính được giá đơn hàng. Vui lòng thử lại.",
+    "agreement_required": "Vui lòng đọc hiểu và đồng ý với nội dung trong lưu ý mua hàng.",
+    "create_order": "Không thể tạo đơn hàng.",
+    "cart_reload": "Không thể tải lại giỏ hàng.",
+    "payment_instructions": "Không thể tải hướng dẫn thanh toán.",
+    "retry": "Thử lại"
+  },
+  "payment": {
+    "loading": "Đang tải hướng dẫn thanh toán...",
+    "recorded": "Đơn hàng đã được ghi nhận",
+    "total": "Tổng thanh toán: <strong>{{amount}}</strong>",
+    "cash_on_delivery": "Bạn thanh toán khi nhận hàng. Đội ngũ Phùng Thị sẽ liên hệ xác nhận đơn hàng.",
+    "paid_title": "Thanh toán thành công",
+    "paid_body": "Chúng tôi đã nhận <strong>{{amount}}</strong> cho đơn hàng <strong>{{orderNumber}}</strong>. Đội ngũ Phùng Thị sẽ liên hệ xác nhận và tiến hành sản xuất.",
+    "transfer_title": "Thông tin chuyển khoản",
+    "unavailable": "Chưa thể tải thông tin chuyển khoản lúc này. Đơn hàng của bạn vẫn được giữ — vui lòng thử lại sau ít phút.",
+    "retry": "Thử lại",
+    "qr_alt": "Mã VietQR chuyển khoản cho đơn hàng {{orderNumber}}",
+    "qr_caption": "Quét mã bằng ứng dụng ngân hàng",
+    "bank": "Ngân hàng",
+    "account_name": "Chủ tài khoản",
+    "account_number": "Số tài khoản",
+    "amount": "Số tiền",
+    "description": "Nội dung chuyển khoản",
+    "copy": "Sao chép",
+    "copied": "Đã sao chép",
+    "partial": "Đã nhận {{paid}} — còn thiếu <strong>{{outstanding}}</strong>.",
+    "keep_description": "Vui lòng giữ nguyên nội dung chuyển khoản để đơn hàng được xác nhận tự động.",
+    "not_received": "Chưa nhận được thanh toán.",
+    "check_again": "Kiểm tra lại",
+    "waiting": "Đang chờ xác nhận thanh toán…",
+    "continue_shopping": "Tiếp tục mua sắm",
+    "open_bank_app": "Mở ứng dụng ngân hàng để thanh toán",
+    "bank_app_no_deeplink": "{{app}} chưa hỗ trợ mở trực tiếp. Vui lòng quét mã QR hoặc chuyển khoản thủ công.",
+    "bank_app_failed": "Không thể mở ứng dụng ngân hàng."
+  },
+  "confirmation": {
+    "title": "Cảm ơn bạn!",
+    "body": "Đơn hàng đã được ghi nhận. Đội ngũ Phùng Thị sẽ liên hệ để xác nhận chi tiết sản xuất, giao hàng và thanh toán.",
+    "continue_shopping": "Tiếp tục mua sắm",
+    "lookup": "Tra cứu đơn hàng",
+    "details": "Chi tiết đơn",
+    "order_number": "Mã đơn",
+    "created_at": "Ngày tạo",
+    "status": "Trạng thái",
+    "total": "Tổng cộng",
+    "quantity": "SL: {{count}}",
+    "order_number_line": "Mã đơn hàng:",
+    "none": "Chưa có",
+    "waiting": "Trang này đang chờ dữ liệu từ phiên đặt hàng gần nhất. Bạn vẫn có thể tra cứu lại đơn bằng số điện thoại.",
+    "lookup_again": "Tra cứu lại đơn hàng"
+  }
+}

@@ -182,6 +182,7 @@ for (const statement of [
         sku: input.sku ?? null,
         priceAmount: input.priceAmount ?? null,
         referencePriceAmount: input.referencePriceAmount ?? null,
+        vatRate: input.vatRate ?? null,
         isDefault: false,
         position: product.variants.length,
         updatedAt: nowIso(),

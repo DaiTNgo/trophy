@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import type { Route } from "./+types/order-confirmation";
 import { CheckCircle } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { getLocale } from "../i18n.server";
 import Container from "../components/container";
 import { formatCurrency } from "../lib/utils";
 import { getLocalized } from "../lib/translation";
@@ -31,16 +33,25 @@ type StoredConfirmation = {
   }>;
 };
 
-export function meta({}: Route.MetaArgs) {
+export async function loader({ context }: Route.LoaderArgs) {
+  return { locale: getLocale(context) };
+}
+
+export function meta({ loaderData }: Route.MetaArgs) {
+  const isEn = loaderData?.locale === "en";
   return [
-    { title: "Cảm ơn bạn - PHÙNG THỊ" },
-    { name: "description", content: "Xác nhận đơn hàng thành công tại Phùng Thị" },
+    { title: isEn ? "Thank you - PHÙNG THỊ" : "Cảm ơn bạn - PHÙNG THỊ" },
+    {
+      name: "description",
+      content: isEn ? "Order confirmation at Phùng Thị" : "Xác nhận đơn hàng thành công tại Phùng Thị",
+    },
   ];
 }
 
 export default function OrderConfirmation() {
   const [searchParams] = useSearchParams();
-  const locale = searchParams.get("locale") || "vi";
+  const { t, i18n } = useTranslation("checkout");
+  const locale = i18n.language === "en" ? "en" : "vi";
   const orderNumber = searchParams.get("orderNumber") ?? "";
   const [summary, setSummary] = useState<StoredConfirmation | null>(null);
 
@@ -65,11 +76,11 @@ export default function OrderConfirmation() {
       return null;
     }
 
-    return new Intl.DateTimeFormat("vi-VN", {
+    return new Intl.DateTimeFormat(locale === "en" ? "en-US" : "vi-VN", {
       dateStyle: "medium",
       timeStyle: "short",
     }).format(new Date(summary.createdAt));
-  }, [summary]);
+  }, [locale, summary]);
 
   return (
     <div className="min-h-screen bg-background text-on-background">
@@ -80,42 +91,42 @@ export default function OrderConfirmation() {
             <div className="flex h-20 w-20 items-center justify-center rounded-full bg-primary-container/15">
               <CheckCircle className="text-5xl text-primary" fill="currentColor" />
             </div>
-            <h1 className="mt-8 font-headline-lg text-[42px] uppercase text-primary">Cảm ơn bạn!</h1>
+            <h1 className="mt-8 font-headline-lg text-[42px] uppercase text-primary">{t("confirmation.title")}</h1>
             <p className="mt-4 max-w-2xl text-lg text-on-surface-variant">
-              Đơn hàng đã được ghi nhận. Đội ngũ Phùng Thị sẽ liên hệ để xác nhận chi tiết sản xuất, giao hàng và thanh toán thủ công.
+              {t("confirmation.body")}
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link to="/products" className="rounded-full bg-primary px-6 py-3 text-sm font-semibold uppercase tracking-wide text-white">
-                Tiếp tục mua sắm
+                {t("confirmation.continue_shopping")}
               </Link>
               <Link
                 to={`/order-lookup${orderNumber ? `?orderNumber=${encodeURIComponent(orderNumber)}` : ""}`}
                 className="rounded-full border border-primary px-6 py-3 text-sm font-semibold uppercase tracking-wide text-primary"
               >
-                Tra cứu đơn hàng
+                {t("confirmation.lookup")}
               </Link>
             </div>
           </section>
 
           <aside className="rounded-[28px] border border-outline bg-white p-8 shadow-sm">
-            <h2 className="border-b border-outline pb-4 font-headline-md text-2xl text-on-surface">Chi tiết đơn</h2>
+            <h2 className="border-b border-outline pb-4 font-headline-md text-2xl text-on-surface">{t("confirmation.details")}</h2>
             {summary ? (
               <div className="mt-6 space-y-6">
                 <div className="grid grid-cols-2 gap-4 text-sm">
                   <div>
-                    <p className="uppercase tracking-wide text-on-surface-variant">Mã đơn</p>
+                    <p className="uppercase tracking-wide text-on-surface-variant">{t("confirmation.order_number")}</p>
                     <p className="mt-1 font-semibold text-on-surface">{summary.orderNumber}</p>
                   </div>
                   <div>
-                    <p className="uppercase tracking-wide text-on-surface-variant">Ngày tạo</p>
+                    <p className="uppercase tracking-wide text-on-surface-variant">{t("confirmation.created_at")}</p>
                     <p className="mt-1 font-semibold text-on-surface">{createdAt}</p>
                   </div>
                   <div>
-                    <p className="uppercase tracking-wide text-on-surface-variant">Trạng thái</p>
+                    <p className="uppercase tracking-wide text-on-surface-variant">{t("confirmation.status")}</p>
                     <p className="mt-1 font-semibold capitalize text-on-surface">{summary.status}</p>
                   </div>
                   <div>
-                    <p className="uppercase tracking-wide text-on-surface-variant">Tổng cộng</p>
+                    <p className="uppercase tracking-wide text-on-surface-variant">{t("confirmation.total")}</p>
                     <p className="mt-1 font-semibold text-primary">{formatCurrency(summary.totalAmount)}</p>
                   </div>
                 </div>
@@ -129,7 +140,7 @@ export default function OrderConfirmation() {
                       <div className="min-w-0 flex-1">
                         <p className="font-semibold text-on-surface">{getLocalized(item.title, locale)}</p>
                         <p className="text-sm text-on-surface-variant">{item.variantTitle}</p>
-                        <p className="text-sm text-on-surface-variant">SL: {item.quantity}</p>
+                        <p className="text-sm text-on-surface-variant">{t("confirmation.quantity", { count: item.quantity })}</p>
                       </div>
                       <div className="text-right font-semibold text-on-surface">
                         {formatCurrency(item.lineSubtotalAmount)}
@@ -148,13 +159,13 @@ export default function OrderConfirmation() {
               </div>
             ) : (
               <div className="mt-6 space-y-4 text-sm text-on-surface-variant">
-                <p>Mã đơn hàng: <span className="font-semibold text-on-surface">{orderNumber || "Chưa có"}</span></p>
-                <p>Trang này đang chờ dữ liệu từ phiên đặt hàng gần nhất. Bạn vẫn có thể tra cứu lại đơn bằng số điện thoại.</p>
+                <p>{t("confirmation.order_number_line")} <span className="font-semibold text-on-surface">{orderNumber || t("confirmation.none")}</span></p>
+                <p>{t("confirmation.waiting")}</p>
                 <Link
                   to={`/order-lookup${orderNumber ? `?orderNumber=${encodeURIComponent(orderNumber)}` : ""}`}
                   className="inline-flex rounded-full border border-primary px-5 py-3 text-xs font-semibold uppercase tracking-wide text-primary"
                 >
-                  Tra cứu lại đơn hàng
+                  {t("confirmation.lookup_again")}
                 </Link>
               </div>
             )}

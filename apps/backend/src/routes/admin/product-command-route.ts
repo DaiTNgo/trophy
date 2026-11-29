@@ -444,6 +444,7 @@ export const productCommandRoute = new Hono<AppEnv>()
       sku?: string | null
       priceAmount?: number | null
       referencePriceAmount?: number | null
+      vatRate?: string | null
       isDefault?: boolean
       optionValueIds?: number[]
       attributes?: Array<{
@@ -483,6 +484,7 @@ export const productCommandRoute = new Hono<AppEnv>()
         sku: variant.sku ?? null,
         priceAmount: variant.priceAmount ?? null,
         referencePriceAmount: variant.referencePriceAmount ?? null,
+        vatRate: variant.vatRate ?? null,
         isDefault: variant.isDefault,
         optionValueIds,
         attributes: variant.attributes ?? []

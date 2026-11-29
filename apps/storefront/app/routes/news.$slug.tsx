@@ -105,7 +105,7 @@ export default function NewsDetailPage({ loaderData }: Route.ComponentProps) {
         image: p.thumbnailUrl || undefined,
         offers:
           p.minPrice !== null
-            ? { "@type": "Offer", price: p.minPrice, priceCurrency: "VND", availability: "https://schema.org/InStock" }
+            ? { "@type": "Offer", price: p.minPrice, priceCurrency: "VND", availability: "https://schema.org/MadeToOrder" }
             : undefined,
       }))
     : [];

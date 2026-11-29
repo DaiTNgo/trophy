@@ -1,3 +1,5 @@
+import type { VatRate } from "../../lib/vat-rate";
+import type { VariantPriceRow } from "./product-detail-variant-price-drawer";
 import { useState } from "react";
 import { toast } from "@medusajs/ui";
 import { createLocalizedText } from "../../components/ui/medusa";
@@ -26,6 +28,7 @@ export type VariantFormState = {
   sku: string;
   priceAmount: string;
   referencePriceAmount: string;
+  vatRate: VatRate | null;
   optionSelections: Record<string, string>;
   attributes: ProductAttribute[];
   galleryMedia: File[];
@@ -57,6 +60,7 @@ function buildVariantForm(product: CatalogProduct, variant?: CatalogProduct["var
     sku: variant?.sku ?? "",
     priceAmount: variant && variant.price > 0 ? String(variant.price) : "",
     referencePriceAmount: variant && variant.referencePrice > 0 ? String(variant.referencePrice) : "",
+    vatRate: variant?.vatRate ?? null,
     optionSelections,
     attributes,
     galleryMedia: [],
@@ -68,7 +72,7 @@ export function useProductDetailVariants({ product, mutate, updateProduct }: Pro
   const [priceOpen, setPriceOpen] = useState(false);
   const [variantOpen, setVariantOpen] = useState(false);
 
-  const [priceRows, setPriceRows] = useState<Array<{ id: number; title: string; priceAmount: string }>>([]);
+  const [priceRows, setPriceRows] = useState<VariantPriceRow[]>([]);
   const [variantForm, setVariantForm] = useState<VariantFormState>(() => buildVariantForm(product));
   const [variantTitleLocale, setVariantTitleLocale] = useState<AdminLocale>("vi");
   const [variantAttributeLocale, setVariantAttributeLocale] = useState<AdminLocale>("vi");
@@ -85,6 +89,7 @@ export function useProductDetailVariants({ product, mutate, updateProduct }: Pro
         id: Number(variant.id),
         title: variant.title,
         priceAmount: variant.price > 0 ? String(variant.price) : "",
+        referencePriceAmount: variant.referencePrice > 0 ? String(variant.referencePrice) : "",
       })),
     );
     setPriceOpen(true);
@@ -116,20 +121,27 @@ export function useProductDetailVariants({ product, mutate, updateProduct }: Pro
     setIsSavingPrices(true);
 
     try {
+      const parseAmount = (value: string, label: string, title: string) => {
+        if (value.trim() === "") return null;
+        const amount = Number(value);
+        if (!Number.isInteger(amount) || amount < 0) {
+          throw new Error(`${label} của "${title}" phải là số nguyên không âm.`);
+        }
+        return amount;
+      };
       await updateProductVariantPrices(
         product.id,
         priceRows.map((row) => ({
           id: row.id,
-          priceAmount: row.priceAmount.trim() === "" ? null : Number(row.priceAmount),
+          priceAmount: parseAmount(row.priceAmount, "Giá hiển thị", row.title),
+          referencePriceAmount: parseAmount(row.referencePriceAmount, "Giá tham chiếu", row.title),
         })),
       );
       await mutate();
       setPriceOpen(false);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Failed to save price changes.";
-      toast.error("Variant prices could not be saved", {
-        description: `${message} Enter a valid non-negative price for each variant, then try again.`,
-      });
+      toast.error("Không lưu được giá", { description: message });
     } finally {
       setIsSavingPrices(false);
     }
@@ -197,6 +209,7 @@ export function useProductDetailVariants({ product, mutate, updateProduct }: Pro
             en: variantForm.titleTranslations.en.trim(),
           },
           sku: variantForm.sku.trim() || null,
+          vatRate: variantForm.vatRate,
           optionValueIds,
           attributes: normalizedAttributes,
         });
@@ -230,6 +243,7 @@ export function useProductDetailVariants({ product, mutate, updateProduct }: Pro
           sku: variantForm.sku.trim() || null,
           priceAmount,
           referencePriceAmount,
+          vatRate: variantForm.vatRate,
           optionValueIds,
           attributes: normalizedAttributes,
           galleryMedia: galleryMedia.map((file) => ({

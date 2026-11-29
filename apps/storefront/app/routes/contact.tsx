@@ -1,9 +1,14 @@
+import { useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router";
 import { ArrowLeft, Mail, MapPin, Phone, Send } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { getLocale } from "../i18n.server";
 import type { Route } from "./+types/contact";
 import Container from "../components/container";
+import { MISA_SALUTATIONS, submitMisaLead } from "../lib/misa-crm";
+
+const inputClass =
+  "w-full rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm text-on-surface placeholder:text-on-surface-variant focus:border-brand-support focus:outline-none focus:ring-2 focus:ring-brand-support/20";
 
 export async function loader({ context }: Route.LoaderArgs) {
   const locale = getLocale(context);
@@ -29,6 +34,31 @@ export default function ContactRoute() {
   const product = searchParams.get("product");
   const variant = searchParams.get("variant");
   const sku = searchParams.get("sku");
+  // Checkout "contact required" links prefill the cart contents and delivery ward.
+  const prefilledMessage = searchParams.get("message") ?? "";
+  const [status, setStatus] = useState<"idle" | "sending" | "success" | "error">("idle");
+
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (status === "sending") return;
+    const form = e.currentTarget;
+    const data = new FormData(form);
+    const field = (key: string) => String(data.get(key) ?? "").trim();
+
+    setStatus("sending");
+    try {
+      await submitMisaLead({
+        name: field("name"),
+        mobile: field("phone"),
+        salutationId: field("salutation"),
+        description: field("message"),
+      });
+      form.reset();
+      setStatus("success");
+    } catch {
+      setStatus("error");
+    }
+  }
 
   return (
     <div className="bg-surface-base py-16 md:py-24">
@@ -111,44 +141,47 @@ export default function ContactRoute() {
             </h2>
             <div className="mt-2 h-[3px] w-10 bg-brand-support" />
 
-            <form className="mt-8 space-y-5" onSubmit={(e) => e.preventDefault()}>
-              <div>
-                <label className="mb-1.5 block text-sm font-medium text-on-surface" htmlFor="name">
-                  {t("form_name_label")} <span className="text-destructive">*</span>
-                </label>
-                <input
-                  id="name"
-                  type="text"
-                  required
-                  className="w-full rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm text-on-surface placeholder:text-on-surface-variant focus:border-brand-support focus:outline-none focus:ring-2 focus:ring-brand-support/20"
-                  placeholder={t("form_name_placeholder")}
-                />
+            <form className="mt-8 space-y-5" onSubmit={handleSubmit}>
+              <div className="grid gap-5 sm:grid-cols-[140px_1fr]">
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-on-surface" htmlFor="salutation">
+                    {t("form_salutation_label")} <span className="text-destructive">*</span>
+                  </label>
+                  <select id="salutation" name="salutation" required defaultValue="1" className={inputClass}>
+                    {MISA_SALUTATIONS.map(({ id, key }) => (
+                      <option key={id} value={id}>
+                        {t(key)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-on-surface" htmlFor="name">
+                    {t("form_name_label")} <span className="text-destructive">*</span>
+                  </label>
+                  <input
+                    id="name"
+                    name="name"
+                    type="text"
+                    required
+                    className={inputClass}
+                    placeholder={t("form_name_placeholder")}
+                  />
+                </div>
               </div>
 
-              <div className="grid gap-5 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1.5 block text-sm font-medium text-on-surface" htmlFor="phone">
-                    {t("form_phone_label")} <span className="text-destructive">*</span>
-                  </label>
-                  <input
-                    id="phone"
-                    type="tel"
-                    required
-                    className="w-full rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm text-on-surface placeholder:text-on-surface-variant focus:border-brand-support focus:outline-none focus:ring-2 focus:ring-brand-support/20"
-                    placeholder={t("form_phone_placeholder")}
-                  />
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-sm font-medium text-on-surface" htmlFor="email">
-                    {t("form_email_label")}
-                  </label>
-                  <input
-                    id="email"
-                    type="email"
-                    className="w-full rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm text-on-surface placeholder:text-on-surface-variant focus:border-brand-support focus:outline-none focus:ring-2 focus:ring-brand-support/20"
-                    placeholder={t("form_email_placeholder")}
-                  />
-                </div>
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-on-surface" htmlFor="phone">
+                  {t("form_phone_label")} <span className="text-destructive">*</span>
+                </label>
+                <input
+                  id="phone"
+                  name="phone"
+                  type="tel"
+                  required
+                  className={inputClass}
+                  placeholder={t("form_phone_placeholder")}
+                />
               </div>
 
               <div>
@@ -157,6 +190,8 @@ export default function ContactRoute() {
                 </label>
                 <textarea
                   id="message"
+                  name="message"
+                  defaultValue={prefilledMessage}
                   required
                   rows={4}
                   className="w-full rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm text-on-surface placeholder:text-on-surface-variant focus:border-brand-support focus:outline-none focus:ring-2 focus:ring-brand-support/20 resize-y"
@@ -164,11 +199,23 @@ export default function ContactRoute() {
                 />
               </div>
 
+              {status === "success" && (
+                <p role="status" className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
+                  {t("form_success")}
+                </p>
+              )}
+              {status === "error" && (
+                <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+                  {t("form_error")}
+                </p>
+              )}
+
               <button
                 type="submit"
-                className="inline-flex items-center gap-2 rounded-lg bg-brand-strong px-6 py-3 font-label-md text-label-md uppercase tracking-widest text-white transition-all duration-200 hover:bg-brand-strong/90"
+                disabled={status === "sending"}
+                className="inline-flex items-center gap-2 rounded-lg bg-brand-strong px-6 py-3 font-label-md text-label-md uppercase tracking-widest text-white transition-all duration-200 hover:bg-brand-strong/90 disabled:opacity-60"
               >
-                {t("form_submit")}
+                {status === "sending" ? t("form_sending") : t("form_submit")}
                 <Send className="size-4" />
               </button>
             </form>

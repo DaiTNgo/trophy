@@ -1,6 +1,9 @@
 import { Hono } from "hono";
 import type { AppEnv } from "../lib/env";
 import * as v from "valibot";
+import { logger } from "../lib/logger";
+
+const clientLogger = logger.child({ source: "client" });
 
 const pinoPayloadSchema = v.array(
   v.object({
@@ -33,20 +36,13 @@ export const logsRoute = new Hono<AppEnv>()
     // Process logs from frontend
     for (const log of payload) {
       const { level, messages, ts } = log;
-      const logStr = JSON.stringify({
-        source: "client",
-        level: level.label,
-        timestamp: new Date(ts).toISOString(),
-        messages
-      });
-      
-      // We will just print to stdout for now. If backend adopts pino globally, we can use the global logger.
-      if (level.value >= 50) { // error
-        console.error(logStr);
-      } else if (level.value >= 40) { // warn
-        console.warn(logStr);
+      const entry = { reqId: c.get("requestId"), clientTime: new Date(ts).toISOString(), messages };
+      if (level.value >= 50) {
+        clientLogger.error(entry, "client log");
+      } else if (level.value >= 40) {
+        clientLogger.warn(entry, "client log");
       } else {
-        console.log(logStr);
+        clientLogger.info(entry, "client log");
       }
     }
     

@@ -249,6 +249,7 @@ export const productVariants = pgTable(
     misaSyncedAt: timestamp("misa_synced_at", { withTimezone: true, mode: "date" }),
     priceAmount: integer("price_amount"),
     referencePriceAmount: integer("reference_price_amount"),
+    vatRate: text("vat_rate"),
     isDefault: boolean("is_default")
       .notNull()
       .default(false),
@@ -288,7 +289,7 @@ export const productVariantMedia = pgTable(
 export const productVariantCustomizationMedia = pgTable(
   "product_variant_customization_media",
   {
-    variantId: integer("variant_id").notNull(),
+    variantId: integer("variant_id").primaryKey(),
     assetId: text("asset_id").notNull().unique(),
     createdAt: text("created_at")
       .notNull()
@@ -297,13 +298,12 @@ export const productVariantCustomizationMedia = pgTable(
       .notNull()
       .default(sql`CURRENT_TIMESTAMP`),
   },
-  (table) => [primaryKey({ columns: [table.variantId] })],
 );
 
 export const productCustomizations = pgTable(
   "product_customizations",
   {
-    productId: integer("product_id").notNull(),
+    productId: integer("product_id").primaryKey(),
     enabled: boolean("enabled").notNull().default(false),
     canvasWidthPx: integer("canvas_width_px"),
     canvasHeightPx: integer("canvas_height_px"),
@@ -317,7 +317,6 @@ export const productCustomizations = pgTable(
       .default(sql`CURRENT_TIMESTAMP`),
   },
   (table) => [
-    primaryKey({ columns: [table.productId] }),
     uniqueIndex("product_customizations_product_idx").on(table.productId),
   ],
 );
@@ -594,6 +593,8 @@ export const customizationClipartAssets = pgTable(
 export const orders = pgTable("orders", {
   id: serial("id").primaryKey(),
   orderNumber: text("order_number").notNull(),
+  // Client-supplied key that makes order creation idempotent (nullable: older/admin orders have none).
+  idempotencyKey: text("idempotency_key"),
   // statuses: narrow string unions enforced at application layer
   status: text("status").notNull().default("pending"), // 'pending' | 'confirmed' | 'cancelled'
   paymentStatus: text("payment_status").notNull().default("pending"), // 'pending' | 'paid' | 'failed' | 'refunded' | 'cancelled'
@@ -615,9 +616,14 @@ export const orders = pgTable("orders", {
   shipToDifferentAddress: boolean("ship_to_different_address")
     .notNull()
     .default(false),
-  // order totals (stored in smallest currency unit, e.g. VND đồng)
+  // delivery ward (GSO code) chosen at checkout; drives the pricing region
+  wardCode: text("ward_code"),
+  // order totals (stored in smallest currency unit, e.g. VND đồng); total = subtotal + VAT
   subtotalAmount: integer("subtotal_amount").notNull(),
+  vatAmount: integer("vat_amount").notNull().default(0),
   totalAmount: integer("total_amount").notNull(),
+  // server-side checkout quote used to price this order (JSON, see lib/pricing/quote.ts)
+  quoteSnapshotJson: text("quote_snapshot_json"),
   currencyCode: text("currency_code").notNull().default("VND"),
   itemCount: integer("item_count").notNull(),
   misaSyncStatus: text("misa_sync_status").notNull().default("pending"),
@@ -626,6 +632,13 @@ export const orders = pgTable("orders", {
   misaLastError: text("misa_last_error"),
   misaAttemptCount: integer("misa_attempt_count").notNull().default(0),
   misaSyncedAt: timestamp("misa_synced_at", { withTimezone: true, mode: "date" }),
+  // Background retry schedule for failed MISA syncs (null = not scheduled).
+  misaNextAttemptAt: timestamp("misa_next_attempt_at", { withTimezone: true, mode: "date" }),
+  // Payment push to MISA (pay_status / total_receipted_amount): amount already reported, retry schedule.
+  misaPaymentSyncedAmount: integer("misa_payment_synced_amount").notNull().default(0),
+  misaPaymentAttemptCount: integer("misa_payment_attempt_count").notNull().default(0),
+  misaPaymentNextAttemptAt: timestamp("misa_payment_next_attempt_at", { withTimezone: true, mode: "date" }),
+  misaPaymentLastError: text("misa_payment_last_error"),
   // JETPAY BankHub transfer initialization: 'pending' | 'initialized' | 'failed' | 'not_configured'
   bankhubStatus: text("bankhub_status").notNull().default("pending"),
   bankhubLastError: text("bankhub_last_error"),
@@ -647,8 +660,43 @@ export const orders = pgTable("orders", {
     .notNull(),
 }, (table) => [
   uniqueIndex("orders_order_number_idx").on(table.orderNumber),
+  uniqueIndex("orders_idempotency_key_idx").on(table.idempotencyKey),
+  index("orders_misa_retry_idx").on(table.misaSyncStatus, table.misaNextAttemptAt),
   index("orders_created_at_idx").on(table.createdAt.desc()),
 ]);
+
+// ─── Pricing configuration (pricing table / ward zoning) ──────────────────────
+
+// One row per uploaded version of a pricing config kind. payload_json holds the
+// normalized data; at most one 'active' and one 'pending' version per kind.
+export const pricingConfigVersions = pgTable(
+  "pricing_config_versions",
+  {
+    id: serial("id").primaryKey(),
+    kind: text("kind").notNull(), // 'pricing_table' | 'ward_zoning'
+    status: text("status").notNull(), // 'pending' | 'active' | 'superseded' | 'rejected'
+    payloadJson: text("payload_json").notNull(),
+    sourceFileKey: text("source_file_key"),
+    sourceFileName: text("source_file_name"),
+    uploadedBy: text("uploaded_by").notNull(),
+    uploadedAt: timestamp("uploaded_at", { withTimezone: true, mode: "date" })
+      .defaultNow()
+      .notNull(),
+    reviewedBy: text("reviewed_by"),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true, mode: "date" }),
+    reviewNote: text("review_note"),
+    restoredFromVersionId: integer("restored_from_version_id"),
+  },
+  (table) => [
+    index("pricing_config_versions_kind_idx").on(table.kind, table.uploadedAt.desc()),
+    uniqueIndex("pricing_config_versions_one_active_idx")
+      .on(table.kind)
+      .where(sql`${table.status} = 'active'`),
+    uniqueIndex("pricing_config_versions_one_pending_idx")
+      .on(table.kind)
+      .where(sql`${table.status} = 'pending'`),
+  ],
+);
 
 // ─── Payments (JETPAY BankHub) ─────────────────────────────────────────────────
 

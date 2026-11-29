@@ -16,7 +16,7 @@ The change crosses the backend admin route surface, storefront route surface, ad
 - Block new publish attempts while any variant does not have exactly one valid value for every current product option.
 - Return storefront product detail data that supports visible disabled combinations and deterministic auto-reselection.
 - Keep Contact Price variants selectable, route `Contact for price` to inquiry, and keep Contact Price out of cart/order creation.
-- Keep out-of-stock variants selectable while purchase CTA state reflects inventory and backorder.
+- No inventory or backorder tracking: every priced valid variant is purchasable.
 
 **Non-Goals:**
 - No Medusa backend integration or import/export workflow.
@@ -71,17 +71,17 @@ Alternative considered: filter out the whole product or drop invalid variants. F
 
 When the current storefront selection is invalid, choose the first valid variant ordered by `position`, then `id`.
 
-Rationale: this is stable, admin-controlled, and avoids hidden business prioritization by price or stock.
+Rationale: this is stable, admin-controlled, and avoids hidden business prioritization by price.
 
-Alternative considered: choose the cheapest or in-stock variant. That would mix selection validity with merchandising or purchase availability.
+Alternative considered: choose the cheapest variant. That would mix selection validity with merchandising.
 
 ### Option validity is separate from purchase availability
 
-A valid variant remains selectable even when it has Contact Price, zero inventory, or no backorder. Contact Price controls the primary CTA first. If the variant has a numeric price, zero inventory with backorder disabled shows disabled `Out of stock`; zero inventory with backorder enabled keeps `Add to cart`.
+A valid variant remains selectable even when it has Contact Price. Contact Price shows `Contact for price` as the primary CTA; a variant with a numeric price shows `Add to cart`. Trophy does not track inventory or backorders.
 
 Rationale: option controls answer "does this combination exist?" while CTA answers "what can the shopper do next?"
 
-Alternative considered: disable out-of-stock option combinations. This hides real variants and makes stock changes alter option availability unexpectedly.
+Alternative considered: disable Contact Price option combinations. This hides real variants that shoppers can still inquire about.
 
 ### Contact Price inquiry is separate from cart/order creation
 
@@ -95,7 +95,7 @@ Alternative considered: create a zero-price draft order. This conflicts with the
 
 - Existing products with no option rows may render differently after this change -> normalize during read/create/update paths in dev mode and add route tests for default option/value creation.
 - Allowing used option values to be deleted creates temporary invalid admin states -> make `Missing value` visible in admin tables and block publish with a specific error.
-- Storefront option availability can become complex with multiple options -> keep the algorithm pure and test it with worked examples for valid, disabled, out-of-stock, Contact Price, and unreconciled combinations.
+- Storefront option availability can become complex with multiple options -> keep the algorithm pure and test it with worked examples for valid, disabled, Contact Price, and unreconciled combinations.
 - Contact Price inquiry scope could grow into quote management -> keep this slice to inquiry entry/captured payload and explicitly exclude operator quote lifecycle.
 - Existing cart/order code already rejects Contact Price variants -> preserve that boundary while adding the inquiry path so shoppers have an action.
 

@@ -1,3 +1,4 @@
+import { VatRateSelect } from "../../components/vat-rate-select";
 import { useEffect, useRef, useState } from "react";
 import {
   Badge,
@@ -25,7 +26,7 @@ import { DropdownMenu } from "@medusajs/ui";
 import { MediaPreview } from "../../components/ui/media-preview";
 import { LocalizedTextField } from "../../components/ui/medusa";
 import type { CatalogProduct } from "../../types";
-import { VariantBatchDrawer } from "./product-detail-variant-batch-drawer";
+import { VariantPriceDrawer } from "./product-detail-variant-price-drawer";
 import { useProductDetailVariants } from "./use-product-detail-variants";
 import { VariantMediaManager } from "./variant-media-manager";
 import { useAuth } from "../../hooks/use-auth";
@@ -87,7 +88,7 @@ export function ProductDetailVariants({ product, mutate, updateProduct }: Produc
             <MoreActionsMenu>
               <DropdownMenu.Item onClick={openPrices}>
                 <DollarSign className="mr-2 h-4 w-4" />
-                Edit prices
+                Sửa giá
               </DropdownMenu.Item>
             </MoreActionsMenu>
             <Button variant="secondary" size="small" className="h-[28px]" onClick={openCreateVariant}>
@@ -225,17 +226,12 @@ export function ProductDetailVariants({ product, mutate, updateProduct }: Produc
         </div>
       </div>
 
-      <VariantBatchDrawer
+      <VariantPriceDrawer
         open={priceOpen}
-        title="Edit prices"
-        rows={priceRows.map((row) => ({ ...row, value: row.priceAmount }))}
-        inputType="number"
-        submitLabel="Save prices"
+        rows={priceRows}
         isSaving={isSavingPrices}
         onOpenChange={setPriceOpen}
-        onRowsChange={(rows) =>
-          setPriceRows(rows.map(({ id, title, value }) => ({ id, title, priceAmount: value })))
-        }
+        onRowsChange={setPriceRows}
         onSave={() => void savePrices()}
       />
 
@@ -346,10 +342,10 @@ export function ProductDetailVariants({ product, mutate, updateProduct }: Produc
               <section className="space-y-4">
                 <div>
                   <Heading level="h3" className="text-base font-medium">
-                    Price
+                    Giá hiển thị
                   </Heading>
                   <Text size="small" className="text-ui-fg-subtle">
-                    Leave blank for Contact Price.
+                    Chỉ hiển thị ở trang sản phẩm và danh sách; không dùng để tính tiền. Để trống để không hiển thị giá.
                   </Text>
                 </div>
                 <div className="flex max-w-[240px] items-center rounded-md border border-ui-border-base bg-ui-bg-field px-2 shadow-buttons-neutral">
@@ -375,10 +371,10 @@ export function ProductDetailVariants({ product, mutate, updateProduct }: Produc
               <section className="space-y-4">
                 <div>
                   <Heading level="h3" className="text-base font-medium">
-                    Reference price
+                    Giá tham chiếu
                   </Heading>
                   <Text size="small" className="text-ui-fg-subtle">
-                    Optional. Internal base price for automated pricing; not shown to shoppers.
+                    Dùng để tính giá checkout theo Bảng giá; không hiển thị cho khách. Để trống: sản phẩm hiển thị "Liên hệ" và không đặt hàng trực tuyến được.
                   </Text>
                 </div>
                 <div className="flex max-w-[240px] items-center rounded-md border border-ui-border-base bg-ui-bg-field px-2 shadow-buttons-neutral">
@@ -397,6 +393,23 @@ export function ProductDetailVariants({ product, mutate, updateProduct }: Produc
                     min="0"
                     className="border-0 bg-transparent shadow-none"
                     placeholder="Optional"
+                  />
+                </div>
+              </section>
+
+              <section className="space-y-4">
+                <div>
+                  <Heading level="h3" className="text-base font-medium">
+                    Thuế GTGT
+                  </Heading>
+                  <Text size="small" className="text-ui-fg-subtle">
+                    Optional. Synchronized to the MISA product record.
+                  </Text>
+                </div>
+                <div className="max-w-[240px]">
+                  <VatRateSelect
+                    value={variantForm.vatRate}
+                    onChange={(next) => setVariantForm((current) => ({ ...current, vatRate: next }))}
                   />
                 </div>
               </section>

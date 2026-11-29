@@ -1,0 +1,151 @@
+{
+  "header": {
+    "logo_alt": "Phùng Thị logo",
+    "cart": "Cart"
+  },
+  "empty": {
+    "title": "Nothing to check out",
+    "description": "Add products to your cart before continuing.",
+    "browse": "Browse products"
+  },
+  "customer": {
+    "title": "Customer information",
+    "name_label": "Full name",
+    "name_placeholder": "Enter your full name",
+    "phone_label": "Phone number",
+    "phone_placeholder": "0xxx xxx xxx",
+    "email_label": "Email (optional)",
+    "email_placeholder": "email@example.com",
+    "address_label": "Street address",
+    "address_placeholder": "House number, alley, street..."
+  },
+  "address": {
+    "province_label": "Province / City",
+    "province_placeholder": "-- Select province / city --",
+    "ward_label": "Ward / Commune",
+    "ward_placeholder": "-- Select ward / commune --",
+    "ward_loading": "-- Loading wards... --",
+    "ward_select_province_first": "-- Select a province first --",
+    "province_search": "Search province / city…",
+    "ward_search": "Search ward / commune…",
+    "no_results": "No matches"
+  },
+  "production_time": {
+    "title": "Production time",
+    "hint": "Faster production costs more per unit.",
+    "select_address_first": "Select a province and ward to see production time options.",
+    "days_range": "{{min}}–{{max}} days",
+    "days_from": "From {{min}} days",
+    "reset": "Your order moved to the {{band}} quantity tier, so production time was reset to: {{label}}.",
+    "required": "Please choose a production time."
+  },
+  "payment_method": {
+    "title": "Payment method",
+    "bank_transfer": "Bank transfer (100%)",
+    "bank_transfer_desc": "After you place the order, the bank account and transfer reference are shown on screen right away.",
+    "note": "* Note: because products are made to order, production starts as soon as we receive your transfer."
+  },
+  "additional": {
+    "title": "Additional requests",
+    "notes_label": "Order notes",
+    "notes_placeholder": "Notes about your order, e.g. preferred delivery time or detailed directions.",
+    "vat_toggle": "VAT invoice details",
+    "vat_hint": "If not selected, the invoice is issued to the buyer by default",
+    "vat_name": "Company / individual name",
+    "vat_tax_id": "Tax ID",
+    "vat_email": "Invoice email",
+    "vat_address": "Invoice address"
+  },
+  "notice": {
+    "title": "Purchase notes & service terms",
+    "description": "Please read the following terms carefully before completing your order at Phùng Thị:",
+    "payment_title": "1. 100% bank transfer",
+    "payment_body": "Trophies, medals and gifts are made to order (printing, laser engraving of personal or company details), so we only start production after receiving 100% payment by bank transfer.",
+    "proof_title": "2. Design proof approval",
+    "proof_body": "After the order is created, our designer sends a detailed proof via Zalo/phone for you to confirm before printing or engraving.",
+    "lead_time_title": "3. Production & delivery time",
+    "lead_time_body": "Standard production takes 1–3 working days from proof approval and payment confirmation. Orders are packed with shock-proof foam and delivered to your door.",
+    "returns_title": "4. Inspection & returns",
+    "returns_body": "You may inspect the goods on delivery. If a product is cracked in transit or the printing/engraving differs from the approved proof, Phùng Thị will remake and replace it 1:1 free of charge.",
+    "accept": "I understand and agree"
+  },
+  "agreement_prefix": "I have read and agree to the",
+  "agreement_link": "purchase notes",
+  "submit": "Place order and get transfer details",
+  "submitting": "Submitting order...",
+  "summary": {
+    "show": "Show order summary",
+    "hide": "Hide order summary",
+    "subtotal": "Subtotal · {{count}} items",
+    "vat": "VAT",
+    "total": "Total",
+    "price_pending": "Choose a delivery address and production time to see the price.",
+    "quote_loading": "Calculating price…"
+  },
+  "contact": {
+    "quantity_exceeds_limit": "For large orders (over {{max}} items), please contact our hotline directly for the best service!",
+    "region_not_served": "Please contact our hotline: the selected area has no available delivery route or the production time is too short.",
+    "variant_unpurchasable": "Your cart contains items that need a custom quote and cannot be ordered online yet.",
+    "pricing_unavailable": "Automatic pricing is not available right now. Please contact our hotline for a quote.",
+    "hotline": "Hotline: 0816 999 296 · 0966 100 050",
+    "cta": "Request a quote",
+    "message_intro": "Quote request for:",
+    "message_delivery": "Deliver to: {{address}}"
+  },
+  "errors": {
+    "ward_unknown": "The selected ward is no longer available for delivery. Please choose your address again.",
+    "product_unavailable": "Some items are no longer available. Please update your cart.",
+    "quote_changed": "The order price was just updated. Please review the new total before placing the order.",
+    "quote_failed": "Could not calculate the order price. Please try again.",
+    "agreement_required": "Please read and agree to the purchase notes.",
+    "create_order": "Could not create the order.",
+    "cart_reload": "Could not reload the cart.",
+    "payment_instructions": "Could not load payment instructions.",
+    "retry": "Try again"
+  },
+  "payment": {
+    "loading": "Loading payment instructions...",
+    "recorded": "Order received",
+    "total": "Amount due: <strong>{{amount}}</strong>",
+    "cash_on_delivery": "You pay on delivery. The Phùng Thị team will contact you to confirm the order.",
+    "paid_title": "Payment received",
+    "paid_body": "We received <strong>{{amount}}</strong> for order <strong>{{orderNumber}}</strong>. The Phùng Thị team will contact you to confirm and start production.",
+    "transfer_title": "Bank transfer details",
+    "unavailable": "Transfer details are not available right now. Your order is saved — please try again in a few minutes.",
+    "retry": "Try again",
+    "qr_alt": "VietQR transfer code for order {{orderNumber}}",
+    "qr_caption": "Scan with your banking app",
+    "bank": "Bank",
+    "account_name": "Account holder",
+    "account_number": "Account number",
+    "amount": "Amount",
+    "description": "Transfer reference",
+    "copy": "Copy",
+    "copied": "Copied",
+    "partial": "Received {{paid}} — <strong>{{outstanding}}</strong> still due.",
+    "keep_description": "Please keep the transfer reference unchanged so the order is confirmed automatically.",
+    "not_received": "Payment not received yet.",
+    "check_again": "Check again",
+    "waiting": "Waiting for payment confirmation…",
+    "continue_shopping": "Continue shopping",
+    "open_bank_app": "Open your banking app to pay",
+    "bank_app_no_deeplink": "{{app}} cannot be opened directly yet. Please scan the QR code or transfer manually.",
+    "bank_app_failed": "Could not open the banking app."
+  },
+  "confirmation": {
+    "title": "Thank you!",
+    "body": "Your order has been received. The Phùng Thị team will contact you to confirm production, delivery and payment details.",
+    "continue_shopping": "Continue shopping",
+    "lookup": "Look up order",
+    "details": "Order details",
+    "order_number": "Order no.",
+    "created_at": "Created",
+    "status": "Status",
+    "total": "Total",
+    "quantity": "Qty: {{count}}",
+    "order_number_line": "Order number:",
+    "none": "None",
+    "waiting": "This page is waiting for data from your latest checkout. You can still look up the order with your phone number.",
+    "lookup_again": "Look up the order again"
+  }
+}

@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { v3 } from "vietnam-divisions-js";
+import { useState, type FormEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { Input } from "../ui/input";
@@ -19,7 +19,16 @@ import {
   MobileOrderSummary,
   type CheckoutItem,
   type CheckoutLocale,
+  type CheckoutTotals,
 } from "./OrderSummary";
+import {
+  ContactRequiredNotice,
+  DeliveryAddressFields,
+  ProductionTimeSection,
+  type ContactRequiredReason,
+  type DeliveryAddressValue,
+} from "./CheckoutPricing";
+import type { CheckoutQuote } from "../../lib/api";
 
 function ErrorAlert({
   error,
@@ -37,157 +46,67 @@ function ErrorAlert({
   ) : null;
 }
 
-function CustomerInformationSection() {
-  const [provinces, setProvinces] = useState<
-    Array<{ idProvince: string; name: string }>
-  >([]);
-  const [communes, setCommunes] = useState<
-    Array<{ idProvince: string; idCommune: string; name: string }>
-  >([]);
-  const [selectedProvinceId, setSelectedProvinceId] = useState("");
-  const [selectedProvinceName, setSelectedProvinceName] = useState("");
-  const [selectedWardName, setSelectedWardName] = useState("");
-  const [loadingCommunes, setLoadingCommunes] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    v3.getAllProvinces().then((data) => {
-      if (!cancelled) {
-        setProvinces(data);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!selectedProvinceId) {
-      setCommunes([]);
-      setSelectedWardName("");
-      return;
-    }
-    let cancelled = false;
-    setLoadingCommunes(true);
-    v3.getCommunesByProvinceId(selectedProvinceId).then((data) => {
-      if (!cancelled) {
-        setCommunes(data);
-        setLoadingCommunes(false);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedProvinceId]);
-
+function CustomerInformationSection({
+  address,
+  onAddressChange,
+}: {
+  address: DeliveryAddressValue;
+  onAddressChange: (value: DeliveryAddressValue) => void;
+}) {
+  const { t } = useTranslation("checkout");
   return (
     <section>
       <h2 className="mb-6 font-heading text-[30px] uppercase leading-none tracking-[0.03em] text-brand-strong lg:mb-8">
-        Thông tin khách hàng
+        {t("customer.title")}
       </h2>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:gap-6">
         <div className="md:col-span-2">
           <Label className="mb-2 font-label-md text-label-md text-on-surface-variant">
-            Họ và Tên
+            {t("customer.name_label")}
           </Label>
           <Input
             name="customer.name"
             required
-            placeholder="Nhập họ và tên của bạn"
+            placeholder={t("customer.name_placeholder")}
             type="text"
             className="border-outline-variant bg-white py-6 text-base focus-visible:border-primary focus-visible:ring-primary"
           />
         </div>
         <div>
           <Label className="mb-2 font-label-md text-label-md text-on-surface-variant">
-            Số Điện Thoại
+            {t("customer.phone_label")}
           </Label>
           <Input
             name="customer.phone"
             required
-            placeholder="0xxx xxx xxx"
+            placeholder={t("customer.phone_placeholder")}
             type="tel"
             className="border-outline-variant bg-white py-6 text-base focus-visible:border-primary focus-visible:ring-primary"
           />
         </div>
         <div>
           <Label className="mb-2 font-label-md text-label-md text-on-surface-variant">
-            Email (Tùy chọn)
+            {t("customer.email_label")}
           </Label>
           <Input
             name="customer.email"
-            placeholder="email@vi-du.com"
+            placeholder={t("customer.email_placeholder")}
             type="email"
             className="border-outline-variant bg-white py-6 text-base focus-visible:border-primary focus-visible:ring-primary"
           />
         </div>
 
-        {/* 2 cấp hành chính: Tỉnh/Thành phố & Xã/Phường */}
-        <div>
-          <Label className="mb-2 font-label-md text-label-md text-on-surface-variant">
-            Tỉnh / Thành phố
-          </Label>
-          <input
-            type="hidden"
-            name="shipping.primaryAddress.province"
-            value={selectedProvinceName}
-          />
-          <select
-            required
-            value={selectedProvinceId}
-            onChange={(e) => {
-              const id = e.target.value;
-              setSelectedProvinceId(id);
-              const found = provinces.find((p) => p.idProvince === id);
-              setSelectedProvinceName(found?.name ?? "");
-              setSelectedWardName("");
-            }}
-            className="flex h-12 w-full rounded-md border border-outline-variant bg-white px-3 py-2 text-base text-on-surface shadow-sm focus-visible:border-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
-          >
-            <option value="">-- Chọn Tỉnh / Thành phố --</option>
-            {provinces.map((p) => (
-              <option key={p.idProvince} value={p.idProvince}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div>
-          <Label className="mb-2 font-label-md text-label-md text-on-surface-variant">
-            Xã / Phường
-          </Label>
-          <select
-            name="shipping.primaryAddress.ward"
-            required
-            value={selectedWardName}
-            onChange={(e) => setSelectedWardName(e.target.value)}
-            disabled={!selectedProvinceId || loadingCommunes}
-            className="flex h-12 w-full rounded-md border border-outline-variant bg-white px-3 py-2 text-base text-on-surface shadow-sm focus-visible:border-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary disabled:cursor-not-allowed disabled:bg-surface-variant/30 disabled:opacity-60"
-          >
-            <option value="">
-              {loadingCommunes
-                ? "-- Đang tải danh sách xã/phường... --"
-                : selectedProvinceId
-                  ? "-- Chọn Xã / Phường --"
-                  : "-- Vui lòng chọn Tỉnh/TP trước --"}
-            </option>
-            {communes.map((c) => (
-              <option key={c.idCommune} value={c.name}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </div>
+        {/* 2 cấp hành chính: Tỉnh/Thành phố & Xã/Phường từ danh mục Phân vùng xã */}
+        <DeliveryAddressFields value={address} onChange={onAddressChange} />
 
         <div className="md:col-span-2">
           <Label className="mb-2 font-label-md text-label-md text-on-surface-variant">
-            Địa chỉ chi tiết
+            {t("customer.address_label")}
           </Label>
           <Input
             name="shipping.primaryAddress.line1"
             required
-            placeholder="Số nhà, tên ngõ, đường..."
+            placeholder={t("customer.address_placeholder")}
             type="text"
             className="border-outline-variant bg-white py-6 text-base focus-visible:border-primary focus-visible:ring-primary"
           />
@@ -198,10 +117,11 @@ function CustomerInformationSection() {
 }
 
 function PaymentMethodSection() {
+  const { t } = useTranslation("checkout");
   return (
     <section>
       <h2 className="mb-6 font-heading text-[30px] uppercase leading-none tracking-[0.03em] text-brand-strong lg:mb-8">
-        Hình thức thanh toán
+        {t("payment_method.title")}
       </h2>
       <input type="hidden" name="paymentMethod" value="bank_transfer" />
       <div className="relative flex flex-col rounded-lg border-2 border-action-positive bg-white p-5 shadow-sm lg:p-6">
@@ -210,17 +130,15 @@ function PaymentMethodSection() {
             <span className="h-2 w-2 rounded-full bg-white" />
           </span>
           <p className="font-body-lg text-body-lg font-bold text-on-surface">
-            Chuyển khoản ngân hàng (100%)
+            {t("payment_method.bank_transfer")}
           </p>
         </div>
         <div className="mt-3 pl-8 text-sm leading-relaxed text-on-surface-variant">
           <p className="italic">
-            Sau khi đặt hàng, thông tin số tài khoản và mã nội dung chuyển khoản
-            sẽ hiển thị ngay trên màn hình.
+            {t("payment_method.bank_transfer_desc")}
           </p>
           <p className="mt-1 text-xs text-on-surface-variant/80">
-            * Lưu ý: Do đặc thù sản phẩm chế tác theo yêu cầu, xưởng bắt đầu sản
-            xuất ngay sau khi nhận được chuyển khoản.
+            {t("payment_method.note")}
           </p>
         </div>
       </div>
@@ -239,20 +157,21 @@ function AdditionalRequirementsSection({
   vatErrors: Partial<Record<"name" | "taxId" | "email" | "address", string>>;
   onVatFieldChange: (field: "name" | "taxId" | "email" | "address") => void;
 }) {
+  const { t } = useTranslation("checkout");
   return (
     <section className="mt-12">
       <h2 className="mb-6 font-heading text-[30px] uppercase leading-none tracking-[0.03em] text-brand-strong lg:mb-8">
-        Yêu cầu bổ sung
+        {t("additional.title")}
       </h2>
       <div className="space-y-6">
         <div>
           <Label className="mb-2 font-label-md text-label-md text-on-surface-variant">
-            Ghi chú đơn hàng
+            {t("additional.notes_label")}
           </Label>
           <Textarea
             name="notes"
             className="min-h-[100px] w-full border-outline-variant bg-white px-4 py-3 text-base focus-visible:border-primary focus-visible:ring-primary"
-            placeholder="Ghi chú về đơn hàng, ví dụ: thời gian hay chỉ dẫn địa điểm giao hàng chi tiết hơn."
+            placeholder={t("additional.notes_placeholder")}
           />
         </div>
         <div className="space-y-1">
@@ -262,17 +181,17 @@ function AdditionalRequirementsSection({
               onCheckedChange={(checked) => onVatCheckedChange(Boolean(checked))}
               className="h-5 w-5 rounded-none border-2 border-outline-variant text-primary data-[state=checked]:border-primary data-[state=checked]:bg-primary"
             />
-            <span>Thông tin nhận hóa đơn VAT</span>
+            <span>{t("additional.vat_toggle")}</span>
           </Label>
           <p className="pl-8 text-xs italic text-on-surface-variant">
-            Nếu không chọn, hóa đơn mặc định xuất theo thông tin người mua
+            {t("additional.vat_hint")}
           </p>
         </div>
         {vatChecked ? (
           <div className="grid grid-cols-1 gap-4 rounded-md border border-outline-variant bg-surface-container-low p-4 md:grid-cols-2 lg:p-6">
             <div>
               <Label className="mb-1 text-xs font-bold uppercase tracking-wider text-on-surface-variant">
-                Tên đơn vị/Cá nhân
+                {t("additional.vat_name")}
               </Label>
               <Input
                 name="vat.name"
@@ -291,7 +210,7 @@ function AdditionalRequirementsSection({
             </div>
             <div>
               <Label className="mb-1 text-xs font-bold uppercase tracking-wider text-on-surface-variant">
-                Mã số thuế
+                {t("additional.vat_tax_id")}
               </Label>
               <Input
                 name="vat.taxId"
@@ -312,7 +231,7 @@ function AdditionalRequirementsSection({
             </div>
             <div>
               <Label className="mb-1 text-xs font-bold uppercase tracking-wider text-on-surface-variant">
-                Email nhận hóa đơn
+                {t("additional.vat_email")}
               </Label>
               <Input
                 name="vat.email"
@@ -333,7 +252,7 @@ function AdditionalRequirementsSection({
             </div>
             <div className="md:col-span-2">
               <Label className="mb-1 text-xs font-bold uppercase tracking-wider text-on-surface-variant">
-                Địa chỉ hóa đơn
+                {t("additional.vat_address")}
               </Label>
               <Input
                 name="vat.address"
@@ -368,59 +287,29 @@ function PurchaseNoticeModal({
   onOpenChange: (open: boolean) => void;
   onAccept: () => void;
 }) {
+  const { t } = useTranslation("checkout");
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[85vh] max-w-lg overflow-y-auto bg-white p-6 sm:p-8">
         <DialogHeader>
           <DialogTitle className="font-heading text-2xl uppercase tracking-wide text-brand-strong">
-            Lưu ý mua hàng & Quy định dịch vụ
+            {t("notice.title")}
           </DialogTitle>
           <DialogDescription className="text-sm text-on-surface-variant">
-            Kính mời Quý khách đọc kỹ các quy định sau trước khi hoàn tất đặt hàng tại Phùng Thị:
+            {t("notice.description")}
           </DialogDescription>
         </DialogHeader>
         <div className="mt-4 space-y-4 text-sm leading-relaxed text-on-surface">
-          <div className="rounded-lg bg-surface-container-low p-4">
-            <h4 className="font-semibold text-brand-strong">
-              1. Thanh toán chuyển khoản 100%
-            </h4>
-            <p className="mt-1 text-xs text-on-surface-variant sm:text-sm">
-              Do cúp vinh danh, kỷ niệm chương và quà tặng là sản phẩm sản xuất
-              theo yêu cầu riêng (in ấn, khắc laser thông tin cá nhân/doanh
-              nghiệp), chúng tôi chỉ bắt đầu chế tác sau khi nhận đủ 100% thanh
-              toán qua chuyển khoản ngân hàng.
-            </p>
-          </div>
-          <div className="rounded-lg bg-surface-container-low p-4">
-            <h4 className="font-semibold text-brand-strong">
-              2. Duyệt maket thiết kế
-            </h4>
-            <p className="mt-1 text-xs text-on-surface-variant sm:text-sm">
-              Sau khi đơn hàng được tạo, chuyên viên thiết kế sẽ gửi bản duyệt
-              maket chi tiết qua Zalo/SĐT để Quý khách xác nhận trước khi tiến
-              hành in/khắc thực tế.
-            </p>
-          </div>
-          <div className="rounded-lg bg-surface-container-low p-4">
-            <h4 className="font-semibold text-brand-strong">
-              3. Thời gian gia công & Giao hàng
-            </h4>
-            <p className="mt-1 text-xs text-on-surface-variant sm:text-sm">
-              Thời gian chế tác tiêu chuẩn từ 1 – 3 ngày làm việc kể từ thời
-              điểm chốt maket và xác nhận thanh toán. Đơn hàng được đóng gói
-              bọc xốp chống sốc và chuyển phát tận nơi.
-            </p>
-          </div>
-          <div className="rounded-lg bg-surface-container-low p-4">
-            <h4 className="font-semibold text-brand-strong">
-              4. Đồng kiểm & Đổi trả
-            </h4>
-            <p className="mt-1 text-xs text-on-surface-variant sm:text-sm">
-              Quý khách có quyền đồng kiểm khi nhận hàng. Nếu sản phẩm bị nứt vỡ
-              do vận chuyển hoặc sai lệch nội dung in/khắc so với bản duyệt, Phùng
-              Thị cam kết sản xuất lại và đổi mới 1:1 miễn phí.
-            </p>
-          </div>
+          {(["payment", "proof", "lead_time", "returns"] as const).map((section) => (
+            <div key={section} className="rounded-lg bg-surface-container-low p-4">
+              <h4 className="font-semibold text-brand-strong">
+                {t(`notice.${section}_title`)}
+              </h4>
+              <p className="mt-1 text-xs text-on-surface-variant sm:text-sm">
+                {t(`notice.${section}_body`)}
+              </p>
+            </div>
+          ))}
         </div>
         <DialogFooter className="mt-6">
           <Button
@@ -431,7 +320,7 @@ function PurchaseNoticeModal({
               onOpenChange(false);
             }}
           >
-            Tôi đã hiểu và đồng ý
+            {t("notice.accept")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -443,7 +332,20 @@ export function CheckoutForm({
   error,
   onSubmit,
   checkoutItems,
-  subtotal,
+  totals,
+  quote,
+  quoteLoading,
+  address,
+  onAddressChange,
+  daysOptionKey,
+  onDaysOptionChange,
+  daysOptionNotice,
+  contactRequired,
+  contactHref,
+  pricingRevealed,
+  pricingStatus,
+  quoteError,
+  onRetryQuote,
   locale,
   showMobileSummary,
   onToggleMobileSummary,
@@ -459,7 +361,22 @@ export function CheckoutForm({
   error: string;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   checkoutItems: CheckoutItem[];
-  subtotal: number;
+  totals: CheckoutTotals | null;
+  quote: CheckoutQuote | null;
+  quoteLoading: boolean;
+  address: DeliveryAddressValue;
+  onAddressChange: (value: DeliveryAddressValue) => void;
+  daysOptionKey: string;
+  onDaysOptionChange: (key: string) => void;
+  daysOptionNotice: string;
+  contactRequired: ContactRequiredReason | null;
+  contactHref: string;
+  /** Production time, payment, notes/VAT, agreement and submit show only once a price exists. */
+  pricingRevealed: boolean;
+  /** Quote state for the current ward while the lower sections are hidden. */
+  pricingStatus: "idle" | "loading" | "error";
+  quoteError: string;
+  onRetryQuote: () => void;
   locale: CheckoutLocale;
   showMobileSummary: boolean;
   onToggleMobileSummary: () => void;
@@ -474,6 +391,7 @@ export function CheckoutForm({
   submitting: boolean;
   hasInvalidLines: boolean;
 }) {
+  const { t } = useTranslation("checkout");
   const [showTermsModal, setShowTermsModal] = useState(false);
 
   return (
@@ -492,62 +410,113 @@ export function CheckoutForm({
           isOpen={showMobileSummary}
           onToggle={onToggleMobileSummary}
           items={checkoutItems}
-          subtotal={subtotal}
+          totals={totals}
+          loading={quoteLoading}
           locale={locale}
         />
         <div className="mx-auto w-full max-w-[640px] space-y-12 px-4 pb-12 pt-8 sm:px-6 lg:mr-0 lg:max-w-[720px] lg:px-12 lg:py-16 xl:px-16">
-          <CustomerInformationSection />
-          <PaymentMethodSection />
-          <AdditionalRequirementsSection
-            vatChecked={vatChecked}
-            onVatCheckedChange={onVatCheckedChange}
-            vatErrors={vatErrors}
-            onVatFieldChange={onVatFieldChange}
-          />
+          <CustomerInformationSection address={address} onAddressChange={onAddressChange} />
 
-          {/* Cam kết lưu ý mua hàng trước khi thanh toán */}
-          <div className="mt-8 space-y-4">
-            <Label className="group flex cursor-pointer items-start gap-3 text-sm text-on-surface">
-              <Checkbox
-                checked={agreementChecked}
-                onCheckedChange={(checked) =>
-                  onAgreementCheckedChange(Boolean(checked))
-                }
-                className="mt-0.5 h-5 w-5 rounded-none border-2 border-outline-variant text-primary data-[state=checked]:border-primary data-[state=checked]:bg-primary"
-              />
-              <span className="leading-tight">
-                Tôi đã đọc hiểu và đồng ý nội dung trong{" "}
-                <button
-                  type="button"
-                  onClick={() => setShowTermsModal(true)}
-                  className="font-semibold text-primary underline underline-offset-4 hover:text-brand-strong focus:outline-none"
-                >
-                  lưu ý mua hàng
-                </button>
-              </span>
-            </Label>
-            <PurchaseNoticeModal
-              open={showTermsModal}
-              onOpenChange={setShowTermsModal}
-              onAccept={() => onAgreementCheckedChange(true)}
+          {/* Pricing status for the chosen ward while the rest of the checkout is hidden. */}
+          {!pricingRevealed && !contactRequired && pricingStatus === "loading" ? (
+            <p role="status" className="text-sm text-on-surface-variant">
+              {t("summary.quote_loading")}
+            </p>
+          ) : null}
+          {!pricingRevealed && !contactRequired && pricingStatus === "error" ? (
+            <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-error/20 bg-error-container px-4 py-3 text-sm text-error">
+              <span className="flex-1">{quoteError}</span>
+              <Button type="button" variant="outline" size="sm" onClick={onRetryQuote}>
+                {t("errors.retry")}
+              </Button>
+            </div>
+          ) : null}
+
+          {contactRequired ? (
+            <ContactRequiredNotice
+              reason={contactRequired}
+              maxQuantity={quote?.quantityBand?.max ?? null}
+              contactHref={contactHref}
+            />
+          ) : null}
+
+          {/* Hidden (not unmounted) so entered values survive an address change. */}
+          <div className={pricingRevealed ? "space-y-12" : "hidden"} aria-hidden={!pricingRevealed}>
+            <ProductionTimeSection
+              quote={quote}
+              loading={quoteLoading}
+              value={daysOptionKey}
+              onChange={onDaysOptionChange}
+              notice={daysOptionNotice}
+            />
+            <PaymentMethodSection />
+            <AdditionalRequirementsSection
+              vatChecked={vatChecked}
+              onVatCheckedChange={onVatCheckedChange}
+              vatErrors={vatErrors}
+              onVatFieldChange={onVatFieldChange}
             />
           </div>
 
-          <div className="mt-10 lg:mt-12">
-            <Button
-              type="submit"
-              disabled={submitting || hasInvalidLines || !agreementChecked}
-              className="w-full rounded-md bg-action-positive py-8 font-label-md text-label-md uppercase tracking-widest text-white shadow-xl transition-all hover:bg-action-positive-hover hover:shadow-2xl active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {submitting
-                ? "Đang gửi đơn..."
-                : "Đặt hàng và nhận thông tin chuyển khoản"}
-            </Button>
+          {/* Agreement and submit stay visible (submit disabled until priced) so the page never looks
+              broken on arrival; they hide only when the order must go through the hotline. */}
+          <div className={contactRequired ? "hidden" : "space-y-12"}>
+            {/* Cam kết lưu ý mua hàng trước khi thanh toán */}
+            <div className="mt-8 space-y-4">
+              <Label className="group flex cursor-pointer items-start gap-3 text-sm text-on-surface">
+                <Checkbox
+                  checked={agreementChecked}
+                  onCheckedChange={(checked) =>
+                    onAgreementCheckedChange(Boolean(checked))
+                  }
+                  className="mt-0.5 h-5 w-5 rounded-none border-2 border-outline-variant text-primary data-[state=checked]:border-primary data-[state=checked]:bg-primary"
+                />
+                <span className="leading-tight">
+                  {t("agreement_prefix")}{" "}
+                  <button
+                    type="button"
+                    onClick={() => setShowTermsModal(true)}
+                    className="font-semibold text-primary underline underline-offset-4 hover:text-brand-strong focus:outline-none"
+                  >
+                    {t("agreement_link")}
+                  </button>
+                </span>
+              </Label>
+              <PurchaseNoticeModal
+                open={showTermsModal}
+                onOpenChange={setShowTermsModal}
+                onAccept={() => onAgreementCheckedChange(true)}
+              />
+            </div>
+
+            <div className="mt-10 lg:mt-12">
+              <Button
+                type="submit"
+                disabled={
+                  submitting ||
+                  hasInvalidLines ||
+                  !agreementChecked ||
+                  contactRequired !== null ||
+                  !totals
+                }
+                className="w-full rounded-md bg-action-positive py-8 font-label-md text-label-md uppercase tracking-widest text-white shadow-xl transition-all hover:bg-action-positive-hover hover:shadow-2xl active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {submitting
+                  ? t("submitting")
+                  : t("submit")}
+              </Button>
+              {!totals && !submitting ? (
+                <p className="mt-3 text-center text-sm text-on-surface-variant">
+                  {pricingRevealed ? t("production_time.required") : t("summary.price_pending")}
+                </p>
+              ) : null}
+            </div>
           </div>
         </div>
         <DesktopOrderSummary
           items={checkoutItems}
-          subtotal={subtotal}
+          totals={totals}
+          loading={quoteLoading}
           locale={locale}
         />
       </form>

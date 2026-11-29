@@ -62,9 +62,12 @@ export function OrderBankhubSection({
     <Container className="p-0">
       <div className="flex items-center justify-between border-b border-ui-border-base px-6 py-4">
         <Heading level="h2">Bank transfer (BankHub)</Heading>
-        <StatusBadge color={bankhubBadgeColor(payment.bankhubStatus)}>
-          {formatStatusLabel(payment.bankhubStatus)}
-        </StatusBadge>
+        <div className="flex items-center gap-x-2">
+          {payment.overpaidAmount > 0 ? <StatusBadge color="red">Overpaid</StatusBadge> : null}
+          <StatusBadge color={bankhubBadgeColor(payment.bankhubStatus)}>
+            {formatStatusLabel(payment.bankhubStatus)}
+          </StatusBadge>
+        </div>
       </div>
 
       <div className="flex flex-col gap-y-4 p-6">
@@ -84,6 +87,13 @@ export function OrderBankhubSection({
           </DetailRow>
         </div>
 
+        {payment.overpaidAmount > 0 ? (
+          <Text size="small" className="rounded-lg border border-ui-border-error bg-ui-bg-subtle p-3 text-ui-fg-error">
+            Customer overpaid by {formatAdminCurrency(payment.overpaidAmount, currency)}. Received{" "}
+            {formatAdminCurrency(payment.paidAmount, currency)} for an order total of{" "}
+            {formatAdminCurrency(order.totals.totalAmount, currency)}. Refund or settle the difference manually.
+          </Text>
+        ) : null}
         {payment.bankhubStatus === "not_configured" ? (
           <Text size="small" className="rounded-lg border border-ui-border-base bg-ui-bg-subtle p-3 text-ui-fg-subtle">
             BankHub is not configured. A super-admin must set the JETPAY env and enable Settings → Payments.

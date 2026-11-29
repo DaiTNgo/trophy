@@ -13,7 +13,7 @@ import {
   getCollectionPath,
   getProductPath,
 } from "@/lib/storefront-paths";
-import { formatCurrency } from "@/lib/utils";
+import { formatDisplayPrice } from "@/lib/utils";
 
 interface SearchResultsProps {
   results: SearchResultsType | null;
@@ -46,8 +46,8 @@ function ProductResult({ product }: { product: SearchProduct }) {
           {product.title}
         </p>
         <p className="text-xs text-gray-500">
-          {product.priceFrom ? t("search_price_from") : ""}
-          {formatCurrency(product.priceAmount)}
+          {product.purchasable && product.priceFrom && product.priceAmount !== null ? t("search_price_from") : ""}
+          {formatDisplayPrice(product.priceAmount, product.purchasable, t("contact_short", { ns: "products" }))}
         </p>
       </div>
     </Link>

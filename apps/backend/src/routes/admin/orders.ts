@@ -36,6 +36,7 @@ import {
   parseVariantSnapshot,
 } from "../../lib/order-utils";
 import { parseJson, parseParams } from "../../lib/validation";
+import { nextMisaRetryAt } from "../../lib/misa-order-retry";
 import { storageCleanupJobValues } from "../../lib/storage-cleanup-outbox";
 
 const orderNumberParamsSchema = v.object({
@@ -70,6 +71,8 @@ type OrderItemRow = typeof orderItems.$inferSelect;
 
 function serializeAdminPayment(orderRow: OrderRow, transactionRows: PaymentTransactionRow[]) {
   return {
+    // Amount received beyond the order total (customer transferred too much); needs a manual refund decision.
+    overpaidAmount: Math.max(orderRow.paidAmount - orderRow.totalAmount, 0),
     bankhubStatus: orderRow.bankhubStatus,
     bankhubLastError: orderRow.bankhubLastError,
     bankhubInitializedAt: orderRow.bankhubInitializedAt?.toISOString() ?? null,
@@ -124,6 +127,8 @@ function serializeAdminOrderDetail(
       lastError: orderRow.misaLastError,
       attemptCount: orderRow.misaAttemptCount,
       syncedAt: orderRow.misaSyncedAt?.toISOString() ?? null,
+      paymentSyncedAmount: orderRow.misaPaymentSyncedAmount,
+      paymentLastError: orderRow.misaPaymentLastError,
     },
     payment: serializeAdminPayment(orderRow, transactionRows),
     totals: {
@@ -227,6 +232,7 @@ async function synchronizeOrderWithMisa(
         misaLastError: null,
         misaAttemptCount: order.misaAttemptCount + 1,
         misaSyncedAt: new Date(),
+        misaNextAttemptAt: null,
       })
       .where(eq(orders.id, order.id));
     return { ok: true as const };
@@ -238,6 +244,7 @@ async function synchronizeOrderWithMisa(
         misaSyncStatus: "failed",
         misaLastError: message,
         misaAttemptCount: order.misaAttemptCount + 1,
+        misaNextAttemptAt: nextMisaRetryAt(order.misaAttemptCount + 1),
       })
       .where(eq(orders.id, order.id));
     return { ok: false as const, message };

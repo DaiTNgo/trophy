@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { AppEnv } from "../../lib/env";
 import { storefrontBrandAssetsRoute } from "./brand-assets";
 import { storefrontCategoriesRoute } from "./categories";
+import { storefrontCheckoutRoute } from "./checkout";
 import { storefrontCollectionsRoute } from "./collections";
 import { storefrontProductsRoute } from "./products";
 import { customizationAssetsRoute as storefrontCustomizationAssetsRoute } from "./customization-assets";
@@ -15,6 +16,7 @@ export const storefrontRoute = new Hono<AppEnv>()
   .route("/collections", storefrontCollectionsRoute)
   .route("/products", storefrontProductsRoute)
   .route("/customizations/assets", storefrontCustomizationAssetsRoute)
+  .route("/checkout", storefrontCheckoutRoute)
   .route("/orders", storefrontOrdersRoute)
   .route("/payments", storefrontPaymentsRoute)
   .route("/articles", storefrontArticlesRoute);

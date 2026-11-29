@@ -20,10 +20,12 @@ import enCart from "./locales/en/cart.json";
 import viCart from "./locales/vi/cart.json";
 import enNews from "./locales/en/news.json";
 import viNews from "./locales/vi/news.json";
+import enCheckout from "./locales/en/checkout.json";
+import viCheckout from "./locales/vi/checkout.json";
 
 const resources = {
-  en: { common: enCommon, about: enAbout, home: enHome, contact: enContact, layout: enLayout, orderLookup: enOrderLookup, products: enProducts, cart: enCart, news: enNews },
-  vi: { common: viCommon, about: viAbout, home: viHome, contact: viContact, layout: viLayout, orderLookup: viOrderLookup, products: viProducts, cart: viCart, news: viNews },
+  en: { common: enCommon, about: enAbout, home: enHome, contact: enContact, layout: enLayout, orderLookup: enOrderLookup, products: enProducts, cart: enCart, news: enNews, checkout: enCheckout },
+  vi: { common: viCommon, about: viAbout, home: viHome, contact: viContact, layout: viLayout, orderLookup: viOrderLookup, products: viProducts, cart: viCart, news: viNews, checkout: viCheckout },
 };
 
 export const localeCookie = createCookie("lng", {

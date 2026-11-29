@@ -8,7 +8,8 @@ import {
   signWebhookResponse,
   verifyWebhookSignature,
 } from "../../lib/bankhub";
-import { processBankhubWebhookRecord } from "../../lib/bankhub-payments";
+import { processBankhubWebhookMessage } from "../../lib/bankhub-payments";
+import { processMisaPaymentSyncs } from "../../lib/misa-payment-sync";
 import type { AppEnv } from "../../lib/env";
 
 // JETPAY may send ids as numbers; normalize to trimmed strings.
@@ -65,7 +66,12 @@ export const jetpayBankhubWebhookRoute = new Hono<AppEnv>().post("/", async (c) 
   }
 
   const rawBody = await c.req.text();
-  bankhubLogger.debug({ event: "bankhub.webhook.raw", sourceIp, body: rawBody.slice(0, 8000) });
+  // The signature in the body authenticates the delivery: never write it to logs.
+  bankhubLogger.debug({
+    event: "bankhub.webhook.raw",
+    sourceIp,
+    body: rawBody.replace(/("signature"\s*:\s*)"[^"]*"/g, '$1"[redacted]"').slice(0, 8000),
+  });
   let body: unknown;
   try {
     body = JSON.parse(rawBody);
@@ -106,10 +112,19 @@ export const jetpayBankhubWebhookRoute = new Hono<AppEnv>().post("/", async (c) 
 
   const { msgId } = parsed.output.header;
   const db = getDb(c.env);
-  const records = [];
-  for (const record of parsed.output.data.records) {
-    records.push(await processBankhubWebhookRecord(db, record, msgId));
+  const processed = await processBankhubWebhookMessage(db, parsed.output.data.records, msgId);
+  if (!processed.ok) {
+    return c.json({ error: "msgId was already used for different records" }, 409);
   }
+  const { records } = processed;
+
+  // Tell MISA about the new payment without holding up Jetpay's response; the cron retries on failure.
+  void processMisaPaymentSyncs(c.env).catch((error) =>
+    bankhubLogger.error({
+      event: "misa.payment.trigger_failed",
+      message: error instanceof Error ? error.message : String(error),
+    }),
+  );
 
   const responseMsgId = randomUUID();
   bankhubLogger.info({

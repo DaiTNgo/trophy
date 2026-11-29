@@ -181,6 +181,7 @@ export function reconcileVariantRows(
       sku: current?.sku ?? "",
       price: current?.price ?? 0,
       referencePrice: current?.referencePrice ?? 0,
+      vatRate: current?.vatRate ?? null,
       options: blueprint.options,
       attributes: current?.attributes ?? [],
       media: current?.media ?? [],

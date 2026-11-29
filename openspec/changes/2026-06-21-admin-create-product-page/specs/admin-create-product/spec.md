@@ -83,7 +83,7 @@ The system SHALL use the `Variants` tab to edit variant rows, commercial data, a
 #### Scenario: Edit a default variant row
 - **WHEN** variants are disabled and an admin reaches the `Variants` tab
 - **THEN** the system shows a single default variant row
-- **AND** the row supports variant-level fields such as title, SKU, inventory quantity, optional backorder behavior, price inputs, and media management
+- **AND** the row supports variant-level fields such as title, SKU, price inputs, and media management
 
 #### Scenario: Edit generated variant rows
 - **WHEN** variants are enabled and an admin reaches the `Variants` tab

@@ -26,7 +26,7 @@
 - Storefront keeps products visible and disables invalid option choices by current selection context.
 - Storefront auto-reselects first valid variant by `variant.position`, then `variant.id`.
 - Contact Price variants are selectable; `Contact for price` takes CTA precedence and opens inquiry without cart/order creation.
-- Inventory/backorder affect purchase CTA, not option validity.
+- No inventory/backorder tracking: every priced valid variant shows `Add to cart`; Contact Price shows `Contact for price`.
 
 ## Next Step
 

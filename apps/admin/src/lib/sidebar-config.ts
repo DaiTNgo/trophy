@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import { Boxes, Landmark, Newspaper, Package, Palette, Settings, ShieldCheck, ShoppingCart, Tag, Type, Users } from "lucide-react";
+import { Boxes, Calculator, Landmark, Newspaper, Package, Palette, Settings, ShieldCheck, ShoppingCart, Tag, Type, Users } from "lucide-react";
 
 export type SidebarNavItem = {
   label: string;
@@ -8,6 +8,8 @@ export type SidebarNavItem = {
   prefixes: string[];
   children?: SidebarNavItem[];
   requiresSuperAdmin?: boolean;
+  /** Shows the "N chờ duyệt" badge for pending pricing config versions. */
+  showsPricingPendingBadge?: boolean;
 };
 
 export const primarySidebarItems: SidebarNavItem[] = [
@@ -87,6 +89,7 @@ export const bottomSidebarItems: SidebarNavItem[] = [
     to: "/settings",
     icon: Settings,
     prefixes: ["/settings"],
+    showsPricingPendingBadge: true,
     children: [
       {
         label: "Security",
@@ -99,6 +102,13 @@ export const bottomSidebarItems: SidebarNavItem[] = [
         to: "/settings/payments",
         icon: Landmark,
         prefixes: ["/settings/payments"],
+      },
+      {
+        label: "Bảng giá & phân vùng",
+        to: "/settings/pricing",
+        icon: Calculator,
+        prefixes: ["/settings/pricing"],
+        showsPricingPendingBadge: true,
       },
     ],
   },

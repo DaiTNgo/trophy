@@ -41,6 +41,14 @@ import {
 } from "../../lib/order-utils";
 import { jsonError, parseJson } from "../../lib/validation";
 import {
+  buildQuoteSnapshot,
+  quoteCheckout,
+  toShopperQuote,
+} from "../../lib/pricing/checkout-quote";
+import { getPricingConfigStore } from "../../lib/pricing/store";
+import { isPurchasable } from "../../lib/pricing/purchasability";
+import { daysOptionKeySchema, wardCodeSchema } from "./checkout";
+import {
   isMisaConfigured,
   MisaRequestError,
   syncMisaOrder,
@@ -48,6 +56,8 @@ import {
 } from "../../lib/misa";
 import { transferOrderItemMedia } from "../../lib/order-media-transfer-service";
 import { bankhubLogger } from "../../lib/bankhub";
+import { isUniqueViolation } from "../../lib/db-errors";
+import { nextMisaRetryAt } from "../../lib/misa-order-retry";
 import {
   initializeBankhubForOrder,
   initializeBankhubForOrderId,
@@ -76,6 +86,7 @@ function isDuplicateMisaTaxCode(error: MisaRequestError) {
   );
 }
 
+// Ward/province come from the active ward zoning (by wardCode); only the street is free text.
 const addressSchema = v.object({
   line1: v.pipe(
     v.string(),
@@ -84,24 +95,7 @@ const addressSchema = v.object({
     v.maxLength(500),
   ),
   line2: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(500))),
-  city: v.optional(
-    v.pipe(
-      v.string(),
-      v.trim(),
-      v.minLength(1, "City is required"),
-      v.maxLength(255),
-    ),
-  ),
-  province: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(255))),
-  postalCode: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(20))),
-  country: v.optional(
-    v.pipe(
-      v.string(),
-      v.trim(),
-      v.minLength(1, "Country is required"),
-      v.maxLength(100),
-    ),
-  ),
+  wardCode: wardCodeSchema,
 });
 
 const differentShippingAddressSchema = v.object({
@@ -173,6 +167,9 @@ const createOrderSchema = v.object({
     v.array(orderItemInputSchema),
     v.minLength(1, "At least one item is required"),
   ),
+  // Production time option and the total the shopper saw in the checkout quote.
+  daysOptionKey: daysOptionKeySchema,
+  expectedTotalAmount: v.pipe(v.number(), v.integer(), v.minValue(0)),
   notes: v.optional(
     v.pipe(v.string(), v.trim(), v.maxLength(2000, "Order note is too long")),
   ),
@@ -281,8 +278,6 @@ type CustomizationSnapshot = StoredCustomizationSnapshot;
 type ItemValidationResult =
   | {
       ok: true;
-      unitPrice: number;
-      lineSubtotal: number;
       productSnapshot: StoredProductSnapshot;
       variantSnapshot: StoredVariantSnapshot;
       backgroundSnapshot: BackgroundSnapshot | null;
@@ -433,14 +428,6 @@ async function lookupResolvedProductCustomization(
   };
 }
 
-function validateVariantPrice(variant: VariantRow) {
-  if (variant.priceAmount === null || variant.priceAmount === undefined) {
-    return { ok: false as const, reason: "contact_price" as const };
-  }
-
-  return { ok: true as const, unitPrice: variant.priceAmount };
-}
-
 function buildBackendCustomizationTemplate(
   productId: number,
   productTitle: string,
@@ -501,15 +488,6 @@ async function validateAndBuildItemSnapshot(
     return {
       ok: false,
       error: `Variant ${item.variantId} does not belong to product ${item.productId}`,
-      status: 422,
-    };
-  }
-
-  const priceResult = validateVariantPrice(variant);
-  if (!priceResult.ok) {
-    return {
-      ok: false,
-      error: `Variant ${item.variantId} has no price (Contact Price items cannot be ordered)`,
       status: 422,
     };
   }
@@ -624,8 +602,6 @@ async function validateAndBuildItemSnapshot(
 
   return {
     ok: true,
-    unitPrice: priceResult.unitPrice,
-    lineSubtotal: priceResult.unitPrice * item.quantity,
     productSnapshot,
     variantSnapshot,
     backgroundSnapshot,
@@ -673,6 +649,51 @@ async function signCheckoutAccessToken(payload: string, secret: string) {
     new TextEncoder().encode(payload),
   );
   return bytesToBase64Url(new Uint8Array(signature));
+}
+
+class OrderInsertFailedError extends Error {}
+
+function readIdempotencyKey(value: string | undefined): string | null | "invalid" {
+  const key = value?.trim();
+  if (!key) return null;
+  return /^[A-Za-z0-9_-]{8,128}$/.test(key) ? key : "invalid";
+}
+
+async function findOrderByIdempotencyKey(db: DbType, key: string) {
+  const [row] = await db
+    .select()
+    .from(orders)
+    .where(eq(orders.idempotencyKey, key))
+    .limit(1);
+  return row ?? null;
+}
+
+/** Answers a repeated create-order request with the order the first request made. */
+async function replayCreatedOrder(
+  c: Context<AppEnv>,
+  order: typeof orders.$inferSelect,
+) {
+  const checkoutAccess = await createCheckoutAccessToken(c.env, order.orderNumber);
+  return c.json(
+    {
+      order: {
+        id: order.id,
+        orderNumber: order.orderNumber,
+        status: order.status as OrderStatus,
+        paymentStatus: order.paymentStatus as PaymentStatus,
+        fulfillmentStatus: order.fulfillmentStatus as FulfillmentStatus,
+        subtotalAmount: order.subtotalAmount,
+        vatAmount: order.vatAmount,
+        totalAmount: order.totalAmount,
+        currencyCode: order.currencyCode,
+        itemCount: order.itemCount,
+        createdAt: order.createdAt.toISOString(),
+        checkoutAccessToken: checkoutAccess.token,
+        checkoutAccessExpiresAt: checkoutAccess.expiresAt.toISOString(),
+      },
+    },
+    200,
+  );
 }
 
 export async function createCheckoutAccessToken(
@@ -922,7 +943,7 @@ export const storefrontOrdersRoute = new Hono<AppEnv>()
             ) as string)
           : null;
 
-        if (variant.priceAmount === null || variant.priceAmount === undefined) {
+        if (!isPurchasable(variant)) {
           return {
             productId: item.productId,
             variantId: item.variantId,
@@ -935,6 +956,7 @@ export const storefrontOrdersRoute = new Hono<AppEnv>()
               sku: variant.sku,
               thumbnail,
               priceAmount: null,
+              purchasable: false,
               customizable: customization?.enabled === true,
               requiresCustomization: customization?.enabled === true,
               isContactPrice: true,
@@ -960,6 +982,7 @@ export const storefrontOrdersRoute = new Hono<AppEnv>()
             sku: variant.sku,
             thumbnail,
             priceAmount: variant.priceAmount,
+            purchasable: true,
             customizable: customization?.enabled === true,
             requiresCustomization: customization?.enabled === true,
             isContactPrice: false,
@@ -1107,10 +1130,17 @@ export const storefrontOrdersRoute = new Hono<AppEnv>()
     }
 
     const db = getDb(c.env);
+
+    const idempotencyKey = readIdempotencyKey(c.req.header("Idempotency-Key"));
+    if (idempotencyKey === "invalid") {
+      return jsonError(c, 400, "Idempotency-Key must be 8-128 characters of letters, digits, '-' or '_'");
+    }
+    if (idempotencyKey) {
+      const replay = await findOrderByIdempotencyKey(db, idempotencyKey);
+      if (replay) return replayCreatedOrder(c, replay);
+    }
     const validatedItems: Array<{
       input: OrderItemInput;
-      unitPrice: number;
-      lineSubtotal: number;
       productSnapshot: StoredProductSnapshot;
       variantSnapshot: StoredVariantSnapshot;
       backgroundSnapshot: BackgroundSnapshot | null;
@@ -1131,8 +1161,6 @@ export const storefrontOrdersRoute = new Hono<AppEnv>()
 
       validatedItems.push({
         input: item,
-        unitPrice: result.unitPrice,
-        lineSubtotal: result.lineSubtotal,
         productSnapshot: result.productSnapshot,
         variantSnapshot: result.variantSnapshot,
         backgroundSnapshot: result.backgroundSnapshot,
@@ -1141,22 +1169,91 @@ export const storefrontOrdersRoute = new Hono<AppEnv>()
       });
     }
 
-    const subtotalAmount = validatedItems.reduce(
-      (sum, item) => sum + item.lineSubtotal,
-      0,
-    );
-    const totalAmount = subtotalAmount;
+    // Price server-side from the active pricing config; never trust client amounts.
+    const deliveryAddress =
+      input.shipping.shipToDifferentAddress && input.shipping.differentAddress
+        ? input.shipping.differentAddress.address
+        : input.shipping.primaryAddress;
+    const quoted = await quoteCheckout(db, getPricingConfigStore(c.env), {
+      items: input.items,
+      wardCode: deliveryAddress.wardCode,
+      daysOptionKey: input.daysOptionKey,
+    });
+    if (!quoted.ok) {
+      if (quoted.status === 503) {
+        return c.json({ error: quoted.message, code: quoted.code }, 503);
+      }
+      return c.json(
+        {
+          error: quoted.message,
+          code: quoted.code,
+          variantIds: "variantIds" in quoted ? quoted.variantIds : undefined,
+        },
+        422,
+      );
+    }
+    if (quoted.quote.status === "contact_required" || !quoted.quote.selection) {
+      return c.json(
+        {
+          error: "Đơn hàng này cần liên hệ để được báo giá.",
+          code: quoted.quote.status === "contact_required" ? quoted.quote.reason : "days_option_unavailable",
+          variantIds: undefined,
+        },
+        422,
+      );
+    }
+    const selection = quoted.quote.selection;
+    if (selection.totalAmount !== input.expectedTotalAmount) {
+      return c.json(
+        {
+          error: "Giá đơn hàng vừa được cập nhật. Vui lòng kiểm tra lại tổng tiền trước khi đặt hàng.",
+          code: "quote_changed" as const,
+          quote: toShopperQuote(quoted.quote),
+        },
+        409,
+      );
+    }
+
+    const subtotalAmount = selection.subtotalAmount;
+    const vatAmount = selection.vatAmount;
+    const totalAmount = selection.totalAmount;
     const itemCount = validatedItems.reduce(
       (sum, item) => sum + item.input.quantity,
       0,
     );
     const now = Date.now();
 
-    const primaryAddressJson = JSON.stringify(input.shipping.primaryAddress);
+    if (!quoted.wards.has(input.shipping.primaryAddress.wardCode)) {
+      return c.json(
+        {
+          error: "Xã/phường của địa chỉ không còn trong danh mục. Vui lòng chọn lại địa chỉ.",
+          code: "ward_unknown" as const,
+          variantIds: undefined,
+        },
+        422,
+      );
+    }
+    // Ward name is stored as `city` so existing address displays read "street, ward, province".
+    const toAddressSnapshot = (address: typeof input.shipping.primaryAddress) => {
+      const ward = quoted.wards.get(address.wardCode)!;
+      return {
+        line1: address.line1,
+        ...(address.line2 ? { line2: address.line2 } : {}),
+        wardCode: ward.code,
+        city: ward.name,
+        province: ward.provinceName,
+        provinceCode: ward.provinceCode,
+        country: "VN",
+      };
+    };
+    const primaryAddressJson = JSON.stringify(
+      toAddressSnapshot(input.shipping.primaryAddress),
+    );
     const shippingAddressJson =
       input.shipping.shipToDifferentAddress && input.shipping.differentAddress
         ? JSON.stringify({
             ...input.shipping.differentAddress,
+            address: toAddressSnapshot(input.shipping.differentAddress.address),
             recipientPhone: normalizePhoneForLookup(
               input.shipping.differentAddress.recipientPhone,
             ),
@@ -1199,67 +1296,93 @@ export const storefrontOrdersRoute = new Hono<AppEnv>()
       }
     }
 
-    const [insertedOrder] = await db
-      .insert(orders)
-      .values({
-        // `orderNumber` is non-nullable, but the final increment number exists
-        // only after SQLite assigns the row ID. This value never leaves the request.
-        orderNumber: `creating-${crypto.randomUUID()}`,
-        status: "pending" satisfies OrderStatus,
-        paymentStatus: "pending" satisfies PaymentStatus,
-        fulfillmentStatus: "unfulfilled" satisfies FulfillmentStatus,
-        paymentMethod: input.payment.method satisfies PaymentMethod,
-        customerName: input.customer.name,
-        customerPhone: normalizedCustomerPhone,
-        customerEmail: input.customer.email ?? null,
-        notes: input.notes || null,
-        vatDetailsJson: input.vat ? JSON.stringify(input.vat) : null,
-        primaryAddressJson,
-        shippingAddressJson,
-        shipToDifferentAddress: input.shipping.shipToDifferentAddress,
-        subtotalAmount,
-        totalAmount,
-        currencyCode: "VND",
-        itemCount,
-        createdAt: new Date(now),
-        updatedAt: new Date(now),
-      })
-      .returning({ id: orders.id, createdAt: orders.createdAt });
+    let created: { insertedOrder: { id: number; createdAt: Date }; orderNumber: string; itemIds: number[] };
+    try {
+      // Order, its number and its items commit together or not at all.
+      created = await db.transaction(async (tx) => {
+        const itemIds: number[] = [];
+        const [insertedOrder] = await tx
+          .insert(orders)
+          .values({
+            // `orderNumber` is non-nullable, but the final increment number exists
+            // only after SQLite assigns the row ID. This value never leaves the request.
+            orderNumber: `creating-${crypto.randomUUID()}`,
+            idempotencyKey: idempotencyKey ?? null,
+            status: "pending" satisfies OrderStatus,
+            paymentStatus: "pending" satisfies PaymentStatus,
+            fulfillmentStatus: "unfulfilled" satisfies FulfillmentStatus,
+            paymentMethod: input.payment.method satisfies PaymentMethod,
+            customerName: input.customer.name,
+            customerPhone: normalizedCustomerPhone,
+            customerEmail: input.customer.email ?? null,
+            notes: input.notes || null,
+            vatDetailsJson: input.vat ? JSON.stringify(input.vat) : null,
+            primaryAddressJson,
+            shippingAddressJson,
+            shipToDifferentAddress: input.shipping.shipToDifferentAddress,
+            wardCode: deliveryAddress.wardCode,
+            subtotalAmount,
+            vatAmount,
+            totalAmount,
+            quoteSnapshotJson: JSON.stringify(buildQuoteSnapshot(quoted, selection)),
+            currencyCode: "VND",
+            itemCount,
+            createdAt: new Date(now),
+            updatedAt: new Date(now),
+          })
+          .returning({ id: orders.id, createdAt: orders.createdAt });
 
-    if (!insertedOrder) {
-      return jsonError(c, 422, "Failed to create order");
+        if (!insertedOrder) throw new OrderInsertFailedError();
+
+        const orderNumber = String(insertedOrder.id);
+        await tx
+          .update(orders)
+          .set({ orderNumber })
+          .where(eq(orders.id, insertedOrder.id));
+
+        for (const [index, item] of validatedItems.entries()) {
+          const pricedLine = selection.lines[index]!;
+          const insertedRows = await tx
+            .insert(orderItems)
+            .values({
+              orderId: insertedOrder.id,
+              productId: item.input.productId,
+              variantId: item.input.variantId,
+              quantity: item.input.quantity,
+              unitPriceAmount: pricedLine.unitPriceAmount,
+              lineSubtotalAmount: pricedLine.lineSubtotalAmount,
+              productSnapshotJson: JSON.stringify(item.productSnapshot),
+              variantSnapshotJson: JSON.stringify(item.variantSnapshot),
+              backgroundSnapshotJson: item.backgroundSnapshot
+                ? JSON.stringify(item.backgroundSnapshot)
+                : null,
+              customizationSnapshotJson: item.customizationSnapshot
+                ? JSON.stringify(item.customizationSnapshot)
+                : null,
+              productionStatus: item.productionStatus,
+              createdAt: new Date(now),
+            })
+            .returning({ id: orderItems.id });
+
+          itemIds.push(insertedRows?.[0]?.id ?? 1);
+        }
+        return { insertedOrder, orderNumber, itemIds };
+      });
+    } catch (error) {
+      if (error instanceof OrderInsertFailedError) {
+        return jsonError(c, 422, "Failed to create order");
+      }
+      if (idempotencyKey && isUniqueViolation(error)) {
+        // A concurrent request with the same key won the race.
+        const winner = await findOrderByIdempotencyKey(db, idempotencyKey);
+        if (winner) return replayCreatedOrder(c, winner);
+      }
+      throw error;
     }
+    const { insertedOrder, orderNumber, itemIds } = created;
 
-    const orderNumber = String(insertedOrder.id);
-    await db
-      .update(orders)
-      .set({ orderNumber })
-      .where(eq(orders.id, insertedOrder.id));
-
-    for (const item of validatedItems) {
-      const insertedRows = await db
-        .insert(orderItems)
-        .values({
-          orderId: insertedOrder.id,
-          productId: item.input.productId,
-          variantId: item.input.variantId,
-          quantity: item.input.quantity,
-          unitPriceAmount: item.unitPrice,
-          lineSubtotalAmount: item.lineSubtotal,
-          productSnapshotJson: JSON.stringify(item.productSnapshot),
-          variantSnapshotJson: JSON.stringify(item.variantSnapshot),
-          backgroundSnapshotJson: item.backgroundSnapshot
-            ? JSON.stringify(item.backgroundSnapshot)
-            : null,
-          customizationSnapshotJson: item.customizationSnapshot
-            ? JSON.stringify(item.customizationSnapshot)
-            : null,
-          productionStatus: item.productionStatus,
-          createdAt: new Date(now),
-        })
-        .returning({ id: orderItems.id });
-
-      const itemId = insertedRows?.[0]?.id ?? 1;
+    for (const [index, item] of validatedItems.entries()) {
+      const itemId = itemIds[index]!;
 
       if (item.customizationSnapshot) {
         try {
@@ -1299,6 +1422,20 @@ export const storefrontOrdersRoute = new Hono<AppEnv>()
       }
     }
 
+    // Jetpay first: MISA reads the issued transfer content (paymentDescription) from the order.
+    if (input.payment.method === "bank_transfer") {
+      try {
+        await initializeBankhubForOrderId(db, c.env, insertedOrder.id);
+      } catch (error) {
+        // BankHub must never block checkout; payment-instructions retries lazily.
+bankhubLogger.error({
+          event: "bankhub.init.unexpected_error",
+          orderId: insertedOrder.id,
+          message: error instanceof Error ? error.message : "Unknown error",
+        });
+      }
+    }
+
     if (isMisaConfigured(c.env)) {
       try {
         const synced = await syncMisaOrder(
@@ -1328,21 +1465,9 @@ export const storefrontOrdersRoute = new Hono<AppEnv>()
                 ? error.message
                 : "MISA order synchronization failed",
             misaAttemptCount: 1,
+            misaNextAttemptAt: nextMisaRetryAt(1),
           })
           .where(eq(orders.id, insertedOrder.id));
-      }
-    }
-
-    if (input.payment.method === "bank_transfer") {
-      try {
-        await initializeBankhubForOrderId(db, c.env, insertedOrder.id);
-      } catch (error) {
-        // BankHub must never block checkout; payment-instructions retries lazily.
-bankhubLogger.error({
-          event: "bankhub.init.unexpected_error",
-          orderId: insertedOrder.id,
-          message: error instanceof Error ? error.message : "Unknown error",
-        });
       }
     }
 
@@ -1355,6 +1480,8 @@ bankhubLogger.error({
           status: "pending" satisfies OrderStatus,
           paymentStatus: "pending" satisfies PaymentStatus,
           fulfillmentStatus: "unfulfilled" satisfies FulfillmentStatus,
+          subtotalAmount,
+          vatAmount,
           totalAmount,
           currencyCode: "VND",
           itemCount,

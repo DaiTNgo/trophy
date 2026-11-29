@@ -12,6 +12,7 @@ import { customizationsRoute as adminCustomizationsRoute } from "./customization
 import { adminOrdersRoute } from "./orders";
 import { adminMisaRoute } from "./misa";
 import { adminOnboardingRoute } from "./onboarding";
+import { adminPricingConfigRoute } from "./pricing-config";
 import { productAssetsRoute as adminProductAssetsRoute } from "./product-assets";
 import { productMetadataRoute as adminProductMetadataRoute } from "./product-metadata";
 import { productsRoute as adminProductsRoute } from "./products";
@@ -53,6 +54,7 @@ export const adminRoute = new Hono<AppEnv>()
   .route("/orders", adminOrdersRoute)
   .route("/misa", adminMisaRoute)
   .route("/settings", adminSettingsRoute)
+  .route("/pricing-config", adminPricingConfigRoute)
   .route("/products/assets", adminProductAssetsRoute)
   .route("/product-metadata", adminProductMetadataRoute)
   .route("/products", adminProductsRoute)

@@ -19,7 +19,7 @@ The domain glossary now distinguishes Storefront Locale, Default Catalog Locale,
 
 - Adding more locales beyond `vi` and `en`.
 - Adding market, country, exchange-rate, or multi-currency behavior.
-- Translating internal-only admin labels, SKU, inventory, handles, media files, or variant IDs.
+- Translating internal-only admin labels, SKU, handles, media files, or variant IDs.
 - Creating language-specific product URLs in this change.
 - Adding external translation providers or machine translation.
 

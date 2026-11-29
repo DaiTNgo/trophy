@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from "vite-plus/test"
 import { app } from '../app'
 import { CUSTOMIZATION_CORS_POLICY } from './cors'
 import '../index'

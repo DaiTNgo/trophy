@@ -1,0 +1,29 @@
+,,,,,,,,,,,,
+,,,,,,,,,,,,
+,,,,,,,,,,,,
+,Khoảng số lượng,Thời gian sản xuất,Giá tham chiếu,Hệ số nhân với nội thành HN và HCM (liệt kê theo phường),Hệ số nhân với ngoại thành HN và HCM (liệt kê theo phường),Hệ số nhân với đi tỉnh (liệt kê chính xác các xã thuộc tỉnh có thể phục vụ),Hệ số nhân đi tỉnh (còn lại),Hệ số mùa vụ,Giá bán với nội thành HN và HCM (liệt kê theo phường),Giá bán với ngoại thành HN và HCM (liệt kê theo phường),Giá bán với đi tỉnh (liệt kê chính xác các tỉnh có thể phục vụ),Giá bán đi tỉnh (còn lại)
+,1 tới 10,Dưới 3 ngày,  200.000 ₫ ,210%,217%,0%,0%,100%,  420.000 ₫ ,  434.000 ₫ ," Vui lòng liên hệ hotline, quý khách đang chọn khu vực không có tuyến vận chuyển khả dụng hoặc thời gian quá gấp!"," Vui lòng liên hệ hotline, quý khách đang chọn khu vực không có tuyến vận chuyển khả dụng hoặc thời gian quá gấp!"
+,,3 đến 5 ngày,  200.000 ₫ ,200%,207%,250%,0%,100%,  400.000 ₫ ,  414.000 ₫ ,  500.000 ₫ ," Vui lòng liên hệ hotline, quý khách đang chọn khu vực không có tuyến vận chuyển khả dụng hoặc thời gian quá gấp!"
+,,Trên 5 ngày,  200.000 ₫ ,190%,197%,200%,0%,100%,  380.000 ₫ ,  394.000 ₫ ,  400.000 ₫ ," Vui lòng liên hệ hotline, quý khách đang chọn khu vực không có tuyến vận chuyển khả dụng hoặc thời gian quá gấp!"
+,11 tới 25,Dưới 3 ngày,  200.000 ₫ ,180%,187%,0%,0%,100%,  360.000 ₫ ,  374.000 ₫ ," Vui lòng liên hệ hotline, quý khách đang chọn khu vực không có tuyến vận chuyển khả dụng hoặc thời gian quá gấp!"," Vui lòng liên hệ hotline, quý khách đang chọn khu vực không có tuyến vận chuyển khả dụng hoặc thời gian quá gấp!"
+,,3 đến 5 ngày,  200.000 ₫ ,170%,177%,185%,0%,100%,  340.000 ₫ ,  354.000 ₫ ,  370.000 ₫ ," Vui lòng liên hệ hotline, quý khách đang chọn khu vực không có tuyến vận chuyển khả dụng hoặc thời gian quá gấp!"
+,,Trên 5 ngày,  200.000 ₫ ,160%,167%,165%,0%,100%,  320.000 ₫ ,  334.000 ₫ ,  330.000 ₫ ," Vui lòng liên hệ hotline, quý khách đang chọn khu vực không có tuyến vận chuyển khả dụng hoặc thời gian quá gấp!"
+,26 tới 50,Dưới 4 ngày,  200.000 ₫ ,150%,157%,165%,0%,100%,  300.000 ₫ ,  314.000 ₫ ,  330.000 ₫ ," Vui lòng liên hệ hotline, quý khách đang chọn khu vực không có tuyến vận chuyển khả dụng hoặc thời gian quá gấp!"
+,,4 đến 7 ngày,  200.000 ₫ ,140%,147%,155%,0%,100%,  280.000 ₫ ,  294.000 ₫ ,  310.000 ₫ ," Vui lòng liên hệ hotline, quý khách đang chọn khu vực không có tuyến vận chuyển khả dụng hoặc thời gian quá gấp!"
+,,Trên 7 ngày,  200.000 ₫ ,130%,137%,140%,0%,100%,  260.000 ₫ ,  274.000 ₫ ,  280.000 ₫ ," Vui lòng liên hệ hotline, quý khách đang chọn khu vực không có tuyến vận chuyển khả dụng hoặc thời gian quá gấp!"
+,51 tới 100,Dưới 4 ngày,  200.000 ₫ ,120%,127%,150%,0%,100%,  240.000 ₫ ,  254.000 ₫ ,  300.000 ₫ ," Vui lòng liên hệ hotline, quý khách đang chọn khu vực không có tuyến vận chuyển khả dụng hoặc thời gian quá gấp!"
+,,4 đến 7 ngày,  200.000 ₫ ,110%,117%,140%,0%,100%,  220.000 ₫ ,  234.000 ₫ ,  280.000 ₫ ," Vui lòng liên hệ hotline, quý khách đang chọn khu vực không có tuyến vận chuyển khả dụng hoặc thời gian quá gấp!"
+,,Trên 7 ngày,  200.000 ₫ ,100%,107%,130%,0%,100%,  200.000 ₫ ,  214.000 ₫ ,  260.000 ₫ ," Vui lòng liên hệ hotline, quý khách đang chọn khu vực không có tuyến vận chuyển khả dụng hoặc thời gian quá gấp!"
+,Trên 100,Đơn hàng số lượng lớn vui lòng liên hệ trực tiếp hotline để được phục vụ tốt nhất!,,,,,,,,,,
+,,,,,,,,,,,,
+,,,,,,,,,,,,
+,,,,,,,,,,,,
+,"1. Anh cần lấy API của Xã/Phường - Tỉnh/Thành phố --> Cho anh xin hướng dẫn https://crmconnect.misa.vn/docs-v2/index.html#tag/SaleOrders/paths/~1api~1v2~1SaleOrders/post
+https://crmconnect.misa.vn/docs-v2/index.html#tag/Contacts/paths/~1api~1v2~1Contacts/post
+Trên tài liệu API CRM em thấy đã có thông tin Phường/Xã, Quận/Huyện, Tỉnh/Thành phố ạ ",,,,,,,,,,,
+,,,,,,,,,,,,
+,Cây danh mục:,,,,,,,,,,,
+,,Về chúng tôi,,,,,,,,,,
+,,Tin tức,,,,,,,,,,
+,,Dành cho đại lý,,,,,,,,,,
+,,Đơn hàng số lượng lớn,,,,,,,,,,

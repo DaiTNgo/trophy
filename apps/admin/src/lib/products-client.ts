@@ -1,3 +1,4 @@
+import { normalizeVatRate, type VatRate } from "./vat-rate";
 import type { CatalogProduct, LocalizedTextValue, ProductVariantMedia } from "../types";
 import { backendClient } from "./backend-client";
 import { backendFetch } from "./fetch";
@@ -68,6 +69,7 @@ type ApiProduct = {
     misaLastError: string | null;
     priceAmount: number | null;
     referencePriceAmount: number | null;
+    vatRate?: string | null;
     attributes?: Array<{ name: LocalizedInput; value: LocalizedInput; unit?: string | null }>;
     media: Array<{
       id: string;
@@ -158,6 +160,7 @@ export type CreateFullProductPayload = {
     sku: string | null;
     priceAmount: number | null;
     referencePriceAmount: number | null;
+    vatRate?: VatRate | null;
     isDefault?: boolean;
     optionValues: Array<{ optionTitle: string; value: string }>;
     attributes?: Array<{ name: LocalizedInput; value: LocalizedInput; unit?: string | null }>;
@@ -426,6 +429,7 @@ export async function updateProductVariantDetails(
   payload: {
     title: LocalizedInput;
     sku: string | null;
+    vatRate?: VatRate | null;
     optionValueIds?: number[];
     attributes?: Array<{ name: LocalizedInput; value: LocalizedInput; unit?: string | null }>;
   },
@@ -674,6 +678,7 @@ export async function atomicCreateVariant(
     sku: string | null;
     priceAmount: number | null;
     referencePriceAmount: number | null;
+    vatRate?: VatRate | null;
     optionValueIds: number[];
     attributes?: Array<{ name: LocalizedInput; value: LocalizedInput; unit?: string | null }>;
     galleryMedia: Array<{ mediaId: string; file: File }>;
@@ -688,6 +693,7 @@ export async function atomicCreateVariant(
       sku: payload.sku,
       priceAmount: payload.priceAmount,
       referencePriceAmount: payload.referencePriceAmount,
+      vatRate: payload.vatRate ?? null,
       optionValueIds: payload.optionValueIds,
       attributes: payload.attributes ?? [],
       galleryMedia: payload.galleryMedia.map(({ mediaId }) => ({ mediaId })),
@@ -790,6 +796,7 @@ export function mapApiProductToCatalogProduct(product: Partial<ApiProduct> & Pic
     misaLastError: variant.misaLastError,
     price: variant.priceAmount ?? 0,
     referencePrice: variant.referencePriceAmount ?? 0,
+    vatRate: normalizeVatRate(variant.vatRate),
     options: (variant.optionValueIds || []).map((id) => {
       let optionTitle = "Unknown";
       let optionValue = "Unknown";

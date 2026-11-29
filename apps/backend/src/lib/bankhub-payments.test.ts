@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 vi.mock("./bankhub-settings", () => ({ loadBankhubConfig: vi.fn() }));
 vi.mock("./bankhub", async (importOriginal) => ({
@@ -44,7 +44,10 @@ function makeOrder(overrides: Partial<OrderRow> = {}): OrderRow {
     primaryAddressJson: JSON.stringify({ line1: "1 Tràng Tiền, Hoàn Kiếm, Hà Nội" }),
     shippingAddressJson: null,
     shipToDifferentAddress: false,
+    wardCode: null,
     subtotalAmount: 250000,
+    vatAmount: 0,
+    quoteSnapshotJson: null,
     totalAmount: 250000,
     currencyCode: "VND",
     itemCount: 1,
@@ -54,6 +57,12 @@ function makeOrder(overrides: Partial<OrderRow> = {}): OrderRow {
     misaLastError: null,
     misaAttemptCount: 0,
     misaSyncedAt: null,
+    misaNextAttemptAt: null,
+    misaPaymentSyncedAmount: 0,
+    misaPaymentAttemptCount: 0,
+    misaPaymentNextAttemptAt: null,
+    misaPaymentLastError: null,
+    idempotencyKey: null,
     bankhubStatus: "pending",
     bankhubLastError: null,
     bankhubInitializedAt: null,
@@ -226,7 +235,7 @@ describe("initializeBankhubForOrder", () => {
     const updated = await initializeBankhubForOrder(db, {}, makeOrder(), config);
 
     expect(vi.mocked(createBankhubTransaction).mock.calls[0][1]).toMatchObject({
-      orderId: "123",
+      orderId: "PT123",
       amount: 250000,
       exportInvoice: false,
     });
@@ -262,6 +271,14 @@ describe("initializeBankhubForOrder", () => {
 });
 
 describe("processBankhubWebhookRecord", () => {
+  it("matches a webhook whose orderId carries the PT prefix to the order number", async () => {
+    const db = createFakeDb(makeOrder());
+
+    const response = await deliver(db, { transId: "JP1", amount: 250000, orderId: "PT123" });
+
+    expect(response).toMatchObject({ transId: "JP1", error: 0, message: "Success" });
+  });
+
   it("marks a fully paid order paid and answers with the order customer", async () => {
     const db = createFakeDb(makeOrder());
 

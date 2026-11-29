@@ -11,7 +11,7 @@ Trophy needs Vietnamese and English storefront content without introducing separ
 - Update admin route contracts to read/write localized values for products, options, option values, categories, collections, attributes, and shopper-facing customization labels.
 - Update storefront route contracts to return localized catalog content for the requested storefront locale.
 - Add completeness validation so required Vietnamese and English catalog content can be audited and enforced before publish.
-- Preserve handles, variant generation, option selection, category links, order snapshots, media, inventory, and price behavior as canonical non-localized data.
+- Preserve handles, variant generation, option selection, category links, order snapshots, media, and price behavior as canonical non-localized data.
 
 ## Capabilities
 

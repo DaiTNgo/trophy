@@ -62,6 +62,11 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER:-trophy}:${POSTGRES_PASSWORD:-trophy_secret}@db:5432/${POSTGRES_DB:-trophy}
       STORAGE_DIR: /app/storage
       FONTS_DIR: /app/fonts
+      # Rotated JSON log files (pino-roll), persisted across deploys via ./logs/backend.
+      LOG_DIR: /app/logs
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      LOG_FILE_MAX_SIZE: ${LOG_FILE_MAX_SIZE:-20m}
+      LOG_FILE_MAX_COUNT: ${LOG_FILE_MAX_COUNT:-30}
       PUBLIC_BACKEND_URL: ${BACKEND_PUBLIC_URL}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
       BETTER_AUTH_URL: ${BETTER_AUTH_URL}
@@ -77,6 +82,7 @@ services:
       JETPAY_WEBHOOK_KEY: ${JETPAY_WEBHOOK_KEY:-}
     volumes:
       - ./storage:/app/storage
+      - ./logs/backend:/app/logs
     ports:
       - "127.0.0.1:${BACKEND_PORT:-8787}:8787"
     ulimits:

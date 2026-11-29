@@ -129,6 +129,7 @@ export async function loadListingPage(
             productId: productVariants.productId,
             isDefault: productVariants.isDefault,
             priceAmount: productVariants.priceAmount,
+            referencePriceAmount: productVariants.referencePriceAmount,
           })
           .from(productVariants)
           .where(inArray(productVariants.productId, productIds))
@@ -137,6 +138,7 @@ export async function loadListingPage(
             productId: number;
             isDefault: boolean;
             priceAmount: number | null;
+            referencePriceAmount: number | null;
           }>,
         ),
     productIds.length > 0

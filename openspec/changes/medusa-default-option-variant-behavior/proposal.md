@@ -11,8 +11,8 @@ Trophy's product model currently treats variant-disabled products as having a de
 - Block new product publish attempts while any variant is missing a valid value for a current product option.
 - Keep already-published products visible on the storefront, while disabling option combinations that cannot resolve to a valid variant.
 - Auto-reselect the first valid variant by variant position, then variant ID, when the current storefront selection becomes invalid.
-- Keep Contact Price variants selectable, show `Contact for price` as the primary CTA before stock/backorder CTA states, and route clicks into a Contact Price inquiry flow instead of cart/order creation.
-- Keep out-of-stock variants selectable while reflecting purchase availability in the CTA.
+- Keep Contact Price variants selectable, show `Contact for price` as the primary CTA, and route clicks into a Contact Price inquiry flow instead of cart/order creation.
+- Every priced valid variant is purchasable; Trophy does not track inventory or backorders.
 - No database migrations are part of this proposal unless implementation discovers a required schema change; the repo is in dev mode and can update current schema/contracts directly.
 
 ## Capabilities

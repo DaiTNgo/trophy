@@ -207,7 +207,7 @@ export function ProductDetailLayout({
         ) : null
       }
       customizationSection={customizationSection}
-      isContactPrice={selectedVariant?.priceAmount === null}
+      isContactPrice={selectedVariant?.purchasable === false}
       contactHref={contactHref}
       primaryActionLabel={t("btn_add_to_cart")}
       primaryActionDisabled={addToCartDisabled}

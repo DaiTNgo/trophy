@@ -34,7 +34,7 @@ ENV NODE_ENV=production
 RUN apk add --no-cache dumb-init
 
 # Prepare directories for app and storage with proper non-root permissions
-RUN mkdir -p /app/storage && chown -R node:node /app
+RUN mkdir -p /app/storage /app/logs && chown -R node:node /app
 
 # Copy deployed backend code and dependencies
 COPY --from=builder --chown=node:node /prod/backend /app
@@ -44,6 +44,7 @@ USER node
 EXPOSE 8787
 ENV PORT=8787
 ENV STORAGE_DIR=/app/storage
+ENV LOG_DIR=/app/logs
 ENV FONTS_DIR=/app/fonts
 
 # Healthcheck for container orchestration

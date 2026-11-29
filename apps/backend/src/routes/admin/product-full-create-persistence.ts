@@ -135,6 +135,7 @@ export async function insertFullCreateVariants(
     sku?: string | null
     priceAmount?: number | null
     referencePriceAmount?: number | null
+    vatRate?: string | null
     isDefault?: boolean
     optionValueIds?: number[]
     attributes?: Array<{ name: LocalizedInput; value: LocalizedInput; unit?: string | null }>
@@ -147,6 +148,7 @@ export async function insertFullCreateVariants(
     sku: item.sku ?? null,
     priceAmount: item.priceAmount ?? null,
     referencePriceAmount: item.referencePriceAmount ?? null,
+    vatRate: item.vatRate ?? null,
     isDefault: item.isDefault ?? false,
     position,
     optionValueIds: item.optionValueIds ?? [],
@@ -165,6 +167,7 @@ export async function insertFullCreateVariants(
     sku: item.sku,
     priceAmount: item.priceAmount,
     referencePriceAmount: item.referencePriceAmount,
+    vatRate: item.vatRate,
     isDefault: item.isDefault,
     position: item.position,
     updatedAt: new Date().toISOString(),

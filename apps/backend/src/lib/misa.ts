@@ -2,6 +2,8 @@ import { eq } from "drizzle-orm";
 import { getDb } from "../db/client";
 import { orderItems, orders } from "../db/schema";
 import type { AppBindings } from "./env";
+import { toOrderReference } from "./payment-reference";
+import { fetchWithRetry } from "./http-retry";
 import {
   normalizePhoneForLookup,
   normalizeVietnamTaxId,
@@ -31,6 +33,8 @@ export type MisaProductPayload = {
   usage_unit: "Cái";
   product_properties: "Hàng hóa";
   form_layout: "Mẫu tiêu chuẩn";
+  // Thuế GTGT. Field name is assumed from the MISA product form; omitted when unset.
+  tax?: string;
 };
 
 export type MisaContactPayload = {
@@ -255,14 +259,14 @@ async function readResponse(
 }
 
 async function requestToken(config: NonNullable<ReturnType<typeof getConfig>>) {
-  const response = await fetch(config.baseUrl + "/Account", {
+  const response = await fetchWithRetry(config.baseUrl + "/Account", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       client_id: config.clientId,
       client_secret: config.clientSecret,
     }),
-  });
+  }, { retryUnsafe: true });
   const payload = await readResponse(response, {
     method: "POST",
     resource: "/Account",
@@ -272,20 +276,44 @@ async function requestToken(config: NonNullable<ReturnType<typeof getConfig>>) {
   return payload.data;
 }
 
+const MISA_TOKEN_TTL_MS = 5 * 60 * 1000;
+const misaTokenCache = new Map<string, { token: string; expiresAt: number }>();
+
+let misaTokenCacheEnabled = true;
+
+/** Test hook: clear cached MISA tokens and optionally switch caching on/off. */
+export function resetMisaTokenCache(options: { enabled?: boolean } = {}) {
+  misaTokenCache.clear();
+  if (options.enabled !== undefined) misaTokenCacheEnabled = options.enabled;
+}
+
+async function getMisaToken(
+  config: NonNullable<ReturnType<typeof getConfig>>,
+  forceRefresh = false,
+) {
+  const key = `${config.baseUrl}|${config.clientId}`;
+  const cached = misaTokenCache.get(key);
+  if (!forceRefresh && misaTokenCacheEnabled && cached && cached.expiresAt > Date.now()) return cached.token;
+  const token = await requestToken(config);
+  misaTokenCache.set(key, { token, expiresAt: Date.now() + MISA_TOKEN_TTL_MS });
+  return token;
+}
+
 async function misaFetch(
   bindings: AppBindings,
   resource: string,
   init: RequestInit = {},
-) {
+  forceRefreshToken = false,
+): Promise<MisaResponse> {
   const config = getConfig(bindings);
   if (!config) throw new Error("MISA integration is not configured");
-  const token = await requestToken(config);
+  const token = await getMisaToken(config, forceRefreshToken);
   const headers = new Headers(init.headers);
   headers.set("Authorization", `Bearer ${token}`);
   headers.set("Clientid", config.clientId);
   if (init.body && !headers.has("Content-Type"))
     headers.set("Content-Type", "application/json");
-  const response = await fetch(config.baseUrl + resource, { ...init, headers });
+  const response = await fetchWithRetry(config.baseUrl + resource, { ...init, headers });
   try {
     return await readResponse(response, {
       method: init.method ?? "GET",
@@ -293,6 +321,10 @@ async function misaFetch(
     });
   } catch (error) {
     if (error instanceof MisaRequestError) {
+      // A cached token may have expired early: refresh it once and retry.
+      if (error.status === 401 && !forceRefreshToken) {
+        return misaFetch(bindings, resource, init, true);
+      }
       console.error("MISA request rejected", {
         method: error.method,
         resource: error.resource,
@@ -552,6 +584,37 @@ export async function updateMisaProducts(
   });
 }
 
+export type MisaPayStatus = "Chưa thanh toán" | "Đã thanh toán một phần" | "Đã thanh toán";
+
+export function resolveMisaPayStatus(paidAmount: number, totalAmount: number): MisaPayStatus {
+  if (paidAmount <= 0) return "Chưa thanh toán";
+  return paidAmount >= totalAmount ? "Đã thanh toán" : "Đã thanh toán một phần";
+}
+
+/**
+ * Pushes the amount received to an existing MISA SaleOrder (`PUT /SaleOrders`, only `id` plus the
+ * changed fields). `balance_receipt_amount` is computed by MISA, so it is not sent.
+ */
+export async function updateMisaSaleOrderPayment(
+  bindings: AppBindings,
+  input: { saleOrderId: string; paidAmount: number; totalAmount: number; paidAt: Date | null },
+) {
+  const payStatus = resolveMisaPayStatus(input.paidAmount, input.totalAmount);
+  return misaFetch(bindings, "/SaleOrders", {
+    method: "PUT",
+    body: JSON.stringify([
+      {
+        id: input.saleOrderId,
+        pay_status: payStatus,
+        total_receipted_amount: input.paidAmount,
+        ...(payStatus === "Đã thanh toán" && input.paidAt
+          ? { paid_date: formatMisaOrderDate(input.paidAt) }
+          : {}),
+      },
+    ]),
+  });
+}
+
 export async function deleteMisaProducts(bindings: AppBindings, ids: number[]) {
   if (ids.length === 0) return null;
   return misaFetch(bindings, "/Products", {
@@ -662,10 +725,13 @@ function buildMisaOrderDescription(
     source.order.shippingAddressJson,
   );
   const shippingAddress = differentShippingAddress?.address ?? billingAddress;
-  const paymentReference =
-    Number.isInteger(source.order.id) && source.order.id > 0
-      ? `MA THANH TOAN: PT-${source.order.id}`
-      : null;
+  // Prefer the exact transfer content Jetpay issued so MISA matches the bank statement.
+  const paymentCode =
+    source.order.paymentDescription?.trim() ||
+    (Number.isInteger(source.order.id) && source.order.id > 0
+      ? toOrderReference(source.order.id)
+      : null);
+  const paymentReference = paymentCode ? `MA THANH TOAN: ${paymentCode}` : null;
   const adminOrderUrl = buildAdminOrderUrl(adminAppOrigin, source.order.id);
   const addressLines = [
     formatOrderAddress(billingAddress)
@@ -744,6 +810,7 @@ export function buildMisaCreateProductsPayload(source: {
     id: number;
     title: unknown;
     misaProductCode?: string | null;
+    vatRate?: string | null;
   }>;
 }) {
   const title = localized(source.title);
@@ -760,6 +827,7 @@ export function buildMisaCreateProductsPayload(source: {
       usage_unit: "Cái",
       product_properties: "Hàng hóa",
       form_layout: "Mẫu tiêu chuẩn",
+      ...(variant.vatRate ? { tax: variant.vatRate } : {}),
     } satisfies MisaProductPayload;
   });
 }
@@ -827,11 +895,19 @@ export function buildMisaContactPayload(
   };
 }
 
+/** MISA sale order number: the transfer content Jetpay issued, else `PT<order number>`. */
+export function resolveMisaSaleOrderNo(order: {
+  orderNumber: string;
+  paymentDescription?: string | null;
+}) {
+  return order.paymentDescription?.trim() || toOrderReference(order.orderNumber);
+}
+
 export function buildMisaSaleOrderPayload(
   source: MisaOrderSource,
   accountCode?: string,
   contactCode?: string,
-  saleOrderNumber = source.order.orderNumber,
+  saleOrderNumber = resolveMisaSaleOrderNo(source.order),
   hasDuplicateVatTaxCode = false,
   hasDuplicateContactEmail = false,
   adminAppOrigin?: string,
@@ -863,7 +939,7 @@ export function buildMisaSaleOrderPayload(
     };
   });
   return {
-    sale_order_no: `PT-${saleOrderNumber}`,
+    sale_order_no: saleOrderNumber,
     sale_order_name: `Đơn hàng bán cho ${source.order.customerName}`,
     shipping_contact_name: source.order.customerName,
     sale_order_date: formatMisaOrderDate(source.order.createdAt),
@@ -1054,8 +1130,6 @@ async function createMisaSaleOrder(
     body: JSON.stringify([saleOrder]),
   });
 
-  console.log("[DAINGO]", JSON.stringify(saleOrder));
-
   const saleOrderId = extractId(response);
   if (!saleOrderId)
     throw new Error("MISA SaleOrder create response did not contain an ID");
@@ -1120,7 +1194,7 @@ export async function syncMisaOrder(
     .from(orderItems)
     .where(eq(orderItems.orderId, orderId));
   const source = { order, items } satisfies MisaOrderSource;
-  const originalNumber = order.orderNumber;
+  const originalNumber = resolveMisaSaleOrderNo(order);
   const linkedNumber = order.misaSaleOrderNo ?? originalNumber;
   const existing =
     (

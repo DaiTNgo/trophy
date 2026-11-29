@@ -58,6 +58,7 @@ export const productVariantDetailRoute = new Hono<AppEnv>()
       .set({
         title: nextVariantTitle,
         sku: parsed.output.sku ?? null,
+        ...(parsed.output.vatRate !== undefined ? { vatRate: parsed.output.vatRate } : {}),
         updatedAt: new Date().toISOString()
       })
       .where(eq(productVariants.id, variant.id))
@@ -85,11 +86,13 @@ export const productVariantDetailRoute = new Hono<AppEnv>()
 
     await updateProductTimestamp(db, product.id)
     const nextProduct = await readProduct(c, db, product.id)
-    if (nextProduct && product.status === 'published' && nextVariantTitle !== variant.title) {
+    const misaFieldsChanged = nextVariantTitle !== variant.title ||
+      (parsed.output.vatRate !== undefined && parsed.output.vatRate !== variant.vatRate)
+    if (nextProduct && product.status === 'published' && misaFieldsChanged) {
       const updated = nextProduct.variants.find((item) => item.id === variant.id)
       if (updated) await syncMisaProductVariants(c, db, nextProduct, [updated])
     }
-    const syncedProduct = product.status === 'published' && nextVariantTitle !== variant.title
+    const syncedProduct = product.status === 'published' && misaFieldsChanged
       ? await readProduct(c, db, product.id)
       : nextProduct
     return c.json({ item: syncedProduct }, 200)

@@ -162,8 +162,11 @@ jobs:
             BACKEND_PUBLIC_URL=${{ secrets.BACKEND_PUBLIC_URL }}
             BETTER_AUTH_SECRET=${{ secrets.BETTER_AUTH_SECRET }}
             BETTER_AUTH_URL=${{ secrets.BETTER_AUTH_URL }}
-            JETPAY_ID=${{ secrets.JETPAY_ID }}
-            JETPAY_SECRET=${{ secrets.JETPAY_SECRET }}
+            JETPAY_AUTH_URL=${{ secrets.JETPAY_AUTH_URL }}
+            JETPAY_BANKHUB_URL=${{ secrets.JETPAY_BANKHUB_URL }}
+            JETPAY_CLIENT_ID=${{ secrets.JETPAY_CLIENT_ID }}
+            JETPAY_CLIENT_SECRET=${{ secrets.JETPAY_CLIENT_SECRET }}
+            JETPAY_WEBHOOK_KEY=${{ secrets.JETPAY_WEBHOOK_KEY }}
             MISA_CLIENT_ID=${{ secrets.MISA_CLIENT_ID }}
             MISA_CLIENT_SECRET=${{ secrets.MISA_CLIENT_SECRET }}
             MISA_API_BASE_URL=${{ secrets.MISA_API_BASE_URL }}
@@ -179,8 +182,8 @@ jobs:
             echo "${{ secrets.CR_PAT }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
 
             # Cấp quyền cho thư mục Bind Mount để NodeJS (user 1000) có quyền ghi file
-            mkdir -p /opt/trophy/storage
-            sudo chown -R 1000:1000 /opt/trophy/storage
+            mkdir -p /opt/trophy/storage /opt/trophy/logs/backend
+            sudo chown -R 1000:1000 /opt/trophy/storage /opt/trophy/logs
 
             # 1. Pull các image mới nhất về (mà không cần build)
             docker compose pull backend storefront admin

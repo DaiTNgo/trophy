@@ -187,6 +187,7 @@ export function useCreateProduct() {
     media: true,
     price: true,
     referencePrice: true,
+    vat: true,
   });
 
   const stepOrder: readonly CreateProductStep[] = values.customizationEnabled
@@ -597,6 +598,7 @@ export function useCreateProduct() {
             Number.isFinite(variant.referencePrice) && variant.referencePrice > 0
               ? variant.referencePrice
               : null,
+          vatRate: variant.vatRate ?? null,
           isDefault: index === 0,
           optionValues: variant.options.map((option) => ({
             optionTitle: option.option,
@@ -950,7 +952,7 @@ export function useCreateProduct() {
   function updateVariantRow(
     index: number,
     key: keyof ProductVariant,
-    nextValue: string | number | boolean,
+    nextValue: string | number | boolean | null,
   ) {
     setVariantRows((current) =>
       current.map((variant, currentIndex) =>

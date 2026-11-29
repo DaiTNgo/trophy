@@ -118,8 +118,11 @@ export type StorefrontProductItem = {
   title: LocalizedTextValue;
   subtitle: LocalizedTextValue;
   handle: string;
+  /** Display price (giá hiển thị); null = no price shown. */
   priceAmount: number | null;
   priceFrom: boolean;
+  /** False = "Liên hệ" (no reference price; cannot be ordered online). */
+  purchasable: boolean;
   thumbnail: string | null;
   hoverImage: string | null;
   categorySummary: LocalizedTextValue;
@@ -187,6 +190,7 @@ export type StorefrontDetailResponse = {
       title: LocalizedTextValue;
       sku: string | null;
       priceAmount: number | null;
+      purchasable: boolean;
       isDefault: boolean;
       position: number;
       media: Array<{
@@ -447,13 +451,11 @@ export type StorefrontOrderRequest = {
     email?: string;
   };
   shipping: {
+    /** Street in line1; ward/province come from the selected GSO ward code. */
     primaryAddress: {
       line1: string;
       line2?: string;
-      city?: string;
-      province?: string;
-      postalCode?: string;
-      country?: string;
+      wardCode: string;
     };
     shipToDifferentAddress: boolean;
     differentAddress?: {
@@ -462,13 +464,14 @@ export type StorefrontOrderRequest = {
       address: {
         line1: string;
         line2?: string;
-        city?: string;
-        province?: string;
-        postalCode?: string;
-        country?: string;
+        wardCode: string;
       };
     };
   };
+  /** Production time option key from the checkout quote, e.g. "3-5". */
+  daysOptionKey: string;
+  /** Total (incl. VAT) the shopper saw; the backend answers 409 quote_changed when it differs. */
+  expectedTotalAmount: number;
   payment: {
     method: "bank_transfer" | "cash_on_delivery";
   };
@@ -497,6 +500,8 @@ export type StorefrontOrderResponse = {
     status: string;
     paymentStatus: string;
     fulfillmentStatus: string;
+    subtotalAmount: number;
+    vatAmount: number;
     totalAmount: number;
     currencyCode: string;
     itemCount: number;
@@ -508,12 +513,113 @@ export type StorefrontOrderResponse = {
 
 export class StorefrontOrderError extends Error {
   readonly field: string | null;
+  readonly code: string | null;
+  /** Present with code "quote_changed": the fresh server-side quote. */
+  readonly quote: CheckoutQuote | null;
 
-  constructor(message: string, field?: string | null) {
+  constructor(message: string, field?: string | null, code?: string | null, quote?: CheckoutQuote | null) {
     super(message);
     this.name = "StorefrontOrderError";
     this.field = field ?? null;
+    this.code = code ?? null;
+    this.quote = quote ?? null;
   }
+}
+
+// ─── Checkout pricing (province/ward zoning + quote) ─────────────────────────
+
+export type CheckoutProvince = { code: string; name: string };
+export type CheckoutWard = { code: string; name: string };
+
+export type CheckoutDaysOption = {
+  key: string;
+  daysMin: number;
+  daysMax: number | null;
+  /** Order total incl. VAT for this option. Only selectable options are returned. */
+  totalAmount: number;
+};
+
+export type CheckoutQuoteLine = {
+  variantId: number;
+  quantity: number;
+  unitPriceAmount: number;
+  lineSubtotalAmount: number;
+  vatRate: string | null;
+  vatAmount: number;
+};
+
+export type CheckoutQuote = {
+  status: "ok" | "contact_required";
+  reason: "quantity_exceeds_limit" | "region_not_served" | null;
+  ward: { code: string; name: string; provinceName: string };
+  totalQuantity: number;
+  quantityBand: { min: number; max: number | null } | null;
+  daysOptions: CheckoutDaysOption[];
+  selection: {
+    daysOptionKey: string;
+    daysMin: number;
+    daysMax: number | null;
+    lines: CheckoutQuoteLine[];
+    subtotalAmount: number;
+    vatAmount: number;
+    totalAmount: number;
+  } | null;
+};
+
+export type CheckoutQuoteErrorCode =
+  | "ward_unknown"
+  | "days_option_unavailable"
+  | "variant_unpurchasable"
+  | "product_unavailable"
+  | "pricing_unavailable"
+  | "unknown";
+
+export class CheckoutQuoteError extends Error {
+  readonly code: CheckoutQuoteErrorCode;
+  readonly variantIds: number[];
+
+  constructor(message: string, code: CheckoutQuoteErrorCode, variantIds: number[] = []) {
+    super(message);
+    this.name = "CheckoutQuoteError";
+    this.code = code;
+    this.variantIds = variantIds;
+  }
+}
+
+async function readCheckoutError(res: Response, fallback: string) {
+  const body = (await res.json().catch(() => null)) as
+    | { error?: string; code?: CheckoutQuoteErrorCode; variantIds?: number[] }
+    | null;
+  return new CheckoutQuoteError(body?.error ?? fallback, body?.code ?? "unknown", body?.variantIds ?? []);
+}
+
+export async function fetchCheckoutProvinces(): Promise<CheckoutProvince[]> {
+  const res = await fetchBackendWithLog("fetchCheckoutProvinces", backendUrl("/api/storefront/checkout/provinces"));
+  if (!res.ok) throw await readCheckoutError(res, "Không tải được danh sách tỉnh/thành phố.");
+  return ((await res.json()) as { provinces: CheckoutProvince[] }).provinces;
+}
+
+export async function fetchCheckoutWards(provinceCode: string): Promise<CheckoutWard[]> {
+  const res = await fetchBackendWithLog(
+    "fetchCheckoutWards",
+    backendUrl(`/api/storefront/checkout/provinces/${encodeURIComponent(provinceCode)}/wards`),
+  );
+  if (!res.ok) throw await readCheckoutError(res, "Không tải được danh sách xã/phường.");
+  return ((await res.json()) as { wards: CheckoutWard[] }).wards;
+}
+
+export async function fetchCheckoutQuote(payload: {
+  items: Array<{ productId: number; variantId: number; quantity: number }>;
+  wardCode: string;
+  daysOptionKey?: string | null;
+}): Promise<CheckoutQuote> {
+  const res = await fetchBackendWithLog("fetchCheckoutQuote", backendUrl("/api/storefront/checkout/quote"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw await readCheckoutError(res, "Không tính được giá đơn hàng.");
+  return ((await res.json()) as { quote: CheckoutQuote }).quote;
 }
 
 export type StorefrontBankhubStatus = "pending" | "initialized" | "failed" | "not_configured";
@@ -562,6 +668,7 @@ export type StorefrontResolvedCartLine = {
     sku: string | null;
     thumbnail: string | null;
     priceAmount: number | null;
+    purchasable: boolean;
     customizable: boolean;
     requiresCustomization: boolean;
     isContactPrice: boolean;
@@ -637,7 +744,8 @@ export type StorefrontOrderLookupResponse = {
 };
 
 export async function createStorefrontOrder(
-  payload: StorefrontOrderRequest
+  payload: StorefrontOrderRequest,
+  idempotencyKey?: string,
 ): Promise<StorefrontOrderResponse> {
   const url = backendUrl("/api/storefront/orders");
 
@@ -645,14 +753,17 @@ export async function createStorefrontOrder(
     method: "POST",
     headers: {
       "Content-Type": "application/json",
+      ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
     },
     body: JSON.stringify(payload),
   });
 
   if (!res.ok) {
-    const errData = await res.json().catch(() => null) as { error?: string; field?: string } | null;
+    const errData = await res.json().catch(() => null) as
+      | { error?: string; field?: string; code?: string; quote?: CheckoutQuote }
+      | null;
     if (errData?.error) {
-      throw new StorefrontOrderError(errData.error, errData.field);
+      throw new StorefrontOrderError(errData.error, errData.field, errData.code, errData.quote);
     }
     throw new Response("Failed to create order", { status: res.status });
   }

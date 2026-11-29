@@ -14,6 +14,7 @@ export interface SearchProduct {
   thumbnail: string | null;
   priceAmount: number | null;
   priceFrom: boolean;
+  purchasable: boolean;
 }
 
 export interface SearchCategory {
@@ -109,6 +110,7 @@ export function useSearch() {
               thumbnail: product.thumbnail,
               priceAmount: product.priceAmount,
               priceFrom: product.priceFrom,
+              purchasable: product.purchasable,
             })),
             categories: matchedCategories,
             collections: matchedCollections,

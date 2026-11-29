@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 vi.mock("../db/client", () => ({
   getDb: vi.fn(),
@@ -14,6 +14,9 @@ import {
   deleteMisaSaleOrders,
   findMisaContactsByCodes,
   isMisaConfigured,
+  resetMisaTokenCache,
+  resolveMisaPayStatus,
+  updateMisaSaleOrderPayment,
   checkMisaSaleOrderById,
   syncMisaOrder,
   updateMisaProducts,
@@ -26,6 +29,8 @@ const bindings = {
   DB: {},
 } as never;
 
+// Legacy tests script one token response per call; the cache has its own suite below.
+beforeEach(() => resetMisaTokenCache({ enabled: false }));
 afterEach(() => vi.restoreAllMocks());
 
 describe("MISA client", () => {
@@ -451,12 +456,12 @@ describe("MISA client", () => {
 
     await expect(syncMisaOrder(bindings, 5)).resolves.toEqual({
       saleOrderId: "123",
-      saleOrderNumber: "ORD-5",
+      saleOrderNumber: "PTORD-5",
     });
 
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
       "https://crmconnect.misa.vn/api/v2/Account",
-      "https://crmconnect.misa.vn/api/v2/SaleOrders/code?code=ORD-5",
+      "https://crmconnect.misa.vn/api/v2/SaleOrders/code?code=PTORD-5",
       "https://crmconnect.misa.vn/api/v2/Account",
       "https://crmconnect.misa.vn/api/v2/Customers/code?code=KH-TAX-0314042508",
       "https://crmconnect.misa.vn/api/v2/Account",
@@ -522,14 +527,14 @@ describe("MISA client", () => {
       )
       .mockResolvedValueOnce(
         new Response(
-          JSON.stringify({ data: [{ id: 555, sale_order_no: "123" }] }),
+          JSON.stringify({ data: [{ id: 555, sale_order_no: "PT123" }] }),
           { status: 200 },
         ),
       );
 
     await expect(syncMisaOrder(bindings, 7)).resolves.toEqual({
       saleOrderId: "555",
-      saleOrderNumber: "123",
+      saleOrderNumber: "PT123",
     });
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
@@ -652,12 +657,12 @@ describe("MISA client", () => {
 
     await expect(syncMisaOrder(bindings, 8)).resolves.toEqual({
       saleOrderId: "555",
-      saleOrderNumber: "124",
+      saleOrderNumber: "PT124",
     });
 
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
       "https://crmconnect.misa.vn/api/v2/Account",
-      "https://crmconnect.misa.vn/api/v2/SaleOrders/code?code=124",
+      "https://crmconnect.misa.vn/api/v2/SaleOrders/code?code=PT124",
       "https://crmconnect.misa.vn/api/v2/Account",
       "https://crmconnect.misa.vn/api/v2/Customers/code?code=KH-TAX-0314042508",
       "https://crmconnect.misa.vn/api/v2/Account",
@@ -778,7 +783,7 @@ describe("MISA client", () => {
 
     await expect(syncMisaOrder(bindings, 6)).resolves.toEqual({
       saleOrderId: "124",
-      saleOrderNumber: "ORD-6",
+      saleOrderNumber: "PTORD-6",
     });
 
     const firstContactRequest = fetchMock.mock.calls[9]?.[1] as RequestInit;
@@ -898,6 +903,66 @@ describe("MISA client", () => {
     ]);
   });
 
+  it("sends Thuế GTGT to the MISA product form only when the variant has one", () => {
+    expect(
+      buildMisaCreateProductsPayload({
+        title: { vi: "Cup" },
+        variants: [
+          { id: 1, title: { vi: "Gold" }, vatRate: "8%" },
+          { id: 2, title: { vi: "Silver" }, vatRate: "KCT" },
+          { id: 3, title: { vi: "Bronze" }, vatRate: null },
+        ],
+      }).map(({ product_code, tax }) => ({ product_code, tax })),
+    ).toEqual([
+      { product_code: "1", tax: "8%" },
+      { product_code: "2", tax: "KCT" },
+      { product_code: "3", tax: undefined },
+    ]);
+  });
+
+  it("sends the checkout-computed unit price (420.000 ₫) and the ward address to the sale order", () => {
+    const source = {
+      order: {
+        orderNumber: "ORD-2",
+        customerName: "Jane",
+        customerPhone: "0901234567",
+        customerEmail: null,
+        createdAt: new Date("2026-11-26T03:00:00.000Z"),
+        primaryAddressJson: JSON.stringify({
+          line1: "123 Kim Mã",
+          wardCode: "00004",
+          city: "Phường Ba Đình",
+          province: "Thành phố Hà Nội",
+          provinceCode: "01",
+          country: "VN",
+        }),
+        shippingAddressJson: null,
+        // 5 × 420.000 ₫ + 8% VAT
+        totalAmount: 2_268_000,
+        notes: null,
+        vatDetailsJson: null,
+      },
+      items: [
+        {
+          id: 1,
+          quantity: 5,
+          unitPriceAmount: 420_000,
+          lineSubtotalAmount: 2_100_000,
+          variantSnapshotJson: JSON.stringify({ id: 42, sku: "SKU-1", title: "Gold", priceAmount: 990_000 }),
+        },
+      ],
+    } as any;
+
+    const payload = buildMisaSaleOrderPayload(source);
+    expect(payload.sale_order_product_mappings).toEqual([
+      expect.objectContaining({ product_code: "42", amount: 5, price: "420000", to_currency: 2_100_000 }),
+    ]);
+    expect(payload).toMatchObject({
+      sale_order_amount: 2_268_000,
+      shipping_address: "123 Kim Mã, Phường Ba Đình, Thành phố Hà Nội, VN",
+    });
+  });
+
   it("maps contact and sale order data using Trophy phone and variant ID", () => {
     const source = {
       order: {
@@ -949,7 +1014,7 @@ describe("MISA client", () => {
       email: "jane@example.com",
     });
     expect(buildMisaSaleOrderPayload(source)).toEqual({
-      sale_order_no: "PT-ORD-1",
+      sale_order_no: "PTORD-1",
       sale_order_name: "Đơn hàng bán cho Jane",
       sale_order_date: "16/08/2026",
       account_name: "KH-090123",
@@ -1028,7 +1093,30 @@ describe("MISA client", () => {
     } as any;
 
     expect(buildMisaSaleOrderPayload(source).description).toBe(
-      "MA THANH TOAN: PT-123\n\nGHI CHU KHACH\nPlease call before delivery.",
+      "MA THANH TOAN: PT123\n\nGHI CHU KHACH\nPlease call before delivery.",
+    );
+  });
+
+  it("uses the Jetpay transfer content as the MISA payment reference when issued", () => {
+    const source = {
+      order: {
+        id: 123,
+        orderNumber: "123",
+        paymentDescription: "PT123 TROPHY",
+        customerName: "Jane",
+        customerPhone: "090-123",
+        customerEmail: null,
+        primaryAddressJson: null,
+        shippingAddressJson: null,
+        totalAmount: 10000,
+        notes: null,
+        vatDetailsJson: null,
+      },
+      items: [],
+    } as any;
+
+    expect(buildMisaSaleOrderPayload(source).description).toContain(
+      "MA THANH TOAN: PT123 TROPHY",
     );
   });
 
@@ -1180,7 +1268,7 @@ describe("MISA client", () => {
     expect(
       buildMisaSaleOrderPayload(source, undefined, undefined, undefined, true),
     ).toMatchObject({
-      sale_order_no: "PT-ORD-VAT-DUPLICATE",
+      sale_order_no: "PTORD-VAT-DUPLICATE",
       description: expect.stringContaining(
         "MST 0314042508 da ton tai tren MISA",
       ),
@@ -1219,5 +1307,86 @@ describe("MISA client", () => {
 
   it("reports missing MISA credentials as unconfigured", () => {
     expect(isMisaConfigured({} as never)).toBe(false);
+  });
+});
+
+describe("MISA token cache", () => {
+  beforeEach(() => resetMisaTokenCache({ enabled: true }));
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+  it("requests the token once for consecutive calls", async () => {
+    const fetchMock = vi.fn(async (url: string) =>
+      String(url).endsWith("/Account")
+        ? json({ success: true, data: "tok" })
+        : json({ success: true, data: [] }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await findMisaContactsByCodes(bindings, ["A"]);
+    await findMisaContactsByCodes(bindings, ["B"]);
+
+    expect(fetchMock.mock.calls.filter(([u]) => String(u).endsWith("/Account"))).toHaveLength(1);
+    vi.unstubAllGlobals();
+  });
+
+  it("refreshes the token once when MISA answers 401", async () => {
+    let tokenCount = 0;
+    let dataCount = 0;
+    const fetchMock = vi.fn(async (url: string) => {
+      if (String(url).endsWith("/Account")) return json({ success: true, data: `tok${++tokenCount}` });
+      return ++dataCount === 1 ? json({ success: false }, 401) : json({ success: true, data: [] });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(findMisaContactsByCodes(bindings, ["A"])).resolves.toEqual([]);
+    expect(tokenCount).toBe(2);
+    vi.unstubAllGlobals();
+  });
+});
+
+describe("MISA payment status", () => {
+  it("maps received amounts to MISA pay_status values", () => {
+    expect(resolveMisaPayStatus(0, 100_000)).toBe("Chưa thanh toán");
+    expect(resolveMisaPayStatus(40_000, 100_000)).toBe("Đã thanh toán một phần");
+    expect(resolveMisaPayStatus(100_000, 100_000)).toBe("Đã thanh toán");
+    expect(resolveMisaPayStatus(120_000, 100_000)).toBe("Đã thanh toán");
+  });
+
+  it("PUTs pay_status, total_receipted_amount and paid_date for a fully paid order", async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ success: true }), { status: 200 }));
+
+    await updateMisaSaleOrderPayment(bindings, {
+      saleOrderId: "555",
+      paidAmount: 907_200,
+      totalAmount: 907_200,
+      paidAt: new Date("2026-07-05T03:00:00.000Z"),
+    });
+
+    expect(fetchMock.mock.calls[1]?.[0]).toBe("https://crmconnect.misa.vn/api/v2/SaleOrders");
+    const init = fetchMock.mock.calls[1]?.[1] as RequestInit;
+    expect(init.method).toBe("PUT");
+    const [body] = JSON.parse(String(init.body));
+    expect(body).toMatchObject({
+      id: "555",
+      pay_status: "Đã thanh toán",
+      total_receipted_amount: 907_200,
+    });
+    expect(body.paid_date).toBeTruthy();
+  });
+
+  it("omits paid_date while the order is only partially paid", async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ success: true }), { status: 200 }));
+
+    await updateMisaSaleOrderPayment(bindings, { saleOrderId: "555", paidAmount: 100, totalAmount: 1000, paidAt: null });
+
+    const [body] = JSON.parse(String((fetchMock.mock.calls[1]?.[1] as RequestInit).body));
+    expect(body).toEqual({ id: "555", pay_status: "Đã thanh toán một phần", total_receipted_amount: 100 });
   });
 });

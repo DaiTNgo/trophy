@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm'
+import { isPurchasable, shopperDisplayPrice } from "../../lib/pricing/purchasability"
 import { Hono, type Context } from 'hono'
 import { makeCustomizationUrlsAbsolute, toAbsoluteAssetUrl } from '../../lib/url'
 import * as v from 'valibot'
@@ -452,11 +453,12 @@ export const storefrontProductsRoute = new Hono<AppEnv>()
             .select({
               productId: productVariants.productId,
               isDefault: productVariants.isDefault,
-              priceAmount: productVariants.priceAmount
+              priceAmount: productVariants.priceAmount,
+              referencePriceAmount: productVariants.referencePriceAmount
             })
             .from(productVariants)
             .where(inArray(productVariants.productId, productIds))
-        : Promise.resolve([] as Array<{ productId: number; isDefault: boolean; priceAmount: number | null }>),
+        : Promise.resolve([] as Array<{ productId: number; isDefault: boolean; priceAmount: number | null; referencePriceAmount: number | null }>),
       productIds.length > 0
         ? db
             .select({
@@ -844,7 +846,8 @@ export const storefrontProductsRoute = new Hono<AppEnv>()
           id: variant.id,
           title: variant.title,
           sku: variant.sku,
-          priceAmount: variant.priceAmount,
+          priceAmount: shopperDisplayPrice(variant),
+          purchasable: isPurchasable(variant),
           isDefault: variant.isDefault,
           position: variant.position,
           media: (variantMediaByVariantId.get(variant.id) ?? []).map((m) => ({
@@ -913,13 +916,15 @@ export function buildListingItem(
     handle: string
   },
   categories: string[],
-  variants: Array<{ isDefault: boolean; priceAmount: number | null }>,
+  variants: Array<{ isDefault: boolean; priceAmount: number | null; referencePriceAmount: number | null }>,
   customizationEnabled: boolean,
   thumbnailAssetId: string | null = null,
   hoverAssetId: string | null = null,
 ) {
+  // "From" price only over purchasable variants that have a display price.
+  const purchasable = variants.some(isPurchasable)
   const prices = variants
-    .map((v) => v.priceAmount)
+    .map(shopperDisplayPrice)
     .filter((p): p is number => p !== null)
   const uniquePrices = new Set(prices)
   const priceAmount = uniquePrices.size > 0 ? Math.min(...uniquePrices) : null
@@ -940,6 +945,7 @@ export function buildListingItem(
     handle: item.handle,
     priceAmount,
     priceFrom,
+    purchasable,
     thumbnail,
     hoverImage,
     categorySummary: categories.join(', ') || null,

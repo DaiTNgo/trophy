@@ -38,3 +38,6 @@ yarn-error.log*
 .DS_Store
 *.pem
 storage
+
+# Runtime log files (pino-roll)
+logs/

@@ -20,7 +20,20 @@ vi.mock("../../lib/bankhub-payments", async (importOriginal) => ({
   initializeBankhubForOrderId: vi.fn(async () => null),
 }));
 
+vi.mock("../../lib/pricing/store", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../lib/pricing/store")>()),
+  getPricingConfigStore: vi.fn(),
+}));
+
+vi.mock("../../lib/pricing/variant-pricing", () => ({
+  loadVariantPricing: vi.fn(),
+}));
+
 import { getDb } from "../../db/client";
+import { clearActiveConfigCache } from "../../lib/pricing/active-config";
+import { getPricingConfigStore } from "../../lib/pricing/store";
+import { createSeededPricingStore } from "../../lib/pricing/testing";
+import { loadVariantPricing } from "../../lib/pricing/variant-pricing";
 import {
   initializeBankhubForOrder,
   initializeBankhubForOrderId,
@@ -76,6 +89,7 @@ function createMockDb() {
     valuesCalls,
     updateValuesCalls,
     returningQueue,
+    transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(db)),
     select: vi.fn(() => createQueryChain({ getQueue, selectQueue })),
     insert: vi.fn(() => {
       const chain = createQueryChain({ getQueue, selectQueue });
@@ -112,6 +126,11 @@ describe("storefront orders route", () => {
       .mockReset()
       .mockImplementation(async (_db, _env, order) => order);
     vi.mocked(initializeBankhubForOrderId).mockReset().mockResolvedValue(null);
+    clearActiveConfigCache();
+    vi.mocked(getPricingConfigStore).mockReturnValue(createSeededPricingStore());
+    vi.mocked(loadVariantPricing).mockReset().mockResolvedValue([
+      { variantId: 10, productId: 1, referencePriceAmount: 200_000, vatRate: "8%" },
+    ]);
   });
 
   const validPayload = {
@@ -122,13 +141,15 @@ describe("storefront orders route", () => {
     },
     shipping: {
       primaryAddress: {
-        line1: "123 Main St",
-        city: "Ho Chi Minh City",
-        country: "VN",
+        line1: "123 Kim Mã",
+        wardCode: "00004",
       },
       shipToDifferentAddress: false,
     },
     payment: { method: "bank_transfer" },
+    // 2 × round1000(200.000 ₫ × 210%) = 840.000 ₫ + 8% VAT 67.200 ₫
+    daysOptionKey: "1-2",
+    expectedTotalAmount: 907_200,
     notes: "Please call before delivery.",
     vat: {
       name: "Trophy Co.",
@@ -153,7 +174,7 @@ describe("storefront orders route", () => {
         handle: "champion-cup",
         status: "published",
       },
-      { id: 10, productId: 1, title: "Gold", sku: "SKU-1", priceAmount: 5000 },
+      { id: 10, productId: 1, title: "Gold", sku: "SKU-1", priceAmount: 5000, referencePriceAmount: 200_000, vatRate: "8%" },
       { assetId: "asset-1", position: 0 },
       null,
     );
@@ -187,10 +208,70 @@ describe("storefront orders route", () => {
     expect(body.order.checkoutAccessExpiresAt).toBeTruthy();
   });
 
+  it("replays the existing order when the same Idempotency-Key is sent again", async () => {
+    db.getQueue.push({
+      id: 123,
+      orderNumber: "123",
+      status: "pending",
+      paymentStatus: "pending",
+      fulfillmentStatus: "unfulfilled",
+      subtotalAmount: 840_000,
+      vatAmount: 67_200,
+      totalAmount: 907_200,
+      currencyCode: "VND",
+      itemCount: 2,
+      createdAt: new Date("2026-07-05T00:00:00.000Z"),
+    });
+
+    const res = await storefrontOrdersRoute.request("/", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Idempotency-Key": "key-12345678" },
+      body: JSON.stringify(validPayload),
+    });
+
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as any;
+    expect(body.order).toMatchObject({ id: 123, orderNumber: "123", totalAmount: 907_200 });
+    expect(body.order.checkoutAccessToken).toBeTruthy();
+    expect(db.valuesCalls).toHaveLength(0);
+    expect(initializeBankhubForOrderId).not.toHaveBeenCalled();
+  });
+
+  it("rejects a malformed Idempotency-Key", async () => {
+    const res = await storefrontOrdersRoute.request("/", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Idempotency-Key": "bad key!" },
+      body: JSON.stringify(validPayload),
+    });
+    expect(res.status).toBe(400);
+    expect(db.valuesCalls).toHaveLength(0);
+  });
+
+  it("stores the Idempotency-Key and creates the order inside one transaction", async () => {
+    db.getQueue.push(
+      null, // no existing order for the key
+      { id: 1, title: "Champion Cup", handle: "champion-cup", status: "published" },
+      { id: 10, productId: 1, title: "Gold", sku: "SKU-1", priceAmount: 5000, referencePriceAmount: 200_000, vatRate: "8%" },
+      { assetId: "asset-1", position: 0 },
+      null,
+    );
+    db.returningQueue.push([{ id: 123, createdAt: new Date("2026-07-05T00:00:00.000Z") }]);
+
+    const res = await storefrontOrdersRoute.request("/", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Idempotency-Key": "key-12345678" },
+      body: JSON.stringify(validPayload),
+    });
+
+    expect(res.status).toBe(201);
+    expect(db.transaction).toHaveBeenCalledTimes(1);
+    expect(db.valuesCalls[0]).toMatchObject({ idempotencyKey: "key-12345678" });
+  });
+
   it("still creates the order when BankHub initialization throws", async () => {
     db.getQueue.push(
       { id: 1, title: "Champion Cup", handle: "champion-cup", status: "published" },
-      { id: 10, productId: 1, title: "Gold", sku: "SKU-1", priceAmount: 5000 },
+      { id: 10, productId: 1, title: "Gold", sku: "SKU-1", priceAmount: 5000, referencePriceAmount: 200_000, vatRate: "8%" },
       { assetId: "asset-1", position: 0 },
       null,
     );
@@ -209,44 +290,130 @@ describe("storefront orders route", () => {
     consoleError.mockRestore();
   });
 
-  it("creates an order with a two-level administrative address preserving province and ward/city in primaryAddressJson", async () => {
+  it("prices the order from the reference price, ward region and production time, storing VAT and a quote snapshot", async () => {
     db.getQueue.push(
-      {
-        id: 1,
-        title: "Champion Cup",
-        handle: "champion-cup",
-        status: "published",
-      },
-      { id: 10, productId: 1, title: "Gold", sku: "SKU-1", priceAmount: 5000 },
+      { id: 1, title: "Champion Cup", handle: "champion-cup", status: "published" },
+      { id: 10, productId: 1, title: "Gold", sku: "SKU-1", priceAmount: 990_000, referencePriceAmount: 200_000, vatRate: "8%" },
       { assetId: "asset-1", position: 0 },
       null,
     );
-    db.returningQueue.push([
-      { id: 124, createdAt: new Date("2026-07-05T00:00:00.000Z") },
+    db.returningQueue.push([{ id: 124, createdAt: new Date("2026-07-05T00:00:00.000Z") }]);
+
+    const res = await storefrontOrdersRoute.request("/", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(validPayload),
+    });
+
+    expect(res.status).toBe(201);
+    expect(((await res.json()) as any).order).toMatchObject({ subtotalAmount: 840_000, vatAmount: 67_200, totalAmount: 907_200 });
+    const order = db.valuesCalls[0];
+    expect(order).toMatchObject({ wardCode: "00004", subtotalAmount: 840_000, vatAmount: 67_200, totalAmount: 907_200 });
+    expect(JSON.parse(order.primaryAddressJson)).toEqual({
+      line1: "123 Kim Mã",
+      wardCode: "00004",
+      city: "Phường Ba Đình",
+      province: "Thành phố Hà Nội",
+      provinceCode: "01",
+      country: "VN",
+    });
+    expect(JSON.parse(order.quoteSnapshotJson)).toMatchObject({
+      pricingVersionId: 1,
+      zoningVersionId: 2,
+      ward: { code: "00004", name: "Phường Ba Đình", provinceName: "Thành phố Hà Nội" },
+      region: "NOI_THANH",
+      quantityBand: { min: 1, max: 10 },
+      daysRange: { key: "1-2", daysMin: 1, daysMax: 2 },
+      coefficientBps: 21000,
+      seasonFactorBps: 10000,
+      lines: [{ variantId: 10, quantity: 2, referencePriceAmount: 200_000, unitPriceAmount: 420_000, lineSubtotalAmount: 840_000, vatAmount: 67_200 }],
+    });
+    expect(db.valuesCalls[1]).toMatchObject({ unitPriceAmount: 420_000, lineSubtotalAmount: 840_000 });
+  });
+
+  it("rejects with 409 quote_changed and the new quote when the expected total differs", async () => {
+    db.getQueue.push(
+      { id: 1, title: "Champion Cup", handle: "champion-cup", status: "published" },
+      { id: 10, productId: 1, title: "Gold", sku: "SKU-1", priceAmount: null, referencePriceAmount: 200_000 },
+      { assetId: "asset-1", position: 0 },
+      null,
+    );
+
+    const res = await storefrontOrdersRoute.request("/", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...validPayload, expectedTotalAmount: 2_268_000 }),
+    });
+
+    expect(res.status).toBe(409);
+    const body = (await res.json()) as any;
+    expect(body.code).toBe("quote_changed");
+    expect(body.quote.selection.totalAmount).toBe(907_200);
+    expect(db.valuesCalls).toHaveLength(0);
+  });
+
+  it("rejects a variant without reference price with 422 variant_unpurchasable", async () => {
+    db.getQueue.push(
+      { id: 1, title: "Champion Cup", handle: "champion-cup", status: "published" },
+      { id: 10, productId: 1, title: "Gold", sku: "SKU-1", priceAmount: 300_000, referencePriceAmount: null },
+      { assetId: "asset-1", position: 0 },
+      null,
+    );
+    vi.mocked(loadVariantPricing).mockResolvedValue([
+      { variantId: 10, productId: 1, referencePriceAmount: null, vatRate: null },
     ]);
+
+    const res = await storefrontOrdersRoute.request("/", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(validPayload),
+    });
+
+    expect(res.status).toBe(422);
+    expect(await res.json()).toMatchObject({ code: "variant_unpurchasable", variantIds: [10] });
+    expect(db.valuesCalls).toHaveLength(0);
+  });
+
+  it("rejects an order to an unserved region with 422 region_not_served", async () => {
+    db.getQueue.push(
+      { id: 1, title: "Champion Cup", handle: "champion-cup", status: "published" },
+      { id: 10, productId: 1, title: "Gold", sku: "SKU-1", priceAmount: null, referencePriceAmount: 200_000 },
+      { assetId: "asset-1", position: 0 },
+      null,
+    );
 
     const res = await storefrontOrdersRoute.request("/", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         ...validPayload,
-        shipping: {
-          primaryAddress: {
-            line1: "123 Kim Mã",
-            city: "Phường Ba Đình",
-            province: "Thành phố Hà Nội",
-          },
-          shipToDifferentAddress: false,
-        },
+        shipping: { primaryAddress: { line1: "1 Cô Tô", wardCode: "07192" }, shipToDifferentAddress: false },
       }),
     });
 
-    expect(res.status).toBe(201);
-    expect(JSON.parse(db.valuesCalls[0].primaryAddressJson)).toMatchObject({
-      line1: "123 Kim Mã",
-      city: "Phường Ba Đình",
-      province: "Thành phố Hà Nội",
+    expect(res.status).toBe(422);
+    expect(await res.json()).toMatchObject({ code: "region_not_served" });
+  });
+
+  it("rejects a ward code absent from the active zoning with 422 ward_unknown", async () => {
+    db.getQueue.push(
+      { id: 1, title: "Champion Cup", handle: "champion-cup", status: "published" },
+      { id: 10, productId: 1, title: "Gold", sku: "SKU-1", priceAmount: null, referencePriceAmount: 200_000 },
+      { assetId: "asset-1", position: 0 },
+      null,
+    );
+
+    const res = await storefrontOrdersRoute.request("/", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...validPayload,
+        shipping: { primaryAddress: { line1: "1 Đâu đó", wardCode: "99999" }, shipToDifferentAddress: false },
+      }),
     });
+
+    expect(res.status).toBe(422);
+    expect(await res.json()).toMatchObject({ code: "ward_unknown" });
   });
 
   const bankSnapshot = {
@@ -449,7 +616,7 @@ describe("storefront orders route", () => {
         handle: "champion-cup",
         status: "published",
       },
-      { id: 10, productId: 1, title: "Gold", sku: "SKU-1", priceAmount: 5000 },
+      { id: 10, productId: 1, title: "Gold", sku: "SKU-1", priceAmount: 5000, referencePriceAmount: 200_000, vatRate: "8%" },
       { assetId: "asset-1", position: 0 },
       null,
     );
@@ -490,7 +657,7 @@ describe("storefront orders route", () => {
         handle: "champion-cup",
         status: "published",
       },
-      { id: 10, productId: 1, title: "Gold", sku: "SKU-1", priceAmount: 5000 },
+      { id: 10, productId: 1, title: "Gold", sku: "SKU-1", priceAmount: 5000, referencePriceAmount: 200_000, vatRate: "8%" },
       { assetId: "asset-1", position: 0 },
       null,
     );
@@ -528,7 +695,7 @@ describe("storefront orders route", () => {
         handle: "champion-cup",
         status: "published",
       },
-      { id: 10, productId: 1, title: "Gold", sku: "SKU-1", priceAmount: 5000 },
+      { id: 10, productId: 1, title: "Gold", sku: "SKU-1", priceAmount: 5000, referencePriceAmount: 200_000, vatRate: "8%" },
       { enabled: true },
       null,
       { assetId: "asset-1", position: 0 },
@@ -555,6 +722,7 @@ describe("storefront orders route", () => {
             sku: "SKU-1",
             thumbnail: null,
             priceAmount: 5000,
+            purchasable: true,
             customizable: true,
             requiresCustomization: true,
             isContactPrice: false,
@@ -590,7 +758,7 @@ describe("storefront orders route", () => {
         handle: "champion-cup",
         status: "published",
       },
-      { id: 10, productId: 1, title: "Gold", sku: "SKU-1", priceAmount: null },
+      { id: 10, productId: 1, title: "Gold", sku: "SKU-1", priceAmount: 5000, referencePriceAmount: null },
       null,
       null,
       { assetId: "asset-1", position: 0 },
@@ -632,7 +800,7 @@ describe("storefront orders route", () => {
         handle: "champion-cup",
         status: "published",
       },
-      { id: 10, productId: 1, title: "Gold", sku: "SKU-1", priceAmount: 5000 },
+      { id: 10, productId: 1, title: "Gold", sku: "SKU-1", priceAmount: 5000, referencePriceAmount: 200_000, vatRate: "8%" },
       { enabled: false },
       {
         id: 50,
@@ -946,7 +1114,7 @@ describe("storefront orders route", () => {
         handle: "champion-cup",
         status: "published",
       },
-      { id: 10, productId: 1, title: "Gold", sku: "SKU-1", priceAmount: 5000 },
+      { id: 10, productId: 1, title: "Gold", sku: "SKU-1", priceAmount: 5000, referencePriceAmount: 200_000, vatRate: "8%" },
       { assetId: "asset-1", position: 0 },
       {
         enabled: true,
@@ -966,6 +1134,8 @@ describe("storefront orders route", () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         ...validPayload,
+        // 1 × 420.000 ₫ + 8% VAT
+        expectedTotalAmount: 453_600,
         items: [
           {
             productId: 1,
@@ -1031,7 +1201,7 @@ describe("storefront orders route", () => {
         handle: "champion-cup",
         status: "published",
       },
-      { id: 10, productId: 1, title: "Gold", sku: "SKU-1", priceAmount: 5000 },
+      { id: 10, productId: 1, title: "Gold", sku: "SKU-1", priceAmount: 5000, referencePriceAmount: 200_000, vatRate: "8%" },
       { assetId: "asset-1", position: 0 },
       {
         enabled: true,
@@ -1064,6 +1234,8 @@ describe("storefront orders route", () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         ...validPayload,
+        // 1 × 420.000 ₫ + 8% VAT
+        expectedTotalAmount: 453_600,
         items: [
           {
             productId: 1,

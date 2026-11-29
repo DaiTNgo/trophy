@@ -2,9 +2,17 @@ import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 vi.mock("../../db/client", () => ({ getDb: vi.fn(() => ({ fake: "db" })) }));
-vi.mock("../../lib/bankhub-payments", () => ({ processBankhubWebhookRecord: vi.fn() }));
+const { processBankhubWebhookRecord, processBankhubWebhookMessage } = vi.hoisted(() => {
+  const processBankhubWebhookRecord = vi.fn();
+  const processBankhubWebhookMessage = vi.fn(async (db: unknown, records: any[], msgId: string) => {
+    const out = [];
+    for (const record of records) out.push(await processBankhubWebhookRecord(db, record, msgId));
+    return { ok: true, records: out };
+  });
+  return { processBankhubWebhookRecord, processBankhubWebhookMessage };
+});
+vi.mock("../../lib/bankhub-payments", () => ({ processBankhubWebhookRecord, processBankhubWebhookMessage }));
 
-import { processBankhubWebhookRecord } from "../../lib/bankhub-payments";
 import { webhooksRoute } from "./index";
 
 const KEY = "ma-bao-mat";
@@ -134,6 +142,14 @@ describe("JETPAY BankHub webhook", () => {
       bankTransId: "555",
     });
     expect(vi.mocked(processBankhubWebhookRecord).mock.calls[1][1].transTime).toBeNull();
+  });
+
+  it("answers 409 when the msgId was already used for different records", async () => {
+    processBankhubWebhookMessage.mockResolvedValueOnce({ ok: false, reason: "msg_id_reused" } as never);
+
+    const res = await post(signed([record]));
+
+    expect(res.status).toBe(409);
   });
 
   it("is reachable through the public /api/webhooks mount", async () => {

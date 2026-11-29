@@ -33,6 +33,7 @@ export function SuggestedProductsSection({
           hoverImage={item.hoverImage}
           imageAlt={getLocalized(item.title, locale)}
           priceAmount={item.priceAmount}
+          purchasable={item.purchasable}
           priceFrom={item.priceFrom}
           categorySummary={getLocalized(item.categorySummary, locale)}
           variant="listing"

@@ -1,6 +1,6 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { NavLink } from "react-router";
-import { Avatar, Drawer, IconButton, Text } from "@medusajs/ui";
+import { Avatar, Badge, Drawer, IconButton, Text } from "@medusajs/ui";
 import { LogOut, MoreHorizontal } from "lucide-react";
 import {
   primarySidebarItems,
@@ -9,8 +9,45 @@ import {
 } from "../../lib/sidebar-config";
 import type { AuthContextValue } from "../../types";
 import { isSuperAdmin } from "../../lib/auth-utils";
+import { fetchPricingConfigSummary, PRICING_CONFIG_CHANGED_EVENT } from "../../lib/pricing-config-client";
 
-function NavItem({ item, pathname }: { item: typeof primarySidebarItems[number]; pathname: string }) {
+/** Pending pricing config versions; refreshed on navigation and after uploads/reviews. */
+function usePricingPendingCount(pathname: string) {
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    let cancelled = false;
+    const load = () =>
+      fetchPricingConfigSummary()
+        .then((summary) => !cancelled && setCount(summary.pendingCount))
+        .catch(() => undefined);
+    load();
+    window.addEventListener(PRICING_CONFIG_CHANGED_EVENT, load);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(PRICING_CONFIG_CHANGED_EVENT, load);
+    };
+  }, [pathname]);
+  return count;
+}
+
+function PendingBadge({ count }: { count: number }) {
+  if (count <= 0) return null;
+  return (
+    <Badge size="2xsmall" color="orange" className="ml-auto shrink-0">
+      {count} chờ duyệt
+    </Badge>
+  );
+}
+
+function NavItem({
+  item,
+  pathname,
+  pricingPendingCount = 0,
+}: {
+  item: typeof primarySidebarItems[number];
+  pathname: string;
+  pricingPendingCount?: number;
+}) {
   const active = (item: typeof primarySidebarItems[number]) =>
     item.prefixes.some((p) => pathname === p || pathname.startsWith(`${p}/`));
   const isActive = active(item);
@@ -31,6 +68,7 @@ function NavItem({ item, pathname }: { item: typeof primarySidebarItems[number];
       >
         <Icon className="h-4 w-4 shrink-0" />
         {item.label}
+        {item.showsPricingPendingBadge && !expanded ? <PendingBadge count={pricingPendingCount} /> : null}
       </NavLink>
       {item.children && expanded ? (
         <div className="ml-3 mt-0.5 space-y-0.5 border-l border-gray-200 pl-3">
@@ -51,6 +89,7 @@ function NavItem({ item, pathname }: { item: typeof primarySidebarItems[number];
               >
                 <ChildIcon className="h-4 w-4 shrink-0" />
                 {child.label}
+                {child.showsPricingPendingBadge ? <PendingBadge count={pricingPendingCount} /> : null}
               </NavLink>
             );
           })}
@@ -66,6 +105,7 @@ export function SidebarContent({ pathname, accountLabel, auth, navigate: nav }: 
   auth: AuthContextValue;
   navigate: (to: string, opts?: { replace?: boolean }) => void;
 }) {
+  const pricingPendingCount = usePricingPendingCount(pathname);
   return (
     <>
       <div className="flex items-center justify-between px-4 py-4">
@@ -106,7 +146,7 @@ export function SidebarContent({ pathname, accountLabel, auth, navigate: nav }: 
       <div className="mt-auto">
         <nav className="space-y-0.5 px-3 py-1">
           {bottomSidebarItems.map((item) => (
-            <NavItem key={item.label} item={item} pathname={pathname} />
+            <NavItem key={item.label} item={item} pathname={pathname} pricingPendingCount={pricingPendingCount} />
           ))}
         </nav>
 

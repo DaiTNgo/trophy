@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { type CartLine } from "./cart";
 import {
   CART_LINE_REVISION_PARAM,

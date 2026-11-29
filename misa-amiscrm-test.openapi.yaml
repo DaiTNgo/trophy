@@ -1,0 +1,140 @@
+openapi: 3.0.3
+info:
+  title: MISA AMIS CRM - test revenue_status / pay_status
+  version: 1.0.0
+  description: |
+    Dùng để gửi thử PUT /SaleOrders với revenue_status / pay_status.
+    Luồng: 1) POST /Account lấy token -> 2) GET /SaleOrders/id xem giá trị hiện tại
+    -> 3) PUT /SaleOrders sửa -> 4) GET lại để so sánh.
+servers:
+  - url: https://developer.misa.vn/apis
+security:
+  - apiKey: []
+    bearerAuth: []
+paths:
+  /amiscrm/v1/Account:
+    post:
+      summary: Lấy token
+      security:
+        - apiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [client_id, client_secret]
+              properties:
+                client_id:
+                  type: string
+                  description: AppID (CRM > Thiết lập > Kết nối > API)
+                client_secret:
+                  type: string
+                  description: Mã bảo mật
+            example:
+              client_id: AppID
+              client_secret: Mã kết nối
+      responses:
+        '200':
+          description: data là token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+  /amiscrm/v1/SaleOrders/id:
+    get:
+      summary: Lấy đơn hàng theo ID
+      parameters:
+        - name: ids
+          in: query
+          schema:
+            type: string
+          example: '9874'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SaleOrderResponse'
+  /amiscrm/v1/SaleOrders:
+    put:
+      summary: Sửa đơn hàng (chỉ truyền id và trường cần sửa)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: '#/components/schemas/SaleOrder'
+            examples:
+              revenue_status:
+                summary: Thử đổi tình trạng ghi doanh số
+                value:
+                  - id: '123'
+                    revenue_status: Đề nghị ghi
+              pay_status:
+                summary: Thử đổi tình trạng thanh toán
+                value:
+                  - id: '123'
+                    pay_status: Đã thanh toán một phần
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenericResponse'
+components:
+  securitySchemes:
+    apiKey:
+      type: apiKey
+      in: header
+      name: api-key
+      description: Key do MISA cấp khi duyệt ứng dụng tích hợp
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    SaleOrder:
+      type: object
+      properties:
+        id:
+          type: string
+        sale_order_amount:
+          type: number
+        revenue_status:
+          type: string
+          description: Tình trạng ghi doanh số
+          enum: [Bản nháp, Đề nghị ghi, Đã ghi, Từ chối ghi]
+        pay_status:
+          type: string
+          description: Tình trạng thanh toán
+          enum: [Chưa thanh toán, Đã thanh toán, Đã thanh toán một phần]
+        total_receipted_amount:
+          type: number
+        invoiced_amount:
+          type: number
+        is_invoiced:
+          type: boolean
+      additionalProperties: true
+    TokenResponse:
+      type: object
+      properties:
+        success: { type: boolean }
+        code: { type: string }
+        data: { type: string, description: Token }
+    SaleOrderResponse:
+      type: object
+      properties:
+        success: { type: boolean }
+        code: { type: string }
+        data:
+          $ref: '#/components/schemas/SaleOrder'
+    GenericResponse:
+      type: object
+      properties:
+        success: { type: boolean }
+        code: { type: string }
+        data: { type: object }

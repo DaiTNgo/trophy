@@ -1,5 +1,5 @@
 import { desc, eq } from "drizzle-orm";
-import type { Database } from "../db/client";
+import type { Database, DbExecutor } from "../db/client";
 import { orders, paymentTransactions } from "../db/schema";
 import {
   BankhubRequestError,
@@ -11,6 +11,7 @@ import {
 } from "./bankhub";
 import { loadBankhubConfig } from "./bankhub-settings";
 import type { AppBindings } from "./env";
+import { fromOrderReference, toOrderReference } from "./payment-reference";
 import { parseOrderAddress, parseVatDetails } from "./order-utils";
 
 export type OrderRow = typeof orders.$inferSelect;
@@ -110,7 +111,7 @@ export async function initializeBankhubForOrder(
     });
     try {
       const result = await createBankhubTransaction(resolved, {
-        orderId: order.orderNumber,
+        orderId: toOrderReference(order.orderNumber),
         amount: order.totalAmount,
         exportInvoice: false,
         customer: buildBankhubCustomer(order),
@@ -200,7 +201,7 @@ function parseTransTime(value: string | null | undefined) {
  * A duplicate delivery returns the stored record response without touching the order again.
  */
 export async function processBankhubWebhookRecord(
-  db: Database,
+  db: DbExecutor,
   record: BankhubWebhookRecord,
   msgId: string,
   now = new Date(),
@@ -227,7 +228,7 @@ export async function processBankhubWebhookRecord(
     const [order] = await tx
       .select()
       .from(orders)
-      .where(eq(orders.orderNumber, record.orderId))
+      .where(eq(orders.orderNumber, fromOrderReference(record.orderId)))
       .limit(1)
       .for("update");
 
@@ -333,6 +334,43 @@ export async function processBankhubWebhookRecord(
       });
     }
     return response;
+  });
+}
+
+export type BankhubWebhookMessageResult =
+  | { ok: true; records: BankhubWebhookRecordResponse[] }
+  | { ok: false; reason: "msg_id_reused" };
+
+/**
+ * Applies a whole delivery atomically. The webhook signature only covers `msgId`, so a captured
+ * header could be replayed with forged records: once a msgId has been recorded, it may only be
+ * redelivered with exactly the same set of transIds (JETPAY retries), never with different ones.
+ */
+export async function processBankhubWebhookMessage(
+  db: Database,
+  records: BankhubWebhookRecord[],
+  msgId: string,
+  now = new Date(),
+): Promise<BankhubWebhookMessageResult> {
+  return db.transaction(async (tx) => {
+    const stored = await tx
+      .select({ transId: paymentTransactions.transId })
+      .from(paymentTransactions)
+      .where(eq(paymentTransactions.webhookMsgId, msgId));
+    if (stored.length > 0) {
+      const incoming = new Set(records.map((record) => record.transId));
+      const storedIds = new Set(stored.map((row) => row.transId));
+      const same = incoming.size === storedIds.size && [...incoming].every((id) => storedIds.has(id));
+      if (!same) {
+        bankhubLogger.warn({ event: "bankhub.webhook.msg_id_reused", msgId, storedCount: storedIds.size });
+        return { ok: false as const, reason: "msg_id_reused" as const };
+      }
+    }
+    const responses: BankhubWebhookRecordResponse[] = [];
+    for (const record of records) {
+      responses.push(await processBankhubWebhookRecord(tx, record, msgId, now));
+    }
+    return { ok: true as const, records: responses };
   });
 }
 

@@ -8,6 +8,8 @@ export type RecentlyViewedProduct = {
   thumbnail: string | null;
   hoverImage?: string | null;
   priceAmount: number | null;
+  /** Absent on entries stored before purchasability existed. */
+  purchasable?: boolean;
   viewedAt: string;
 };
 

@@ -49,13 +49,39 @@ const makeVariant = (overrides: {
   id: number;
   isDefault?: boolean;
   priceAmount?: number | null;
+  referencePriceAmount?: number | null;
 }) => ({
   id: overrides.id,
   isDefault: overrides.isDefault ?? false,
   priceAmount: overrides.priceAmount ?? null,
+  referencePriceAmount: "referencePriceAmount" in overrides ? overrides.referencePriceAmount! : 200_000,
 });
 
 describe("buildListingItem", () => {
+  const context = { req: { url: "http://localhost/" } } as any;
+
+  it("shows 'Liên hệ' (no price, not purchasable) when no variant has a reference price, ignoring display prices", () => {
+    const item = buildListingItem(context, baseItem, [], [
+      makeVariant({ id: 1, priceAmount: 300_000, referencePriceAmount: null }),
+    ], false);
+    expect(item).toMatchObject({ priceAmount: null, priceFrom: false, purchasable: false });
+  });
+
+  it("shows no price but stays purchasable when the purchasable variant has no display price", () => {
+    const item = buildListingItem(context, baseItem, [], [
+      makeVariant({ id: 1, priceAmount: null, referencePriceAmount: 200_000 }),
+    ], false);
+    expect(item).toMatchObject({ priceAmount: null, purchasable: true });
+  });
+
+  it("computes the 'from' price only over purchasable variants", () => {
+    const item = buildListingItem(context, baseItem, [], [
+      makeVariant({ id: 1, priceAmount: 100_000, referencePriceAmount: null }),
+      makeVariant({ id: 2, priceAmount: 300_000 }),
+    ], false);
+    expect(item).toMatchObject({ priceAmount: 300_000, priceFrom: false, purchasable: true });
+  });
+
   it("returns lowest non-null variant price", () => {
     const item = buildListingItem({ req: { url: "http://localhost/" } } as any, 
       baseItem,

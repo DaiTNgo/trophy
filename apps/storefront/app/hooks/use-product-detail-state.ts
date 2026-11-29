@@ -8,7 +8,7 @@ import { validateCustomizationValues } from "@trophy/customization";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useCart } from "./use-cart";
-import { formatCurrency } from "../lib/utils";
+import { formatDisplayPrice } from "../lib/utils";
 import { getLocalized } from "../lib/translation";
 import {
   buildProductMediaCarousel,
@@ -64,10 +64,8 @@ export function useProductDetailState({
   const recordedRecentlyViewedProductId = useRef<number | null>(null);
   const appliedCartLineRevisionId = useRef<string | null>(null);
   const defaultVariantId =
-    product.variants.find(
-      (variant) => variant.isDefault && variant.priceAmount !== null,
-    )?.id ??
-    product.variants.find((variant) => variant.priceAmount !== null)?.id ??
+    product.variants.find((variant) => variant.isDefault && variant.purchasable)?.id ??
+    product.variants.find((variant) => variant.purchasable)?.id ??
     product.variants.find((variant) => variant.isDefault)?.id ??
     product.variants[0]?.id ??
     null;
@@ -126,7 +124,11 @@ export function useProductDetailState({
     selectedVariantMedia.find((media) => media.id === selectedMediaId) ??
     selectedVariantMedia[0] ??
     null;
-  const displayPrice = formatCurrency(selectedVariant?.priceAmount ?? null);
+  const displayPrice = formatDisplayPrice(
+    selectedVariant?.priceAmount ?? null,
+    selectedVariant ? selectedVariant.purchasable : undefined,
+    t("contact_short"),
+  );
 
   useEffect(() => {
     setSelectedMediaId(selectedVariantMedia[0]?.id ?? null);
@@ -209,6 +211,7 @@ export function useProductDetailState({
           ?.priceAmount ??
         product.variants[0]?.priceAmount ??
         null,
+      purchasable: product.variants.some((variant) => variant.purchasable),
     });
     recordedRecentlyViewedProductId.current = product.id;
   }, [
@@ -462,7 +465,7 @@ export function useProductDetailState({
 
   const addToCartDisabled =
     !selectedVariant ||
-    selectedVariant.priceAmount === null ||
+    !selectedVariant.purchasable ||
     quantity < 1 ||
     Boolean(uploadingFieldId) ||
     hasInvalidRevisionVariant ||
@@ -473,7 +476,7 @@ export function useProductDetailState({
     );
 
   const addToCartMessage = selectedVariant
-    ? selectedVariant.priceAmount === null
+    ? !selectedVariant.purchasable
       ? t("customization_contact_price_notice")
       : hasInvalidRevisionVariant
         ? t("customization_variant_unavailable")
@@ -487,7 +490,7 @@ export function useProductDetailState({
   function handleAddToCart() {
     if (
       !selectedVariant ||
-      selectedVariant.priceAmount === null ||
+      !selectedVariant.purchasable ||
       quantity < 1
     ) {
       return;
@@ -582,7 +585,7 @@ export function useProductDetailState({
           priceAmount: selectedVariant.priceAmount,
           customizable: Boolean(customizationTemplate),
           requiresCustomization: Boolean(customizationTemplate),
-          isContactPrice: selectedVariant.priceAmount === null,
+          isContactPrice: !selectedVariant.purchasable,
         },
       },
       { forceSeparate: isCartLineRevision },

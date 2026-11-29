@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { CheckCircle2, Copy, Loader2, RefreshCw } from "lucide-react";
+import { Trans, useTranslation } from "react-i18next";
 import type { StorefrontPaymentInstructionsResponse } from "../../lib/api";
 import { usePaymentStatus } from "../../hooks/use-payment-status";
 import { formatCurrency } from "../../lib/utils";
@@ -21,36 +22,41 @@ function CopyButton({
   copied: CopyKind | null;
   onCopy: (value: string, kind: CopyKind) => void;
 }) {
+  const { t } = useTranslation("checkout");
   return (
     <Button type="button" variant="outline" size="sm" onClick={() => onCopy(value, kind)}>
       <Copy className="size-4" aria-hidden="true" />
-      {copied === kind ? "Đã sao chép" : "Sao chép"}
+      {copied === kind ? t("payment.copied") : t("payment.copy")}
     </Button>
   );
 }
 
 function PaidState({ orderNumber, totalAmount }: { orderNumber: string; totalAmount: number }) {
+  const { t } = useTranslation("checkout");
   return (
     <div className="mt-8 border-y border-[#DEDEDE] py-7" role="status">
-      <h2 className="font-heading text-2xl uppercase text-brand-strong">Thanh toán thành công</h2>
+      <h2 className="font-heading text-2xl uppercase text-brand-strong">{t("payment.paid_title")}</h2>
       <p className="mt-3 text-on-surface">
-        Chúng tôi đã nhận <strong>{formatCurrency(totalAmount)}</strong> cho đơn hàng{" "}
-        <strong>{orderNumber}</strong>. Đội ngũ Phùng Thị sẽ liên hệ xác nhận và tiến hành sản xuất.
+        <Trans
+          t={t}
+          i18nKey="payment.paid_body"
+          values={{ amount: formatCurrency(totalAmount), orderNumber }}
+          components={{ strong: <strong /> }}
+        />
       </p>
     </div>
   );
 }
 
 function UnavailableState({ onRetry, retrying }: { onRetry: () => void; retrying: boolean }) {
+  const { t } = useTranslation("checkout");
   return (
     <div className="mt-8 border-y border-[#DEDEDE] py-7">
-      <h2 className="font-heading text-2xl uppercase text-brand-strong">Thông tin chuyển khoản</h2>
-      <p className="mt-3 text-on-surface-variant">
-        Chưa thể tải thông tin chuyển khoản lúc này. Đơn hàng của bạn vẫn được giữ — vui lòng thử lại sau ít phút.
-      </p>
+      <h2 className="font-heading text-2xl uppercase text-brand-strong">{t("payment.transfer_title")}</h2>
+      <p className="mt-3 text-on-surface-variant">{t("payment.unavailable")}</p>
       <Button type="button" variant="outline" className="mt-5" onClick={onRetry} disabled={retrying}>
         {retrying ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <RefreshCw className="size-4" aria-hidden="true" />}
-        Thử lại
+        {t("payment.retry")}
       </Button>
     </div>
   );
@@ -67,6 +73,7 @@ export function PaymentInstructions({
   onRetry: () => void;
   retrying: boolean;
 }) {
+  const { t } = useTranslation("checkout");
   const { order, bank } = instructions;
   const [copied, setCopied] = useState<CopyKind | null>(null);
   const isBankTransfer = order.paymentMethod === "bank_transfer";
@@ -96,18 +103,23 @@ export function PaymentInstructions({
         <section className="border border-[#DEDEDE] bg-white px-5 py-8 sm:px-10 sm:py-12">
           <CheckCircle2 className="size-10 text-action-positive" aria-hidden="true" />
           <p className="mt-5 text-sm font-semibold uppercase tracking-[0.08em] text-on-surface-variant">
-            Đơn hàng đã được ghi nhận
+            {t("payment.recorded")}
           </p>
           <h1 className="mt-2 font-heading text-[34px] uppercase leading-none tracking-[0.03em] text-brand-strong">
             {order.orderNumber}
           </h1>
           <p className="mt-5 text-lg text-on-surface">
-            Tổng thanh toán: <strong>{formatCurrency(order.totalAmount)}</strong>
+            <Trans
+              t={t}
+              i18nKey="payment.total"
+              values={{ amount: formatCurrency(order.totalAmount) }}
+              components={{ strong: <strong /> }}
+            />
           </p>
 
           {!isBankTransfer ? (
             <p className="mt-8 border-y border-[#DEDEDE] py-7 text-on-surface-variant">
-              Bạn thanh toán khi nhận hàng. Đội ngũ Phùng Thị sẽ liên hệ xác nhận đơn hàng.
+              {t("payment.cash_on_delivery")}
             </p>
           ) : payment.isPaid ? (
             <PaidState orderNumber={order.orderNumber} totalAmount={payment.status.paidAmount} />
@@ -115,23 +127,23 @@ export function PaymentInstructions({
             <UnavailableState onRetry={onRetry} retrying={retrying} />
           ) : (
             <div className="mt-8 border-y border-[#DEDEDE] py-7">
-              <h2 className="font-heading text-2xl uppercase text-brand-strong">Thông tin chuyển khoản</h2>
+              <h2 className="font-heading text-2xl uppercase text-brand-strong">{t("payment.transfer_title")}</h2>
               <div className="mt-6 grid gap-8 sm:grid-cols-[220px_1fr]">
                 {order.vietQrUrl ? (
                   <figure className="mx-auto w-full max-w-[260px] sm:mx-0">
                     <img
                       src={order.vietQrUrl}
-                      alt={`Mã VietQR chuyển khoản cho đơn hàng ${order.orderNumber}`}
+                      alt={t("payment.qr_alt", { orderNumber: order.orderNumber })}
                       className="aspect-square w-full border border-[#DEDEDE] bg-white object-contain p-2"
                     />
                     <figcaption className="mt-2 text-center text-sm text-on-surface-variant">
-                      Quét mã bằng ứng dụng ngân hàng
+                      {t("payment.qr_caption")}
                     </figcaption>
                   </figure>
                 ) : null}
                 <dl className="space-y-4 text-on-surface">
                   <div>
-                    <dt className="text-sm text-on-surface-variant">Ngân hàng</dt>
+                    <dt className="text-sm text-on-surface-variant">{t("payment.bank")}</dt>
                     <dd className="mt-1 flex items-center gap-2 font-semibold">
                       {bank.bankLogoUrl ? (
                         <img src={bank.bankLogoUrl} alt="" className="h-6 w-auto" aria-hidden="true" />
@@ -143,22 +155,22 @@ export function PaymentInstructions({
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-sm text-on-surface-variant">Chủ tài khoản</dt>
+                    <dt className="text-sm text-on-surface-variant">{t("payment.account_name")}</dt>
                     <dd className="mt-1 font-semibold">{bank.bankAccountName}</dd>
                   </div>
                   <div>
-                    <dt className="text-sm text-on-surface-variant">Số tài khoản</dt>
+                    <dt className="text-sm text-on-surface-variant">{t("payment.account_number")}</dt>
                     <dd className="mt-1 flex flex-wrap items-center gap-3 font-semibold">
                       {bank.bankAccountNumber}
                       <CopyButton value={bank.bankAccountNumber} kind="account" copied={copied} onCopy={copy} />
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-sm text-on-surface-variant">Số tiền</dt>
+                    <dt className="text-sm text-on-surface-variant">{t("payment.amount")}</dt>
                     <dd className="mt-1 font-semibold">{formatCurrency(outstanding)}</dd>
                   </div>
                   <div>
-                    <dt className="text-sm text-on-surface-variant">Nội dung chuyển khoản</dt>
+                    <dt className="text-sm text-on-surface-variant">{t("payment.description")}</dt>
                     <dd className="mt-1 flex flex-wrap items-center gap-3 font-semibold">
                       {order.paymentDescription}
                       <CopyButton value={order.paymentDescription!} kind="description" copied={copied} onCopy={copy} />
@@ -171,26 +183,30 @@ export function PaymentInstructions({
 
               {payment.status.paidAmount > 0 ? (
                 <p className="mt-6 text-sm text-on-surface">
-                  Đã nhận {formatCurrency(payment.status.paidAmount)} — còn thiếu{" "}
-                  <strong>{formatCurrency(outstanding)}</strong>.
+                  <Trans
+                    t={t}
+                    i18nKey="payment.partial"
+                    values={{ paid: formatCurrency(payment.status.paidAmount), outstanding: formatCurrency(outstanding) }}
+                    components={{ strong: <strong /> }}
+                  />
                 </p>
               ) : null}
               <p className="mt-6 text-sm text-on-surface-variant">
-                Vui lòng giữ nguyên nội dung chuyển khoản để đơn hàng được xác nhận tự động.
+                {t("payment.keep_description")}
               </p>
               <div className="mt-4 flex flex-wrap items-center gap-3 text-sm" aria-live="polite">
                 {payment.expired ? (
                   <>
-                    <span className="text-on-surface-variant">Chưa nhận được thanh toán.</span>
+                    <span className="text-on-surface-variant">{t("payment.not_received")}</span>
                     <Button type="button" variant="outline" size="sm" onClick={() => void payment.checkNow()} disabled={payment.checking}>
                       <RefreshCw className="size-4" aria-hidden="true" />
-                      Kiểm tra lại
+                      {t("payment.check_again")}
                     </Button>
                   </>
                 ) : (
                   <span className="flex items-center gap-2 text-on-surface-variant">
                     <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                    Đang chờ xác nhận thanh toán…
+                    {t("payment.waiting")}
                   </span>
                 )}
               </div>
@@ -198,7 +214,7 @@ export function PaymentInstructions({
           )}
 
           <Link className="mt-8 inline-flex text-sm font-semibold text-primary underline underline-offset-4" to="/products">
-            Tiếp tục mua sắm
+            {t("payment.continue_shopping")}
           </Link>
         </section>
       </Container>

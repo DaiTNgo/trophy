@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, inArray, like, lte, or, sql, count as drizzleCount } from "drizzle-orm";
+import { isPurchasable, shopperDisplayPrice } from "../../lib/pricing/purchasability";
 import { Hono } from "hono";
 import * as v from "valibot";
 import { getDb } from "../../db/client";
@@ -363,19 +364,23 @@ export const storefrontArticlesRoute = new Hono<AppEnv>()
           .select({
             productId: productVariants.productId,
             priceAmount: productVariants.priceAmount,
+            referencePriceAmount: productVariants.referencePriceAmount,
           })
           .from(productVariants)
           .where(inArray(productVariants.productId, linkedProductIds))
       : [];
 
     const minPriceByProduct = new Map<number, number | null>();
+    const purchasableProducts = new Set<number>();
     for (const vp of variantPrices) {
+      if (isPurchasable(vp)) purchasableProducts.add(vp.productId);
+      const price = shopperDisplayPrice(vp);
       const current = minPriceByProduct.get(vp.productId);
       if (
-        vp.priceAmount !== null &&
-        (current === undefined || current === null || vp.priceAmount < current)
+        price !== null &&
+        (current === undefined || current === null || price < current)
       ) {
-        minPriceByProduct.set(vp.productId, vp.priceAmount);
+        minPriceByProduct.set(vp.productId, price);
       }
     }
 
@@ -387,6 +392,7 @@ export const storefrontArticlesRoute = new Hono<AppEnv>()
         ? (toAbsoluteAssetUrl(c, `/api/assets/products/${p.productThumbnailAssetId}/content`) as string)
         : null,
       minPrice: minPriceByProduct.get(p.productId) ?? null,
+      purchasable: purchasableProducts.has(p.productId),
     }));
 
     const dto = {

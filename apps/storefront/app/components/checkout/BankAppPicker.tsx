@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import {
   createStorefrontPaymentDeeplink,
   fetchStorefrontBankApps,
@@ -17,6 +18,7 @@ export function BankAppPicker({
   orderNumber: string;
   accessToken: string;
 }) {
+  const { t } = useTranslation("checkout");
   const [apps, setApps] = useState<StorefrontBankApp[]>([]);
   const [opening, setOpening] = useState<string | null>(null);
   const [message, setMessage] = useState("");
@@ -46,10 +48,10 @@ export function BankAppPicker({
       if (result.deepLinkUrl) {
         window.location.href = result.deepLinkUrl;
       } else {
-        setMessage(`${app.appName} chưa hỗ trợ mở trực tiếp. Vui lòng quét mã QR hoặc chuyển khoản thủ công.`);
+        setMessage(t("payment.bank_app_no_deeplink", { app: app.appName }));
       }
     } catch (reason) {
-      setMessage(reason instanceof Error ? reason.message : "Không thể mở ứng dụng ngân hàng.");
+      setMessage(reason instanceof Error ? reason.message : t("payment.bank_app_failed"));
     } finally {
       setOpening(null);
     }
@@ -59,7 +61,7 @@ export function BankAppPicker({
 
   return (
     <div className="mt-6 sm:hidden">
-      <p className="text-sm font-semibold text-on-surface">Mở ứng dụng ngân hàng để thanh toán</p>
+      <p className="text-sm font-semibold text-on-surface">{t("payment.open_bank_app")}</p>
       <div className="mt-3 grid grid-cols-3 gap-2">
         {apps.map((app) => (
           <button

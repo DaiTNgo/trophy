@@ -14,7 +14,6 @@ import {
 } from "../lib/api";
 import { useCart } from "../hooks/use-cart";
 import { getLocalized } from "../lib/translation";
-import { formatCurrency } from "../lib/utils";
 import { Button } from "../components/ui/button";
 import { Card, CardContent } from "../components/ui/card";
 import { QuantityInput } from "../components/ui/quantity-input";
@@ -117,7 +116,6 @@ export default function Cart() {
               variantTitle: getLocalized(resolvedLine.product.variantTitle, locale),
               sku: resolvedLine.product.sku,
               thumbnail: resolvedLine.product.thumbnail,
-              priceAmount: resolvedLine.product.priceAmount,
               customization: resolvedLine.product.customization ?? null,
             }
           : {
@@ -126,29 +124,26 @@ export default function Cart() {
               variantTitle: line.display.variantTitle,
               sku: line.display.sku,
               thumbnail: line.display.thumbnail,
-              priceAmount: line.display.priceAmount,
               customization: null,
             };
         const valid = resolvedLine ? resolvedLine.valid : true;
-        const unitPrice = display.priceAmount;
 
+        // The cart shows quantities only: prices depend on the delivery ward and
+        // production time, so money amounts appear only in the checkout quote.
         return {
           line,
           display,
           valid,
           reason: resolvedLine?.reason ?? null,
-          lineTotal: unitPrice === null ? null : unitPrice * line.quantity,
         };
       }),
     [lines, locale, resolved],
   );
 
-  const subtotal = useMemo(() => {
-    return rows.reduce<number | null>((acc, row) => {
-      if (acc === null || row.lineTotal === null) return null;
-      return acc + row.lineTotal;
-    }, 0);
-  }, [rows]);
+  const totalQuantity = useMemo(
+    () => rows.reduce((sum, row) => sum + row.line.quantity, 0),
+    [rows],
+  );
 
   const hasInvalidLines = rows.some((row) => !row.valid);
   const recentlyViewedForCart = useMemo(() => {
@@ -194,7 +189,7 @@ export default function Cart() {
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-16">
           <div className="lg:col-span-8 flex flex-col gap-10 border-t border-gray-100 pt-10">
-            {rows.map(({ line, display, valid, reason, lineTotal }) => (
+            {rows.map(({ line, display, valid, reason }) => (
               <div
                 key={line.id}
                 className="flex flex-col sm:flex-row sm:items-center gap-6 lg:gap-10 border-b border-gray-200 pb-10 last:border-0 relative"
@@ -225,9 +220,9 @@ export default function Cart() {
                       {getLocalized(display.title, locale) ?? getLocalized(line.display.productTitle, locale)}
                     </Link>
                   </h3>
-                  <div className="mb-4 font-heading text-[22px] uppercase leading-none tracking-[0.02em] text-text-base">
-                    {formatCurrency(display.priceAmount)}
-                  </div>
+                  {display.variantTitle && display.variantTitle !== "Default Title" ? (
+                    <div className="mb-3 text-sm text-gray-500">{display.variantTitle}</div>
+                  ) : null}
                   {line.customizationSummary.length > 0 ? (
                     <div className="text-xs sm:text-sm text-gray-500 space-y-1">
                       {line.customizationSummary.map((entry) => {
@@ -268,11 +263,6 @@ export default function Cart() {
                   />
                 </div>
 
-                {/* Price */}
-                <div className="w-16 shrink-0 text-right font-heading text-[22px] uppercase leading-none tracking-[0.02em] text-text-base">
-                  {formatCurrency(lineTotal)}
-                </div>
-
                 {/* Remove */}
                 <div className="absolute right-0 top-1/2 -translate-y-1/2 sm:static sm:translate-y-0 sm:w-10 flex justify-end shrink-0">
                   <Button
@@ -299,11 +289,10 @@ export default function Cart() {
                   </span>
                 </div>
                 <div className="flex items-center justify-between py-4 border-t border-gray-200 font-medium text-sm">
-                  <span>{t("subtotal")}</span>
-                  <span className="font-bold">
-                    {formatCurrency(subtotal)}
-                  </span>
+                  <span>{t("total_quantity")}</span>
+                  <span className="font-bold">{totalQuantity}</span>
                 </div>
+                <p className="text-xs text-text-muted">{t("price_at_checkout_notice")}</p>
                 <Button
                   asChild
                   className="mt-4 w-full bg-action-support py-6 text-sm font-bold uppercase tracking-[0.14em] text-white hover:bg-action-support-hover"

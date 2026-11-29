@@ -2,6 +2,18 @@
 
 ## Current Session
 
+- 2026-11-29: **Backend file logging for trace (pino + pino-roll).**
+  - `apps/backend/src/lib/logger.ts`: stdout JSON (prod) / pino-pretty (dev) plus a `pino-roll` file target when `LOG_DIR` is set (daily + 20 MB rotation, keeps 30 files incl. ones from earlier runs, `current.log` symlink). Redacts `cookie`, `authorization`, `x-api-key`, `set-cookie` headers. ISO timestamps.
+  - `app.ts`: `hono/request-id` before `hono-pino` → every request log has `reqId`, response carries `X-Request-Id` (caller-supplied id is echoed). `onError` logs `reqId`.
+  - `routes/logs.ts`: browser logs now go through pino (`source: "client"`, `reqId`) so they land in the log file too.
+  - `index.ts`: SIGTERM/SIGINT → close server + `process.exit` so the pino worker flushes the last lines on `docker stop`.
+  - Docker: `LOG_DIR=/app/logs`, bind mount `./logs/backend:/app/logs`, `LOG_LEVEL` / `LOG_FILE_MAX_SIZE` / `LOG_FILE_MAX_COUNT` overridable; Dockerfile creates `/app/logs` owned by `node`; deploy workflow creates + chowns `/opt/trophy/logs`; `logs/` gitignored.
+  - New dep: `pino-roll@^4.0.0` (MIT).
+  - Verified: `pnpm --filter backend test` 70 files / 601 tests pass (new `routes/logs.test.ts`: X-Request-Id header + `/api/logs/client` 200/400 contract); `check` + `build` pass; `./init.sh` exit 0; `docker compose config -q` ok. Ran the built bundle with `NODE_ENV=production LOG_DIR=…`: file `backend.2026-11-29.1.log` + `current.log` written, same lines on stdout, cookie/authorization show `[redacted]`, shutdown line flushed on SIGTERM.
+  - Not verified: an actual container on the VPS (bind-mount permissions rely on the deploy step's `chown 1000:1000`).
+  - Risk: `/api/logs/client` is unauthenticated, so a flood fills logs faster; disk use is capped by rotation (~30 × 20 MB).
+  - Known issue (pre-existing, untouched): `feature_list.json` is not valid JSON (line 2 contains truncated `...` text from an earlier commit), so it was not updated.
+
 - 2026-11-15: **TODO: storefront build size (investigation only, nothing changed).**
   - Finding: `apps/storefront/build/client` ≈ 25 MB. Images ≈ 19 MB (`build/client/images`, 93 files copied raw from `public/images`; gallery 10 MB, home 3.4 MB, about 3.4 MB; many JPGs 430–730 KB). JS/CSS ≈ 5.9 MB; server ≈ 1.3 MB.
   - Large chunks: `v3-*.js` 2.5 MB + `vietnam-*.js` 663 KB (both from `vietnam-divisions-js`, imported in `app/components/checkout/CheckoutForm.tsx`, loaded on checkout); `pdf-*.js` 430 KB + `pdf.worker.min.mjs` 1.2 MB (`pdfjs-dist` via `packages/customization-react/src/pdf-preview.ts`, dynamic import); `entry.client` 269 KB; `root.css` 122 KB.

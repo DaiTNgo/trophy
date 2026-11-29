@@ -53,7 +53,7 @@ Admin UI surfaces SHALL use shared localized UI primitives or helpers for transl
 - **THEN** each option value row or badge presents Vietnamese and English values inline without opening a separate popup
 
 #### Scenario: Non-translatable fields stay single-value
-- **WHEN** an admin edits SKU, inventory, price, handles, media, or variant identity fields
+- **WHEN** an admin edits SKU, price, handles, media, or variant identity fields
 - **THEN** the UI keeps those fields as single canonical values without language controls
 
 ### Requirement: Product title requires Vietnamese only
