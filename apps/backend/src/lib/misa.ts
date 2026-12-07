@@ -271,6 +271,9 @@ async function readResponse(
   return payload;
 }
 
+/** A MISA call that has not answered by then is aborted, so a hung connection cannot stall checkout. */
+const MISA_REQUEST_TIMEOUT_MS = 15_000;
+
 async function requestToken(config: NonNullable<ReturnType<typeof getConfig>>) {
   const response = await fetchWithRetry(config.baseUrl + "/Account", {
     method: "POST",
@@ -279,7 +282,7 @@ async function requestToken(config: NonNullable<ReturnType<typeof getConfig>>) {
       client_id: config.clientId,
       client_secret: config.clientSecret,
     }),
-  }, { retryUnsafe: true });
+  }, { retryUnsafe: true, timeoutMs: MISA_REQUEST_TIMEOUT_MS });
   const payload = await readResponse(response, {
     method: "POST",
     resource: "/Account",
@@ -326,7 +329,11 @@ async function misaFetch(
   headers.set("Clientid", config.clientId);
   if (init.body && !headers.has("Content-Type"))
     headers.set("Content-Type", "application/json");
-  const response = await fetchWithRetry(config.baseUrl + resource, { ...init, headers });
+  const response = await fetchWithRetry(
+    config.baseUrl + resource,
+    { ...init, headers },
+    { timeoutMs: MISA_REQUEST_TIMEOUT_MS },
+  );
   try {
     return await readResponse(response, {
       method: init.method ?? "GET",
@@ -753,12 +760,10 @@ function buildMisaOrderDescription(
     source.order.shippingAddressJson,
   );
   const shippingAddress = differentShippingAddress?.address ?? billingAddress;
-  // Prefer the exact transfer content Jetpay issued so MISA matches the bank statement.
-  const paymentCode =
-    source.order.paymentDescription?.trim() ||
-    (Number.isInteger(source.order.id) && source.order.id > 0
-      ? toOrderReference(source.order.id)
-      : null);
+  // The order reference sent to Jetpay as `orderId`; Jetpay's transfer content is not awaited.
+  const paymentCode = source.order.orderNumber?.trim()
+    ? toOrderReference(source.order.orderNumber.trim())
+    : null;
   const paymentReference = paymentCode ? `MA THANH TOAN: ${paymentCode}` : null;
   const adminOrderUrl = buildAdminOrderUrl(adminAppOrigin, source.order.id);
   const addressLines = [
@@ -923,12 +928,9 @@ export function buildMisaContactPayload(
   };
 }
 
-/** MISA sale order number: the transfer content Jetpay issued, else `PT<order number>`. */
-export function resolveMisaSaleOrderNo(order: {
-  orderNumber: string;
-  paymentDescription?: string | null;
-}) {
-  return order.paymentDescription?.trim() || toOrderReference(order.orderNumber);
+/** MISA sale order number: the same reference sent to Jetpay as `orderId` (`DPT<order number>`). */
+export function resolveMisaSaleOrderNo(order: { orderNumber: string }) {
+  return toOrderReference(order.orderNumber);
 }
 
 type QuotedVatLine = { variantId: number; lineSubtotalAmount: number; vatRate: string | null; vatAmount: number };
@@ -1311,7 +1313,8 @@ export async function syncMisaOrder(bindings: AppBindings, orderId: number) {
       : null;
   const hasDuplicateContactEmail = contact?.hasDuplicateEmail ?? false;
   try {
-    return customer
+    // `await` so a rejected create reaches the catch below and is logged.
+    return await (customer
       ? createMisaSaleOrderWithCustomerRecovery(
           bindings,
           source,
@@ -1328,7 +1331,7 @@ export async function syncMisaOrder(bindings: AppBindings, orderId: number) {
           originalNumber,
           true,
           false,
-        );
+        ));
   } catch (error) {
     console.error("MISA SaleOrder synchronization failed", {
       orderId,

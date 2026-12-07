@@ -58,7 +58,7 @@
 | Contact   | `contact_code`    | `LH-<phone>`                                                                                   |
 | Contact   | `account_name`    | `account_number` của Customer đã chọn.                                                         |
 | SaleOrder | `form_layout`     | `Mẫu tiêu chuẩn`                                                                               |
-| SaleOrder | `sale_order_no`   | `PT-<orderNumber>`                                                                             |
+| SaleOrder | `sale_order_no`   | `DPT<orderNumber>`, cùng mã gửi JETPAY làm `orderId`.                                          |
 | SaleOrder | `sale_order_name` | `Trophy order <orderNumber>`                                                                   |
 | SaleOrder | `sale_order_date` | Ngày tạo order, dạng `DD/MM/YYYY` theo múi giờ Việt Nam.                                       |
 | SaleOrder | `account_name`    | `account_number` của Customer đã chọn.                                                         |

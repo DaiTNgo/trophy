@@ -495,12 +495,12 @@ describe("MISA client", () => {
 
     await expect(syncMisaOrder(bindings, 5)).resolves.toEqual({
       saleOrderId: "123",
-      saleOrderNumber: "PTORD-5",
+      saleOrderNumber: "DPTORD-5",
     });
 
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
       "https://crmconnect.misa.vn/api/v2/Account",
-      "https://crmconnect.misa.vn/api/v2/SaleOrders/code?code=PTORD-5",
+      "https://crmconnect.misa.vn/api/v2/SaleOrders/code?code=DPTORD-5",
       "https://crmconnect.misa.vn/api/v2/Account",
       "https://crmconnect.misa.vn/api/v2/Customers/code?code=KH-TAX-0314042508",
       "https://crmconnect.misa.vn/api/v2/Account",
@@ -566,14 +566,14 @@ describe("MISA client", () => {
       )
       .mockResolvedValueOnce(
         new Response(
-          JSON.stringify({ data: [{ id: 555, sale_order_no: "PT123" }] }),
+          JSON.stringify({ data: [{ id: 555, sale_order_no: "DPT123" }] }),
           { status: 200 },
         ),
       );
 
     await expect(syncMisaOrder(bindings, 7)).resolves.toEqual({
       saleOrderId: "555",
-      saleOrderNumber: "PT123",
+      saleOrderNumber: "DPT123",
     });
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
@@ -696,12 +696,12 @@ describe("MISA client", () => {
 
     await expect(syncMisaOrder(bindings, 8)).resolves.toEqual({
       saleOrderId: "555",
-      saleOrderNumber: "PT124",
+      saleOrderNumber: "DPT124",
     });
 
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
       "https://crmconnect.misa.vn/api/v2/Account",
-      "https://crmconnect.misa.vn/api/v2/SaleOrders/code?code=PT124",
+      "https://crmconnect.misa.vn/api/v2/SaleOrders/code?code=DPT124",
       "https://crmconnect.misa.vn/api/v2/Account",
       "https://crmconnect.misa.vn/api/v2/Customers/code?code=KH-TAX-0314042508",
       "https://crmconnect.misa.vn/api/v2/Account",
@@ -822,7 +822,7 @@ describe("MISA client", () => {
 
     await expect(syncMisaOrder(bindings, 6)).resolves.toEqual({
       saleOrderId: "124",
-      saleOrderNumber: "PTORD-6",
+      saleOrderNumber: "DPTORD-6",
     });
 
     const firstContactRequest = fetchMock.mock.calls[9]?.[1] as RequestInit;
@@ -921,7 +921,7 @@ describe("MISA client", () => {
 
     await expect(syncMisaOrder(bindings, 9)).resolves.toEqual({
       saleOrderId: "125",
-      saleOrderNumber: "PTORD-9",
+      saleOrderNumber: "DPTORD-9",
     });
 
     expect(fetchMock.mock.calls[7]?.[0]).toBe("https://crmconnect.misa.vn/api/v2/SaleOrders");
@@ -1130,7 +1130,7 @@ describe("MISA client", () => {
       email: "jane@example.com",
     });
     expect(buildMisaSaleOrderPayload(source)).toEqual({
-      sale_order_no: "PTORD-1",
+      sale_order_no: "DPTORD-1",
       sale_order_name: "Đơn hàng bán cho Jane",
       sale_order_date: "16/08/2026",
       account_name: "KH-090123",
@@ -1142,6 +1142,8 @@ describe("MISA client", () => {
       tax_summary: "0",
       total_summary: "10000",
       description: [
+        "MA THANH TOAN: DPTORD-1",
+        "",
         "DIA CHI THANH TOAN",
         "1 Main, HCM, VN",
         "",
@@ -1281,16 +1283,16 @@ describe("MISA client", () => {
     } as any;
 
     expect(buildMisaSaleOrderPayload(source).description).toBe(
-      "MA THANH TOAN: PT123\n\nGHI CHU KHACH\nPlease call before delivery.",
+      "MA THANH TOAN: DPTORD-1\n\nGHI CHU KHACH\nPlease call before delivery.",
     );
   });
 
-  it("uses the Jetpay transfer content as the MISA payment reference when issued", () => {
+  it("uses the Jetpay order reference, not Jetpay's transfer content, as the MISA payment reference", () => {
     const source = {
       order: {
         id: 123,
         orderNumber: "123",
-        paymentDescription: "PT123 TROPHY",
+        paymentDescription: "DPT123 TROPHY",
         customerName: "Jane",
         customerPhone: "090-123",
         customerEmail: null,
@@ -1303,9 +1305,10 @@ describe("MISA client", () => {
       items: [],
     } as any;
 
-    expect(buildMisaSaleOrderPayload(source).description).toContain(
-      "MA THANH TOAN: PT123 TROPHY",
-    );
+    const payload = buildMisaSaleOrderPayload(source);
+    expect(payload.sale_order_no).toBe("DPT123");
+    expect(payload.description).toContain("MA THANH TOAN: DPT123\n");
+    expect(payload.description).not.toContain("TROPHY");
   });
 
   it("includes the Trophy admin order URL from the configured admin origin", () => {
@@ -1401,6 +1404,8 @@ describe("MISA client", () => {
     });
     expect(buildMisaSaleOrderPayload(source)).toMatchObject({
       description: [
+        "MA THANH TOAN: DPTORD-VAT-1",
+        "",
         "DIA CHI THANH TOAN",
         "1 Nguyen Hue, Floor 2, Ho Chi Minh City, Ho Chi Minh City, 700000, VN",
         "",
@@ -1456,7 +1461,7 @@ describe("MISA client", () => {
     expect(
       buildMisaSaleOrderPayload(source, undefined, undefined, undefined, true),
     ).toMatchObject({
-      sale_order_no: "PTORD-VAT-DUPLICATE",
+      sale_order_no: "DPTORD-VAT-DUPLICATE",
       description: expect.stringContaining(
         "MST 0314042508 da ton tai tren MISA",
       ),

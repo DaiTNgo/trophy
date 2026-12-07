@@ -2,6 +2,14 @@
 
 ## Current Session
 
+- 2026-12-07: **Checkout runs Jetpay + MISA together under DPT references.**
+  - `lib/payment-reference.ts`: prefix `PT` → `DPT` (Jetpay `orderId`, MISA `sale_order_no`, "MA THANH TOAN" line). `fromOrderReference` still reads `PT…` so transfers for older orders still match.
+  - `lib/misa.ts`: `resolveMisaSaleOrderNo` and the description payment code no longer use Jetpay's `paymentDescription`; both are `DPT<orderNumber>`. Already-synced orders keep their stored `misa_sale_order_no`.
+  - `routes/storefront/orders.ts`: BankHub init and `syncQueuedMisaOrder` start in parallel; the 201 waits for both (MISA result included) but at most `CHECKOUT_INTEGRATION_WAIT_MS` (25s). A MISA failure is logged and left to the cron retry; the shopper still gets the order.
+  - Hang guards: `fetchWithRetry` gained `timeoutMs` (per attempt, not retried); MISA and BankHub calls use 15s. Fixed a missing `await` in `syncMisaOrder` so create failures are logged.
+  - Specs/docs updated: `docs/checkout-order-flow.md`, `docs/misa/checkout-field-mapping.md`, `openspec/changes/misa-product-order-sync/specs/misa-order-sync/spec.md`, `openspec/changes/jetpay-bankhub-payment/specs/bankhub-transaction-init/spec.md`, `openspec/changes/jetpay-bankhub-payment/flow.md`. Decision (user): a MISA failure at checkout still returns the order; MISA is synced later.
+  - Verified: backend `check`, `build`, tests 614/615. The one failure is `routes/fonts.test.ts` (5s timeout), which also fails on the unchanged code, so `./init.sh` exits 1 on that test only. Not verified against live MISA/Jetpay.
+
 - 2026-11-29: **MISA SaleOrder carries VAT.** `buildMisaSaleOrderPayload` now sends `sale_order_amount` + `total_summary` (total after VAT), `tax_summary` (order VAT), `to_currency_summary` (subtotal before VAT; it used to be the total), and per line `tax_percent` (e.g. `8%`, `KCT`), `tax`, `total`, taken from the line VAT in `orders.quote_snapshot_json` (matched to items by id order + variantId + line subtotal; omitted when they do not match). Only new SaleOrders get this: existing ones are found by code and not updated. Reference: MISA AMIS CRM OpenAPI "Thêm mới đơn hàng" (Item `tax_percent`, `tax`, `total`). Verified: backend 69 files / 608 tests, `check`, `./init.sh`. Not verified against the live MISA tenant (whether it accepts `KCT`/`0%` as `tax_percent` labels).
 
 - 2026-11-29: **MISA payment push scoped to the credited orders.**

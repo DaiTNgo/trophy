@@ -38,4 +38,18 @@ describe("fetchWithRetry", () => {
     await fetchWithRetry("http://x", {}, { minTimeoutMs: 1 }, f as any);
     expect(f).toHaveBeenCalledTimes(1);
   });
+
+  it("aborts an attempt that does not answer within timeoutMs instead of waiting forever", async () => {
+    const f = vi.fn().mockImplementation(
+      (_url: string, init: RequestInit) =>
+        new Promise((_resolve, reject) =>
+          init.signal?.addEventListener("abort", () => reject(init.signal!.reason)),
+        ),
+    );
+    await expect(fetchWithRetry("http://x", {}, { timeoutMs: 20, minTimeoutMs: 1 }, f as any)).rejects.toMatchObject({
+      name: "TimeoutError",
+    });
+    // A timeout is not retried: the caller's own retry (outbox sweep, shopper retry) takes over.
+    expect(f).toHaveBeenCalledTimes(1);
+  });
 });

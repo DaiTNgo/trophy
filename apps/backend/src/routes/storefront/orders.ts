@@ -254,6 +254,33 @@ type OrderRow = typeof orders.$inferSelect;
 type OrderItemRow = typeof orderItems.$inferSelect;
 
 const CHECKOUT_ACCESS_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+/** Longest a new order's response waits for Jetpay and MISA before answering the shopper anyway. */
+const CHECKOUT_INTEGRATION_WAIT_MS = 25_000;
+
+/**
+ * Waits for every task, but no longer than `deadlineMs`. Tasks must not reject.
+ * Returns the names of tasks still running at the deadline; they keep running in the background.
+ */
+async function waitWithDeadline(
+  tasks: Record<string, Promise<unknown> | null>,
+  deadlineMs: number,
+): Promise<string[]> {
+  const pending = new Set<string>();
+  const running = Object.entries(tasks).flatMap(([name, task]) => {
+    if (!task) return [];
+    pending.add(name);
+    return [task.finally(() => pending.delete(name))];
+  });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    Promise.all(running),
+    new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, deadlineMs);
+    }),
+  ]);
+  clearTimeout(timer);
+  return [...pending];
+}
 const LOCAL_CHECKOUT_ACCESS_SECRET = "trophy-local-checkout-access-secret";
 
 type BackgroundSnapshot = {
@@ -1417,28 +1444,45 @@ export const storefrontOrdersRoute = new Hono<AppEnv>()
       }
     }
 
-    // Jetpay first: MISA reads the issued transfer content (paymentDescription) from the order.
-    if (input.payment.method === "bank_transfer") {
-      try {
-        await initializeBankhubForOrderId(db, c.env, insertedOrder.id);
-      } catch (error) {
-        // BankHub must never block checkout; payment-instructions retries lazily.
-        bankhubLogger.error({
-          event: "bankhub.init.unexpected_error",
-          orderId: insertedOrder.id,
-          message: error instanceof Error ? error.message : "Unknown error",
-        });
-      }
-    }
-
-    // MISA SaleOrder sync runs off the request; the scheduled sweep retries it on failure.
-    if (misaConfigured) {
-      void syncQueuedMisaOrder(c.env, insertedOrder.id).catch((error) =>
-        console.error("MISA order sync after checkout failed", {
-          orderId: insertedOrder.id,
-          message: error instanceof Error ? error.message : String(error),
-        }),
-      );
+    // Jetpay and MISA both key the order by `DPT<order number>`, so they run side by side.
+    // The shopper's response waits for both, but never past CHECKOUT_INTEGRATION_WAIT_MS:
+    // a failure is stored on the order, and the MISA sweep / payment-instructions retry finish it.
+    const bankhubInit =
+      input.payment.method === "bank_transfer"
+        ? initializeBankhubForOrderId(db, c.env, insertedOrder.id).catch((error) => {
+            bankhubLogger.error({
+              event: "bankhub.init.unexpected_error",
+              orderId: insertedOrder.id,
+              message: error instanceof Error ? error.message : "Unknown error",
+            });
+          })
+        : null;
+    const misaSync = misaConfigured
+      ? syncQueuedMisaOrder(c.env, insertedOrder.id)
+          .then((result) => {
+            if (result && !result.ok) {
+              console.error("MISA order sync at checkout failed; left to the scheduled retry", {
+                orderId: insertedOrder.id,
+                message: result.message,
+              });
+            }
+          })
+          .catch((error) =>
+            console.error("MISA order sync at checkout failed", {
+              orderId: insertedOrder.id,
+              message: error instanceof Error ? error.message : String(error),
+            }),
+          )
+      : null;
+    const timedOut = await waitWithDeadline(
+      { bankhub: bankhubInit, misa: misaSync },
+      CHECKOUT_INTEGRATION_WAIT_MS,
+    );
+    if (timedOut.length > 0) {
+      console.warn("Checkout answered before integrations finished", {
+        orderId: insertedOrder.id,
+        pending: timedOut,
+      });
     }
 
     const checkoutAccess = await createCheckoutAccessToken(c.env, orderNumber);

@@ -241,7 +241,7 @@ describe("initializeBankhubForOrder", () => {
     const updated = await initializeBankhubForOrder(db, {}, makeOrder(), config);
 
     expect(vi.mocked(createBankhubTransaction).mock.calls[0][1]).toMatchObject({
-      orderId: "PT123",
+      orderId: "DPT123",
       amount: 250000,
       exportInvoice: false,
     });
@@ -309,7 +309,7 @@ describe("retryBankhubInitialization", () => {
     const db = createRetryDb(failed, null);
     vi.mocked(createBankhubTransaction).mockResolvedValue({
       bank: { bankCode: "VCB", bankName: "Vietcombank", bankAccountNumber: "1", bankAccountName: "A", branchName: null, bankLogoUrl: null },
-      order: { orderId: "PT123", amount: 250000, description: "DSDPT123", vietQrUrl: "https://qr.test/123.png" },
+      order: { orderId: "DPT123", amount: 250000, description: "DSDPT123", vietQrUrl: "https://qr.test/123.png" },
     });
 
     const result = await retryBankhubInitialization(db, {}, "123", now);

@@ -111,7 +111,7 @@ sequenceDiagram
   SF->>R: { customer, shipping, payment: bank_transfer, items, vat }
   R->>R: validate, tính giá từ catalog
   R->>DB: INSERT orders + order_items
-  Note over R: (nếu có MISA thì sync MISA)
+  Note over R: JETPAY và MISA (nếu cấu hình) chạy song song;<br/>response chờ cả hai, tối đa 25s
   R->>S: initializeBankhubForOrderId(orderId)
   S->>DB: SELECT bankhub_settings (id = 1)
   S->>S: env + settings → config?
@@ -124,7 +124,7 @@ sequenceDiagram
       C->>A: POST /connect/token (form-urlencoded)
       A-->>C: access_token, expires_in
     end
-    C->>H: POST /orgs/transactions<br/>org.taxNo, bank, order{orderId=orderNumber, amount}, customer
+    C->>H: POST /orgs/transactions<br/>org.taxNo, bank, order{orderId="DPT"+orderNumber, amount}, customer
     alt 200
       H-->>C: bank{…}, order{description, vietQrUrl}
       S->>DB: bankhub_status = initialized<br/>payment_description, viet_qr_url, bankhub_bank_json
@@ -385,7 +385,7 @@ erDiagram
   orders ||--o{ payment_transactions : "order_id"
   orders {
     serial id PK
-    text order_number UK "gửi JETPAY làm orderId"
+    text order_number UK "gửi JETPAY làm orderId = DPT+order_number"
     text payment_method "bank_transfer | cash_on_delivery"
     text payment_status "pending | paid | failed | refunded"
     int total_amount

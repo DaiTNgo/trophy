@@ -164,6 +164,8 @@ async function toRequestError(response: Response, resource: string) {
 export const bankhubLogger = logger.child({ module: "bankhub" });
 
 const LOG_BODY_LIMIT = 4000;
+/** A BankHub call that has not answered by then is aborted, so a hung connection cannot stall checkout. */
+const BANKHUB_REQUEST_TIMEOUT_MS = 15_000;
 
 function truncate(text: string) {
   return text.length > LOG_BODY_LIMIT ? `${text.slice(0, LOG_BODY_LIMIT)}…[truncated]` : text;
@@ -185,7 +187,10 @@ async function loggedFetch(
   let response: Response;
   try {
     // Token request is safe to repeat; transaction creation (POST) is not retried.
-    response = await fetchWithRetry(url, init, { retryUnsafe: resource === "token" });
+    response = await fetchWithRetry(url, init, {
+      retryUnsafe: resource === "token",
+      timeoutMs: BANKHUB_REQUEST_TIMEOUT_MS,
+    });
   } catch (error) {
     bankhubLogger.error({
       event: "bankhub.http",

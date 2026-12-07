@@ -745,8 +745,98 @@ describe("storefront orders route", () => {
       vatDetailsJson: JSON.stringify(validPayload.vat),
       misaNextAttemptAt: expect.any(Date),
     });
-    // The SaleOrder is created off the request: checkout only queues and kicks the sync.
     expect(syncQueuedMisaOrder).toHaveBeenCalledWith(expect.anything(), 123);
+  });
+
+  function queueMisaCheckoutOrder(orderId: number) {
+    vi.mocked(isMisaConfigured).mockReturnValue(true);
+    vi.mocked(validateMisaCheckoutCustomer).mockResolvedValue(undefined as never);
+    db.getQueue.push(
+      { id: 1, title: "Champion Cup", handle: "champion-cup", status: "published" },
+      { id: 10, productId: 1, title: "Gold", sku: "SKU-1", priceAmount: 5000, referencePriceAmount: 200_000, vatRate: "8%" },
+      { assetId: "asset-1", position: 0 },
+      null,
+    );
+    db.returningQueue.push([{ id: orderId, createdAt: new Date("2026-07-05T00:00:00.000Z") }]);
+  }
+
+  function postMisaCheckout() {
+    return storefrontOrdersRoute.request(
+      "/",
+      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(validPayload) },
+      { MISA_CLIENT_ID: "client", MISA_CLIENT_SECRET: "secret" } as never,
+    );
+  }
+
+  it("starts Jetpay and the MISA SaleOrder together and answers only after MISA has finished", async () => {
+    queueMisaCheckoutOrder(130);
+    let finishMisa!: () => void;
+    let finishJetpay!: () => void;
+    vi.mocked(syncQueuedMisaOrder).mockImplementationOnce(
+      () => new Promise((resolve) => (finishMisa = () => resolve({ ok: true }))),
+    );
+    vi.mocked(initializeBankhubForOrderId).mockImplementationOnce(
+      () => new Promise((resolve) => (finishJetpay = () => resolve(null))),
+    );
+
+    let answered = false;
+    const pending = Promise.resolve(postMisaCheckout()).then((res) => {
+      answered = true;
+      return res;
+    });
+    await vi.waitFor(() => {
+      expect(syncQueuedMisaOrder).toHaveBeenCalledWith(expect.anything(), 130);
+      expect(initializeBankhubForOrderId).toHaveBeenCalled();
+    });
+
+    finishJetpay();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(answered).toBe(false);
+
+    finishMisa();
+    const res = await pending;
+    expect(res.status).toBe(201);
+    expect(((await res.json()) as any).order.orderNumber).toBe("130");
+  });
+
+  it("still answers the shopper with the order when the MISA SaleOrder sync fails", async () => {
+    queueMisaCheckoutOrder(131);
+    vi.mocked(syncQueuedMisaOrder).mockResolvedValueOnce({ ok: false, message: "MISA down" });
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    const res = await postMisaCheckout();
+
+    expect(res.status).toBe(201);
+    expect(((await res.json()) as any).order.orderNumber).toBe("131");
+    expect(consoleError).toHaveBeenCalledWith(
+      expect.stringContaining("left to the scheduled retry"),
+      expect.objectContaining({ orderId: 131, message: "MISA down" }),
+    );
+    consoleError.mockRestore();
+  });
+
+  it("does not hang checkout when MISA never answers: the shopper gets the order after the deadline", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      queueMisaCheckoutOrder(132);
+      vi.mocked(syncQueuedMisaOrder).mockImplementationOnce(() => new Promise(() => undefined));
+      const consoleWarn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+      const pending = postMisaCheckout();
+      await vi.waitFor(() => expect(syncQueuedMisaOrder).toHaveBeenCalled());
+      await vi.advanceTimersByTimeAsync(25_000);
+      const res = await pending;
+
+      expect(res.status).toBe(201);
+      expect(((await res.json()) as any).order.orderNumber).toBe("132");
+      expect(consoleWarn).toHaveBeenCalledWith(
+        "Checkout answered before integrations finished",
+        { orderId: 132, pending: ["misa"] },
+      );
+      consoleWarn.mockRestore();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("resolves a valid cart line with shopper-safe display data", async () => {

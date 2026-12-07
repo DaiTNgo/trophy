@@ -8,6 +8,11 @@ export type FetchRetryOptions = {
   /** Allow retrying non-GET/HEAD requests. Only set for calls that are safe to repeat. */
   retryUnsafe?: boolean;
   minTimeoutMs?: number;
+  /**
+   * Abort each attempt that has not answered within this many milliseconds. Ignored when the
+   * caller passes its own `signal`. A timed-out attempt is not retried.
+   */
+  timeoutMs?: number;
 };
 
 class RetryableResponseError extends Error {
@@ -35,11 +40,18 @@ export async function fetchWithRetry(
   options: FetchRetryOptions = {},
   fetchImpl: typeof fetch = fetch,
 ): Promise<Response> {
-  if (!options.retryUnsafe && !isIdempotent(init.method)) return fetchImpl(url, init);
+  const attempt = () =>
+    fetchImpl(
+      url,
+      options.timeoutMs && !init.signal
+        ? { ...init, signal: AbortSignal.timeout(options.timeoutMs) }
+        : init,
+    );
+  if (!options.retryUnsafe && !isIdempotent(init.method)) return attempt();
   try {
     return await pRetry(
       async () => {
-        const response = await fetchImpl(url, init);
+        const response = await attempt();
         if (RETRYABLE_STATUSES.has(response.status)) throw new RetryableResponseError(response);
         return response;
       },

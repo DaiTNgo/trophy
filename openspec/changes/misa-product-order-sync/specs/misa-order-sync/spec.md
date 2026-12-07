@@ -19,6 +19,19 @@ After a Trophy order is created successfully, the backend SHALL create or update
 
 - **WHEN** Trophy creates the local order but MISA returns an error
 - **THEN** the local order remains created and the backend records the MISA error/status for later investigation
+- **AND THEN** checkout still answers 201 with the order, and the scheduled retry synchronizes it later
+
+#### Scenario: Checkout waits for MISA, bounded by a deadline
+
+- **WHEN** checkout creates a bank-transfer order and MISA is configured
+- **THEN** the backend starts the MISA SaleOrder sync and the JETPAY transaction init at the same time
+- **AND THEN** the checkout response is sent only after the MISA sync has finished, or after 25 seconds, whichever comes first
+- **AND THEN** each MISA HTTP call is aborted after 15 seconds so a hung connection cannot stall checkout
+
+#### Scenario: MISA never answers during checkout
+
+- **WHEN** the MISA sync has not finished 25 seconds after the order was saved
+- **THEN** checkout answers 201 with the order, and the sync keeps running in the background under its claim lease so the scheduled retry does not duplicate it
 
 #### Scenario: Existing MISA contact is reused
 
@@ -72,7 +85,8 @@ The MISA sale order payload SHALL include the Trophy order number, customer/cont
 #### Scenario: Bank transfer uses the created order number as the payment reference
 
 - **WHEN** checkout selects bank transfer and creates an order
-- **THEN** Trophy stores `bank_transfer` as the payment method, returns a short-lived signed access token, and exposes a `PT-<order id>` payment reference while sending the full order number to MISA as `sale_order_no`
+- **THEN** Trophy stores `bank_transfer` as the payment method, returns a short-lived signed access token, and sends `DPT<order number>` both to JETPAY as `orderId` and to MISA as `sale_order_no`
+- **AND THEN** the MISA SaleOrder does not wait for, or use, the transfer content JETPAY returns
 - **AND THEN** an invalid or expired token does not expose the order's payment instructions
 
 #### Scenario: Payload omits unsupported metadata

@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: BankHub transaction is initialized for bank-transfer orders
-When a storefront order with payment method `bank_transfer` is created and BankHub is configured, the backend SHALL call JETPAY `POST /orgs/transactions` with the org tax number, bank code, bank account number and website domain from the stored BankHub settings, `order.orderId = orderNumber`, `order.amount = totalAmount`, and the order customer, and SHALL persist `paymentDescription`, `vietQrUrl`, the returned bank snapshot, `bankhubStatus = "initialized"` and `bankhubInitializedAt` on the order.
+When a storefront order with payment method `bank_transfer` is created and BankHub is configured, the backend SHALL call JETPAY `POST /orgs/transactions` with the org tax number, bank code, bank account number and website domain from the stored BankHub settings, `order.orderId = "DPT" + orderNumber` (e.g. `DPT123`, the same value MISA receives as `sale_order_no`), `order.amount = totalAmount`, and the order customer, and SHALL persist `paymentDescription`, `vietQrUrl`, the returned bank snapshot, `bankhubStatus = "initialized"` and `bankhubInitializedAt` on the order.
 
 #### Scenario: Successful initialization
 - **WHEN** a shopper creates a bank-transfer order for 250000 VND and JETPAY returns `order.description = "DH-TRP-0001"` and a VietQR URL
@@ -10,6 +10,15 @@ When a storefront order with payment method `bank_transfer` is created and BankH
 #### Scenario: Description returned under legacy purpose field
 - **WHEN** JETPAY returns the transfer syntax in `order.purpose` instead of `order.description`
 - **THEN** the backend stores that value as `paymentDescription`
+
+#### Scenario: Initialization runs alongside the MISA SaleOrder sync
+- **WHEN** a bank-transfer order is created and both BankHub and MISA are configured
+- **THEN** the JETPAY transaction call and the MISA SaleOrder sync start together, neither waiting for the other
+- **AND THEN** each JETPAY HTTP call is aborted after 15 seconds
+
+#### Scenario: Webhook references from before the DPT prefix
+- **WHEN** a JETPAY webhook record carries `orderId = "PT77"`
+- **THEN** the backend matches it to order number `77`
 
 ### Requirement: BankHub failure does not block order creation
 The backend SHALL create the order even when BankHub is not configured or the JETPAY call fails, and SHALL record `bankhubStatus = "not_configured"` or `"failed"` with `bankhubLastError`.

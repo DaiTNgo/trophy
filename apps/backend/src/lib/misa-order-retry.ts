@@ -81,23 +81,31 @@ export async function runMisaOrderSync(
 }
 
 /** Claims the order by pushing its next attempt out (so overlapping runs skip it), then syncs it. */
-async function claimAndSync(env: AppBindings, orderId: number, due: SQL | undefined) {
+async function claimAndSync(
+  env: AppBindings,
+  orderId: number,
+  due: SQL | undefined,
+): Promise<MisaOrderSyncResult | null> {
   const [claimed] = await getDb(env)
     .update(orders)
     .set({ misaNextAttemptAt: new Date(Date.now() + CLAIM_LEASE_MS) })
     .where(and(eq(orders.id, orderId), due))
     .returning({ attempts: orders.misaAttemptCount });
-  if (!claimed) return;
-  await runMisaOrderSync(env, orderId, claimed.attempts + 1);
+  if (!claimed) return null;
+  return runMisaOrderSync(env, orderId, claimed.attempts + 1);
 }
 
 /**
- * Syncs a just-created order to MISA right away, off the checkout request. If this attempt is lost
- * (restart, MISA down), the order is still due and the scheduled sweep picks it up.
+ * Syncs a just-created order to MISA right away; checkout waits for it (with a deadline). A failure
+ * is recorded on the order, and if this attempt is lost (restart, MISA down) the order is still due,
+ * so the scheduled sweep picks it up. Returns null when MISA is off or the order was not due.
  */
-export async function syncQueuedMisaOrder(env: AppBindings, orderId: number) {
-  if (!isMisaConfigured(env)) return;
-  await claimAndSync(env, orderId, dueOrderSync());
+export async function syncQueuedMisaOrder(
+  env: AppBindings,
+  orderId: number,
+): Promise<MisaOrderSyncResult | null> {
+  if (!isMisaConfigured(env)) return null;
+  return claimAndSync(env, orderId, dueOrderSync());
 }
 
 /** Scheduled sweep: syncs queued and failed orders, with exponential backoff between attempts. */
