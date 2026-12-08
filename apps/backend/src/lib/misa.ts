@@ -76,7 +76,7 @@ export type MisaSaleOrderPayload = {
   total_summary: string;
   /** Giá trị đơn hàng (after VAT). */
   sale_order_amount: number;
-  description: string;
+  description?: string;
   form_layout: "Mẫu tiêu chuẩn";
   billing_address?: string;
   billing_country?: string;
@@ -747,39 +747,36 @@ function prefixMisaAddressFields(
   };
 }
 
+/** Why a SaleOrder is created without a MISA Customer. */
+export type MisaCustomerIssue =
+  | { kind: "duplicate_tax_code" }
+  | { kind: "rejected"; message: string };
+
 function buildMisaOrderDescription(
   source: MisaOrderSource,
-  hasDuplicateVatTaxCode = false,
+  customerIssue: MisaCustomerIssue | null = null,
   hasDuplicateContactEmail = false,
   adminAppOrigin?: string,
 ) {
-  const note = source.order.notes?.trim() || "Trophy checkout order";
+  const note = source.order.notes?.trim();
+  const noteBlock = note ? `GHI CHU KHACH\n${note}` : null;
   const vat = parseVatDetails(source.order.vatDetailsJson);
-  const billingAddress = parseOrderAddress(source.order.primaryAddressJson);
-  const differentShippingAddress = parseDifferentShippingAddress(
-    source.order.shippingAddressJson,
-  );
-  const shippingAddress = differentShippingAddress?.address ?? billingAddress;
-  // The order reference sent to Jetpay as `orderId`; Jetpay's transfer content is not awaited.
-  const paymentCode = source.order.orderNumber?.trim()
-    ? toOrderReference(source.order.orderNumber.trim())
-    : null;
-  const paymentReference = paymentCode ? `MA THANH TOAN: ${paymentCode}` : null;
   const adminOrderUrl = buildAdminOrderUrl(adminAppOrigin, source.order.id);
-  const addressLines = [
-    formatOrderAddress(billingAddress)
-      ? `DIA CHI THANH TOAN\n${formatOrderAddress(billingAddress)}`
-      : null,
-    formatOrderAddress(shippingAddress)
-      ? `DIA CHI GIAO HANG\n${formatOrderAddress(shippingAddress)}`
-      : null,
-  ].filter((value): value is string => Boolean(value));
+  const customerLines = customerIssue?.kind === "rejected"
+    ? [
+        "CANH BAO KHACH HANG",
+        `Khong tao duoc Customer tren MISA: ${customerIssue.message}`,
+        "SaleOrder chua duoc gan Customer. Admin tao/gan Customer thu cong.",
+        `Ten: ${source.order.customerName}`,
+        `SDT: ${normalizePhoneForLookup(source.order.customerPhone)}`,
+        `Email: ${source.order.customerEmail?.trim() || "(trong)"}`,
+      ].join("\n")
+    : null;
   if (!vat || !Object.values(vat).some(Boolean)) {
     return [
-      paymentReference,
       adminOrderUrl ? `TROPHY ADMIN\n${adminOrderUrl}` : null,
-      ...addressLines,
-      `GHI CHU KHACH\n${note}`,
+      customerLines,
+      noteBlock,
     ]
       .filter(Boolean)
       .join("\n\n");
@@ -792,7 +789,7 @@ function buildMisaOrderDescription(
     `Email hoa don: ${vat.email}`,
     `Dia chi hoa don: ${vat.address}`,
   ];
-  const duplicateVatTaxCodeNotice = hasDuplicateVatTaxCode
+  const duplicateVatTaxCodeNotice = customerIssue?.kind === "duplicate_tax_code"
     ? [
         "CANH BAO KHACH HANG VAT",
         `MST ${vat.taxId} da ton tai tren MISA; khach hang co the da tung mua hang.`,
@@ -807,13 +804,12 @@ function buildMisaOrderDescription(
       ].join("\n")
     : null;
   return [
-    paymentReference,
     adminOrderUrl ? `TROPHY ADMIN\n${adminOrderUrl}` : null,
-    ...addressLines,
+    customerLines,
     vatLines.join("\n"),
     duplicateVatTaxCodeNotice,
     duplicateContactEmailNotice,
-    `GHI CHU KHACH\n${note}`,
+    noteBlock,
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -960,7 +956,7 @@ export function buildMisaSaleOrderPayload(
   accountCode?: string,
   contactCode?: string,
   saleOrderNumber = resolveMisaSaleOrderNo(source.order),
-  hasDuplicateVatTaxCode = false,
+  customerIssue: MisaCustomerIssue | null = null,
   hasDuplicateContactEmail = false,
   adminAppOrigin?: string,
 ): MisaSaleOrderPayload {
@@ -971,9 +967,15 @@ export function buildMisaSaleOrderPayload(
   const shippingAddress = differentShippingAddress?.address ?? billingAddress;
   const resolvedAccountCode =
     accountCode ??
-    (hasDuplicateVatTaxCode
+    (customerIssue
       ? undefined
       : `KH-${normalizePhoneForLookup(source.order.customerPhone)}`);
+  const description = buildMisaOrderDescription(
+    source,
+    customerIssue,
+    hasDuplicateContactEmail,
+    adminAppOrigin,
+  );
   const vatLines = parseQuotedVatLines(source.order.quoteSnapshotJson);
   // Items are inserted in quote-line order, so the item ids line up with the snapshot lines.
   const items = [...source.items].sort((a, b) => a.id - b.id);
@@ -1025,12 +1027,7 @@ export function buildMisaSaleOrderPayload(
     tax_summary: String(source.order.vatAmount),
     total_summary: String(source.order.totalAmount),
     sale_order_amount: source.order.totalAmount,
-    description: buildMisaOrderDescription(
-      source,
-      hasDuplicateVatTaxCode,
-      hasDuplicateContactEmail,
-      adminAppOrigin,
-    ),
+    ...(description ? { description } : {}),
     form_layout: "Mẫu tiêu chuẩn",
     ...prefixMisaAddressFields(
       "billing",
@@ -1184,7 +1181,7 @@ async function createMisaSaleOrder(
   accountCode: string | undefined,
   contactCode: string | undefined,
   saleOrderNumber: string,
-  hasDuplicateVatTaxCode = false,
+  customerIssue: MisaCustomerIssue | null = null,
   hasDuplicateContactEmail = false,
 ) {
   const saleOrder = buildMisaSaleOrderPayload(
@@ -1192,7 +1189,7 @@ async function createMisaSaleOrder(
     accountCode,
     contactCode,
     saleOrderNumber,
-    hasDuplicateVatTaxCode,
+    customerIssue,
     hasDuplicateContactEmail,
     bindings.ADMIN_APP_ORIGIN,
   );
@@ -1231,7 +1228,7 @@ async function createMisaSaleOrderWithCustomerRecovery(
       accountCode,
       contactCode,
       saleOrderNumber,
-      false,
+      null,
       hasDuplicateContactEmail,
     );
   } catch (error) {
@@ -1243,7 +1240,7 @@ async function createMisaSaleOrderWithCustomerRecovery(
       recreatedCustomer.customerCode,
       contactCode,
       saleOrderNumber,
-      false,
+      null,
       hasDuplicateContactEmail,
     );
   }
@@ -1258,16 +1255,36 @@ export function isDuplicateMisaTaxCode(error: unknown) {
   );
 }
 
+/** MISA rejected the Customer itself (not an outage): the SaleOrder can still be created without it. */
+function isMisaCustomerRejection(error: unknown): error is MisaRequestError {
+  return (
+    error instanceof MisaRequestError &&
+    error.resource === "/Customers" &&
+    error.status < 500 &&
+    ![401, 408, 429].includes(error.status)
+  );
+}
+
 /**
- * Resolves the Customer for a SaleOrder. A tax code already owned by another MISA Customer cannot
- * be looked up through the public API, so the SaleOrder is created without a Customer and the
- * VAT details stay in its description for MISA staff to reconcile.
+ * Resolves the Customer for a SaleOrder. When MISA will not take the Customer (a tax code already
+ * owned by another Customer, or any other rejection of the payload), the SaleOrder is created
+ * without one and its description carries the details for MISA staff to reconcile. Outages and
+ * timeouts still throw, so the order is retried with a Customer later.
  */
-async function resolveMisaOrderCustomer(bindings: AppBindings, source: MisaOrderSource) {
+async function resolveMisaOrderCustomer(
+  bindings: AppBindings,
+  source: MisaOrderSource,
+): Promise<
+  | { customer: { customerCode: string }; issue: null }
+  | { customer: null; issue: MisaCustomerIssue }
+> {
   try {
-    return await ensureMisaCustomer(bindings, source);
+    return { customer: await ensureMisaCustomer(bindings, source), issue: null };
   } catch (error) {
-    if (isDuplicateMisaTaxCode(error)) return null;
+    if (isDuplicateMisaTaxCode(error))
+      return { customer: null, issue: { kind: "duplicate_tax_code" } };
+    if (isMisaCustomerRejection(error))
+      return { customer: null, issue: { kind: "rejected", message: error.message } };
     throw error;
   }
 }
@@ -1306,7 +1323,10 @@ export async function syncMisaOrder(bindings: AppBindings, orderId: number) {
     };
   }
 
-  const customer = await resolveMisaOrderCustomer(bindings, source);
+  const { customer, issue: customerIssue } = await resolveMisaOrderCustomer(
+    bindings,
+    source,
+  );
   const contact =
     customer && parseVatDetails(source.order.vatDetailsJson)?.taxId
       ? await ensureMisaContact(bindings, source, customer.customerCode)
@@ -1329,7 +1349,7 @@ export async function syncMisaOrder(bindings: AppBindings, orderId: number) {
           undefined,
           undefined,
           originalNumber,
-          true,
+          customerIssue,
           false,
         ));
   } catch (error) {
@@ -1376,7 +1396,7 @@ export async function syncMisaOrder(bindings: AppBindings, orderId: number) {
             undefined,
             undefined,
             saleOrderNumber,
-            true,
+            customerIssue,
             false,
           );
     } catch (error) {

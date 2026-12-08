@@ -931,6 +931,75 @@ describe("MISA client", () => {
     expect(saleOrder.description).toContain("MST 0314042508 da ton tai tren MISA");
   });
 
+  it("creates a SaleOrder without Customer, listing the shopper's details, when MISA rejects the Customer", async () => {
+    const order = {
+      id: 10,
+      orderNumber: "ORD-10",
+      createdAt: new Date("2026-08-16T00:00:00Z"),
+      customerName: "Jane",
+      customerPhone: "090-123",
+      customerEmail: "jane@example.com",
+      primaryAddressJson: null,
+      shippingAddressJson: null,
+      totalAmount: 10000,
+      notes: null,
+      vatDetailsJson: null,
+    };
+    const items = [
+      {
+        id: 1,
+        quantity: 2,
+        unitPriceAmount: 5000,
+        lineSubtotalAmount: 10000,
+        variantSnapshotJson: JSON.stringify({ id: 42, title: "Gold", sku: null }),
+      },
+    ];
+    const orderQuery = {
+      from: vi.fn().mockReturnThis(),
+      where: vi.fn().mockReturnThis(),
+      limit: vi.fn().mockResolvedValue([order]),
+    };
+    const itemsQuery = {
+      from: vi.fn().mockReturnThis(),
+      where: vi.fn().mockReturnThis(),
+      then: (
+        resolve: (value: unknown) => unknown,
+        reject?: (reason: unknown) => unknown,
+      ) => Promise.resolve(items).then(resolve, reject),
+    };
+    vi.mocked(getDb).mockReturnValue({
+      select: vi.fn().mockReturnValueOnce(orderQuery).mockReturnValueOnce(itemsQuery),
+    } as never);
+    const token = () => new Response(JSON.stringify({ data: "token" }), { status: 200 });
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(token())
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: [] }), { status: 200 }))
+      .mockResolvedValueOnce(token())
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: [] }), { status: 200 }))
+      .mockResolvedValueOnce(token())
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ success: false, error_message: "office_email: Email không hợp lệ." }),
+          { status: 200 },
+        ),
+      )
+      .mockResolvedValueOnce(token())
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { id: 126 } }), { status: 200 }));
+
+    await expect(syncMisaOrder(bindings, 10)).resolves.toEqual({
+      saleOrderId: "126",
+      saleOrderNumber: "DPTORD-10",
+    });
+
+    const saleOrder = JSON.parse(String((fetchMock.mock.calls[7]?.[1] as RequestInit).body))[0];
+    expect(saleOrder).not.toHaveProperty("account_name");
+    expect(saleOrder.description).toContain("office_email: Email không hợp lệ.");
+    expect(saleOrder.description).toContain("Ten: Jane");
+    expect(saleOrder.description).toContain("SDT: 090123");
+    expect(saleOrder.description).toContain("Email: jane@example.com");
+  });
+
   it("surfaces nested MISA validation failures", async () => {
     vi.spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(
@@ -1141,18 +1210,6 @@ describe("MISA client", () => {
       to_currency_summary: "10000",
       tax_summary: "0",
       total_summary: "10000",
-      description: [
-        "MA THANH TOAN: DPTORD-1",
-        "",
-        "DIA CHI THANH TOAN",
-        "1 Main, HCM, VN",
-        "",
-        "DIA CHI GIAO HANG",
-        "1 Main, HCM, VN",
-        "",
-        "GHI CHU KHACH",
-        "Trophy checkout order",
-      ].join("\n"),
       form_layout: "Mẫu tiêu chuẩn",
       billing_address: "1 Main, HCM, VN",
       shipping_address: "1 Main, HCM, VN",
@@ -1283,11 +1340,11 @@ describe("MISA client", () => {
     } as any;
 
     expect(buildMisaSaleOrderPayload(source).description).toBe(
-      "MA THANH TOAN: DPTORD-1\n\nGHI CHU KHACH\nPlease call before delivery.",
+      "GHI CHU KHACH\nPlease call before delivery.",
     );
   });
 
-  it("uses the Jetpay order reference, not Jetpay's transfer content, as the MISA payment reference", () => {
+  it("uses the Jetpay order reference as the MISA sale order number and omits an empty description", () => {
     const source = {
       order: {
         id: 123,
@@ -1307,8 +1364,42 @@ describe("MISA client", () => {
 
     const payload = buildMisaSaleOrderPayload(source);
     expect(payload.sale_order_no).toBe("DPT123");
-    expect(payload.description).toContain("MA THANH TOAN: DPT123\n");
-    expect(payload.description).not.toContain("TROPHY");
+    expect(payload).not.toHaveProperty("description");
+  });
+
+  it("lists the shopper's name, phone and email when MISA rejects the Customer", () => {
+    const source = {
+      order: {
+        id: 7,
+        orderNumber: "7",
+        createdAt: new Date("2026-08-16T00:00:00Z"),
+        customerName: "Jane",
+        customerPhone: "090-123",
+        customerEmail: "jane@example.com",
+        primaryAddressJson: null,
+        shippingAddressJson: null,
+        totalAmount: 10000,
+        notes: null,
+        vatDetailsJson: null,
+      },
+      items: [],
+    } as any;
+
+    const payload = buildMisaSaleOrderPayload(source, undefined, undefined, undefined, {
+      kind: "rejected",
+      message: "office_email: invalid",
+    });
+    expect(payload.description).toBe(
+      [
+        "CANH BAO KHACH HANG",
+        "Khong tao duoc Customer tren MISA: office_email: invalid",
+        "SaleOrder chua duoc gan Customer. Admin tao/gan Customer thu cong.",
+        "Ten: Jane",
+        "SDT: 090123",
+        "Email: jane@example.com",
+      ].join("\n"),
+    );
+    expect(payload).not.toHaveProperty("account_name");
   });
 
   it("includes the Trophy admin order URL from the configured admin origin", () => {
@@ -1342,7 +1433,7 @@ describe("MISA client", () => {
         undefined,
         undefined,
         undefined,
-        false,
+        null,
         false,
         "https://trophy-admin.pages.dev/",
       ).description,
@@ -1404,14 +1495,6 @@ describe("MISA client", () => {
     });
     expect(buildMisaSaleOrderPayload(source)).toMatchObject({
       description: [
-        "MA THANH TOAN: DPTORD-VAT-1",
-        "",
-        "DIA CHI THANH TOAN",
-        "1 Nguyen Hue, Floor 2, Ho Chi Minh City, Ho Chi Minh City, 700000, VN",
-        "",
-        "DIA CHI GIAO HANG",
-        "2 Le Loi, Da Nang, VN",
-        "",
         "YEU CAU XUAT HOA DON",
         "Don vi: Trophy Co.",
         "MST: 0314042508",
@@ -1459,7 +1542,7 @@ describe("MISA client", () => {
     } as any;
 
     expect(
-      buildMisaSaleOrderPayload(source, undefined, undefined, undefined, true),
+      buildMisaSaleOrderPayload(source, undefined, undefined, undefined, { kind: "duplicate_tax_code" }),
     ).toMatchObject({
       sale_order_no: "DPTORD-VAT-DUPLICATE",
       description: expect.stringContaining(
@@ -1467,10 +1550,10 @@ describe("MISA client", () => {
       ),
     });
     expect(
-      buildMisaSaleOrderPayload(source, undefined, undefined, undefined, true),
+      buildMisaSaleOrderPayload(source, undefined, undefined, undefined, { kind: "duplicate_tax_code" }),
     ).not.toHaveProperty("account_name");
     expect(
-      buildMisaSaleOrderPayload(source, undefined, undefined, undefined, true),
+      buildMisaSaleOrderPayload(source, undefined, undefined, undefined, { kind: "duplicate_tax_code" }),
     ).not.toHaveProperty("contact_name");
   });
 
