@@ -27,6 +27,7 @@ const bindings = {
   MISA_CLIENT_ID: "client-id",
   MISA_CLIENT_SECRET: "client-secret",
   DB: {},
+  MISA_API_KEY: "api-key-value",
 } as never;
 
 // Legacy tests script one token response per call; the cache has its own suite below.
@@ -53,7 +54,7 @@ describe("MISA client", () => {
       snapshot: { orderStatus: null, revenueStatus: null, payStatus: null },
     });
     expect(fetchMock.mock.calls[1]?.[0]).toBe(
-      "https://crmconnect.misa.vn/api/v2/SaleOrders/id?ids=9663",
+      "https://developer.misa.vn/apis/amiscrm/v1/SaleOrders/id?ids=9663",
     );
   });
 
@@ -108,7 +109,7 @@ describe("MISA client", () => {
     await deleteMisaSaleOrders(bindings, [123]);
 
     expect(fetchMock.mock.calls[1]?.[0]).toBe(
-      "https://crmconnect.misa.vn/api/v2/SaleOrders",
+      "https://developer.misa.vn/apis/amiscrm/v1/SaleOrders",
     );
     const init = fetchMock.mock.calls[1]?.[1] as RequestInit;
     expect(init.method).toBe("DELETE");
@@ -195,7 +196,7 @@ describe("MISA client", () => {
     });
 
     expect(fetchMock.mock.calls[3]?.[0]).toBe(
-      "https://crmconnect.misa.vn/api/v2/Customers/code?code=KH-090123",
+      "https://developer.misa.vn/apis/amiscrm/v1/Customers/code?code=KH-090123",
     );
     const customerRequest = fetchMock.mock.calls[5]?.[1] as RequestInit;
     expect(JSON.parse(String(customerRequest.body))).toEqual([
@@ -287,18 +288,18 @@ describe("MISA client", () => {
       customerCode: "KH-090123-2",
     });
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
-      "https://crmconnect.misa.vn/api/v2/Account",
-      "https://crmconnect.misa.vn/api/v2/Customers/code?code=KH-090123",
-      "https://crmconnect.misa.vn/api/v2/Account",
-      "https://crmconnect.misa.vn/api/v2/Customers",
-      "https://crmconnect.misa.vn/api/v2/Account",
-      "https://crmconnect.misa.vn/api/v2/Customers/code?code=KH-090123-1",
-      "https://crmconnect.misa.vn/api/v2/Account",
-      "https://crmconnect.misa.vn/api/v2/Customers",
-      "https://crmconnect.misa.vn/api/v2/Account",
-      "https://crmconnect.misa.vn/api/v2/Customers/code?code=KH-090123-2",
-      "https://crmconnect.misa.vn/api/v2/Account",
-      "https://crmconnect.misa.vn/api/v2/Customers",
+      "https://developer.misa.vn/apis/amiscrm/v1/Account",
+      "https://developer.misa.vn/apis/amiscrm/v1/Customers/code?code=KH-090123",
+      "https://developer.misa.vn/apis/amiscrm/v1/Account",
+      "https://developer.misa.vn/apis/amiscrm/v1/Customers",
+      "https://developer.misa.vn/apis/amiscrm/v1/Account",
+      "https://developer.misa.vn/apis/amiscrm/v1/Customers/code?code=KH-090123-1",
+      "https://developer.misa.vn/apis/amiscrm/v1/Account",
+      "https://developer.misa.vn/apis/amiscrm/v1/Customers",
+      "https://developer.misa.vn/apis/amiscrm/v1/Account",
+      "https://developer.misa.vn/apis/amiscrm/v1/Customers/code?code=KH-090123-2",
+      "https://developer.misa.vn/apis/amiscrm/v1/Account",
+      "https://developer.misa.vn/apis/amiscrm/v1/Customers",
     ]);
     expect(fetchMock.mock.calls[3]?.[1]).toMatchObject({
       body: expect.stringContaining('"account_number":"KH-090123"'),
@@ -311,7 +312,7 @@ describe("MISA client", () => {
     });
   });
 
-  it("sends token and Clientid headers when creating a missing product", async () => {
+  it("sends token and api-key headers when creating a missing product", async () => {
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(
@@ -339,12 +340,12 @@ describe("MISA client", () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(4);
     expect(fetchMock.mock.calls[3]?.[0]).toBe(
-      "https://crmconnect.misa.vn/api/v2/Products",
+      "https://developer.misa.vn/apis/amiscrm/v1/Products",
     );
     const init = fetchMock.mock.calls[3]?.[1] as RequestInit;
     expect(init.method).toBe("POST");
     expect((init.headers as Headers).get("Authorization")).toBe("Bearer token");
-    expect((init.headers as Headers).get("Clientid")).toBe("client-id");
+    expect((init.headers as Headers).get("api-key")).toBe("api-key-value");
     expect(init.body).toBe(
       JSON.stringify([
         {
@@ -387,7 +388,7 @@ describe("MISA client", () => {
     ]);
 
     expect(fetchMock.mock.calls[1]?.[0]).toBe(
-      "https://crmconnect.misa.vn/api/v2/Contacts/code?code=LH-090123",
+      "https://developer.misa.vn/apis/amiscrm/v1/Contacts/code?code=LH-090123",
     );
     expect(
       (fetchMock.mock.calls[1]?.[1] as RequestInit).method,
@@ -499,16 +500,16 @@ describe("MISA client", () => {
     });
 
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
-      "https://crmconnect.misa.vn/api/v2/Account",
-      "https://crmconnect.misa.vn/api/v2/SaleOrders/code?code=DPTORD-5",
-      "https://crmconnect.misa.vn/api/v2/Account",
-      "https://crmconnect.misa.vn/api/v2/Customers/code?code=KH-TAX-0314042508",
-      "https://crmconnect.misa.vn/api/v2/Account",
-      "https://crmconnect.misa.vn/api/v2/Contacts/code?code=LH-090123",
-      "https://crmconnect.misa.vn/api/v2/Account",
-      "https://crmconnect.misa.vn/api/v2/Contacts",
-      "https://crmconnect.misa.vn/api/v2/Account",
-      "https://crmconnect.misa.vn/api/v2/SaleOrders",
+      "https://developer.misa.vn/apis/amiscrm/v1/Account",
+      "https://developer.misa.vn/apis/amiscrm/v1/SaleOrders/code?code=DPTORD-5",
+      "https://developer.misa.vn/apis/amiscrm/v1/Account",
+      "https://developer.misa.vn/apis/amiscrm/v1/Customers/code?code=KH-TAX-0314042508",
+      "https://developer.misa.vn/apis/amiscrm/v1/Account",
+      "https://developer.misa.vn/apis/amiscrm/v1/Contacts/code?code=LH-090123",
+      "https://developer.misa.vn/apis/amiscrm/v1/Account",
+      "https://developer.misa.vn/apis/amiscrm/v1/Contacts",
+      "https://developer.misa.vn/apis/amiscrm/v1/Account",
+      "https://developer.misa.vn/apis/amiscrm/v1/SaleOrders",
     ]);
 
     const contactRequest = fetchMock.mock.calls[7]?.[1] as RequestInit;
@@ -700,20 +701,20 @@ describe("MISA client", () => {
     });
 
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
-      "https://crmconnect.misa.vn/api/v2/Account",
-      "https://crmconnect.misa.vn/api/v2/SaleOrders/code?code=DPT124",
-      "https://crmconnect.misa.vn/api/v2/Account",
-      "https://crmconnect.misa.vn/api/v2/Customers/code?code=KH-TAX-0314042508",
-      "https://crmconnect.misa.vn/api/v2/Account",
-      "https://crmconnect.misa.vn/api/v2/Contacts/code?code=LH-090123",
-      "https://crmconnect.misa.vn/api/v2/Account",
-      "https://crmconnect.misa.vn/api/v2/SaleOrders",
-      "https://crmconnect.misa.vn/api/v2/Account",
-      "https://crmconnect.misa.vn/api/v2/Customers/code?code=KH-TAX-0314042508",
-      "https://crmconnect.misa.vn/api/v2/Account",
-      "https://crmconnect.misa.vn/api/v2/Customers",
-      "https://crmconnect.misa.vn/api/v2/Account",
-      "https://crmconnect.misa.vn/api/v2/SaleOrders",
+      "https://developer.misa.vn/apis/amiscrm/v1/Account",
+      "https://developer.misa.vn/apis/amiscrm/v1/SaleOrders/code?code=DPT124",
+      "https://developer.misa.vn/apis/amiscrm/v1/Account",
+      "https://developer.misa.vn/apis/amiscrm/v1/Customers/code?code=KH-TAX-0314042508",
+      "https://developer.misa.vn/apis/amiscrm/v1/Account",
+      "https://developer.misa.vn/apis/amiscrm/v1/Contacts/code?code=LH-090123",
+      "https://developer.misa.vn/apis/amiscrm/v1/Account",
+      "https://developer.misa.vn/apis/amiscrm/v1/SaleOrders",
+      "https://developer.misa.vn/apis/amiscrm/v1/Account",
+      "https://developer.misa.vn/apis/amiscrm/v1/Customers/code?code=KH-TAX-0314042508",
+      "https://developer.misa.vn/apis/amiscrm/v1/Account",
+      "https://developer.misa.vn/apis/amiscrm/v1/Customers",
+      "https://developer.misa.vn/apis/amiscrm/v1/Account",
+      "https://developer.misa.vn/apis/amiscrm/v1/SaleOrders",
     ]);
     const recreatedCustomer = fetchMock.mock.calls[11]?.[1] as RequestInit;
     expect(JSON.parse(String(recreatedCustomer.body))).toMatchObject([
@@ -849,10 +850,10 @@ describe("MISA client", () => {
       "contact_name",
     );
     expect(fetchMock.mock.calls[9]?.[0]).toBe(
-      "https://crmconnect.misa.vn/api/v2/Contacts",
+      "https://developer.misa.vn/apis/amiscrm/v1/Contacts",
     );
     expect(fetchMock.mock.calls[11]?.[0]).toBe(
-      "https://crmconnect.misa.vn/api/v2/SaleOrders",
+      "https://developer.misa.vn/apis/amiscrm/v1/SaleOrders",
     );
   });
 
@@ -924,7 +925,7 @@ describe("MISA client", () => {
       saleOrderNumber: "DPTORD-9",
     });
 
-    expect(fetchMock.mock.calls[7]?.[0]).toBe("https://crmconnect.misa.vn/api/v2/SaleOrders");
+    expect(fetchMock.mock.calls[7]?.[0]).toBe("https://developer.misa.vn/apis/amiscrm/v1/SaleOrders");
     const saleOrder = JSON.parse(String((fetchMock.mock.calls[7]?.[1] as RequestInit).body))[0];
     expect(saleOrder).not.toHaveProperty("account_name");
     expect(saleOrder).not.toHaveProperty("contact_name");
@@ -1061,7 +1062,7 @@ describe("MISA client", () => {
     await updateMisaProducts(bindings, [product]);
 
     expect(fetchMock.mock.calls[1]?.[0]).toBe(
-      "https://crmconnect.misa.vn/api/v2/Products",
+      "https://developer.misa.vn/apis/amiscrm/v1/Products",
     );
     const init = fetchMock.mock.calls[1]?.[1] as RequestInit;
     expect(init.method).toBe("PUT");
@@ -1642,7 +1643,7 @@ describe("MISA payment status", () => {
       paidAt: new Date("2026-07-05T03:00:00.000Z"),
     });
 
-    expect(fetchMock.mock.calls[1]?.[0]).toBe("https://crmconnect.misa.vn/api/v2/SaleOrders");
+    expect(fetchMock.mock.calls[1]?.[0]).toBe("https://developer.misa.vn/apis/amiscrm/v1/SaleOrders");
     const init = fetchMock.mock.calls[1]?.[1] as RequestInit;
     expect(init.method).toBe("PUT");
     const [body] = JSON.parse(String(init.body));

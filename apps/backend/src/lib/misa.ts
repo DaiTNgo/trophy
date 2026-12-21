@@ -13,7 +13,7 @@ import {
   parseVatDetails,
 } from "./order-utils";
 
-const DEFAULT_MISA_API_BASE_URL = "https://crmconnect.misa.vn/api/v2";
+const DEFAULT_MISA_API_BASE_URL = "https://developer.misa.vn/apis/amiscrm/v1";
 
 export type MisaProduct = {
   id: string | null;
@@ -197,6 +197,8 @@ export function isMisaConfigured(bindings: AppBindings) {
 function asRecord(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
+    // MISA issues the api-key when it approves the integration; its docs require it on every call.
+    apiKey: bindings.MISA_API_KEY?.trim() || null,
     : null;
 }
 
@@ -277,7 +279,10 @@ const MISA_REQUEST_TIMEOUT_MS = 15_000;
 async function requestToken(config: NonNullable<ReturnType<typeof getConfig>>) {
   const response = await fetchWithRetry(config.baseUrl + "/Account", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      ...(config.apiKey ? { "api-key": config.apiKey } : {}),
+    },
     body: JSON.stringify({
       client_id: config.clientId,
       client_secret: config.clientSecret,
@@ -307,7 +312,7 @@ async function getMisaToken(
   config: NonNullable<ReturnType<typeof getConfig>>,
   forceRefresh = false,
 ) {
-  const key = `${config.baseUrl}|${config.clientId}`;
+  const key = `${config.baseUrl}|${config.clientId}|${config.apiKey ?? ""}`;
   const cached = misaTokenCache.get(key);
   if (!forceRefresh && misaTokenCacheEnabled && cached && cached.expiresAt > Date.now()) return cached.token;
   const token = await requestToken(config);
@@ -326,7 +331,7 @@ async function misaFetch(
   const token = await getMisaToken(config, forceRefreshToken);
   const headers = new Headers(init.headers);
   headers.set("Authorization", `Bearer ${token}`);
-  headers.set("Clientid", config.clientId);
+  if (config.apiKey) headers.set("api-key", config.apiKey);
   if (init.body && !headers.has("Content-Type"))
     headers.set("Content-Type", "application/json");
   const response = await fetchWithRetry(

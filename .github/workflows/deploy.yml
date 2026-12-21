@@ -175,6 +175,7 @@ jobs:
             MISA_CLIENT_ID=${{ secrets.MISA_CLIENT_ID }}
             MISA_CLIENT_SECRET=${{ secrets.MISA_CLIENT_SECRET }}
             MISA_API_BASE_URL=${{ secrets.MISA_API_BASE_URL }}
+            MISA_API_KEY=${{ secrets.MISA_API_KEY }}
             EOT
             chmod 600 /opt/trophy/.env
 
