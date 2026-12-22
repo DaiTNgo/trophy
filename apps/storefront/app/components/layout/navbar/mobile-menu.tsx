@@ -3,18 +3,10 @@ import { Link, useLocation } from "react-router";
 import { Package, X } from "lucide-react";
 import { backendAssetUrl } from "@/lib/api";
 import type { StorefrontCategory, StorefrontCollection } from "@/lib/api";
-import {
-  getActiveCategoryHandle,
-  getCategoryPath,
-} from "@/lib/storefront-paths";
+import { getActiveCategoryHandle, getCategoryPath } from "@/lib/storefront-paths";
 import { getLocalized } from "@/lib/translation";
 import { LanguageSwitcher } from "@/components/layout/language-switcher";
-import {
-  Drawer,
-  DrawerClose,
-  DrawerContent,
-  DrawerTitle,
-} from "@/components/ui/drawer";
+import { Drawer, DrawerClose, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
 
 interface NavbarMobileMenuProps {
   isOpen: boolean;
@@ -54,11 +46,7 @@ export function NavbarMobileMenu({
         <div className="flex h-[70px] shrink-0 items-center justify-between border-b border-border-subtle px-6 text-brand-strong">
           <DrawerClose asChild>
             <Link to="/" className="shrink-0">
-              <img
-                alt="TrophySmack"
-                className="h-auto w-[90px] object-contain"
-                src="/logo.png"
-              />
+              <img alt="TrophySmack" className="h-auto w-[90px] object-contain" src="/logo.png" />
             </Link>
           </DrawerClose>
           <DrawerClose asChild>
@@ -72,15 +60,10 @@ export function NavbarMobileMenu({
             open={Boolean(activeCategoryHandle)}
             className="group border-b border-gray-100 pb-4 [&_summary::-webkit-details-marker]:hidden"
           >
-            <summary className="flex cursor-pointer items-center justify-between text-[18px] font-medium uppercase tracking-wide text-brand-strong">
+            <summary className="flex cursor-pointer items-center justify-between text-body-lg font-medium uppercase tracking-wide text-brand-strong">
               {t("mobile_menu_products")}
               <span className="transition duration-300 group-open:-rotate-180">
-                <svg
-                  aria-hidden="true"
-                  focusable="false"
-                  className="h-4 w-4"
-                  viewBox="0 0 10 6"
-                >
+                <svg aria-hidden="true" focusable="false" className="h-4 w-4" viewBox="0 0 10 6">
                   <path
                     fillRule="evenodd"
                     clipRule="evenodd"
@@ -107,12 +90,12 @@ export function NavbarMobileMenu({
                           />
                         ) : (
                           <div className="absolute inset-0 flex h-full w-full items-center justify-center rounded-md bg-white/50">
-                            <Package className="h-8 w-8 text-gray-400" />
+                            <Package className="h-8 w-8 text-text-muted" />
                           </div>
                         )}
                       </div>
                       <span
-                        className={`px-1 text-[13px] font-medium leading-tight text-brand-strong ${
+                        className={`px-1 text-label-lg font-medium leading-tight text-brand-strong ${
                           activeCategoryHandle === item.handle
                             ? "underline decoration-2 underline-offset-4"
                             : ""
@@ -129,15 +112,10 @@ export function NavbarMobileMenu({
 
           {themeMenuItems.length > 0 && (
             <details className="group border-b border-gray-100 pb-4 [&_summary::-webkit-details-marker]:hidden">
-              <summary className="flex cursor-pointer items-center justify-between text-[18px] font-medium uppercase tracking-wide text-brand-strong">
+              <summary className="flex cursor-pointer items-center justify-between text-body-lg font-medium uppercase tracking-wide text-brand-strong">
                 {t("mobile_menu_themes")}
                 <span className="transition duration-300 group-open:-rotate-180">
-                  <svg
-                    aria-hidden="true"
-                    focusable="false"
-                    className="h-4 w-4"
-                    viewBox="0 0 10 6"
-                  >
+                  <svg aria-hidden="true" focusable="false" className="h-4 w-4" viewBox="0 0 10 6">
                     <path
                       fillRule="evenodd"
                       clipRule="evenodd"
@@ -164,11 +142,11 @@ export function NavbarMobileMenu({
                             />
                           ) : (
                             <div className="flex h-full w-full items-center justify-center rounded-md bg-white/50">
-                              <Package className="h-8 w-8 text-gray-400" />
+                              <Package className="h-8 w-8 text-text-muted" />
                             </div>
                           )}
                         </div>
-                        <span className="px-1 text-[13px] font-medium leading-tight text-brand-strong">
+                        <span className="px-1 text-label-lg font-medium leading-tight text-brand-strong">
                           {item.title}
                         </span>
                       </Link>
@@ -183,7 +161,7 @@ export function NavbarMobileMenu({
             <DrawerClose asChild>
               <Link
                 to="/news"
-                className="text-[18px] font-medium uppercase tracking-wide text-brand-strong"
+                className="text-body-lg font-medium uppercase tracking-wide text-brand-strong"
               >
                 {t("mobile_menu_news")}
               </Link>
@@ -191,7 +169,7 @@ export function NavbarMobileMenu({
             <DrawerClose asChild>
               <Link
                 to="/contact"
-                className="text-[18px] font-medium uppercase tracking-wide text-brand-strong"
+                className="text-body-lg font-medium uppercase tracking-wide text-brand-strong"
               >
                 {t("mobile_menu_contact")}
               </Link>
@@ -199,7 +177,7 @@ export function NavbarMobileMenu({
             <DrawerClose asChild>
               <Link
                 to="/about"
-                className="text-[18px] font-medium uppercase tracking-wide text-brand-strong"
+                className="text-body-lg font-medium uppercase tracking-wide text-brand-strong"
               >
                 {t("mobile_menu_about")}
               </Link>
@@ -207,7 +185,7 @@ export function NavbarMobileMenu({
             {/*<DrawerClose asChild>
               <Link
                 to="/order-lookup"
-                className="text-[18px] font-medium uppercase tracking-wide text-brand-strong"
+                className="text-body-lg font-medium uppercase tracking-wide text-brand-strong"
               >
                 {t("mobile_menu_order_lookup")}
               </Link>
@@ -215,7 +193,7 @@ export function NavbarMobileMenu({
           </div>
 
           <div className="flex items-center justify-between border-t border-gray-100 pt-2">
-            <span className="text-[18px] font-medium uppercase tracking-wide text-brand-strong">
+            <span className="text-body-lg font-medium uppercase tracking-wide text-brand-strong">
               {t("mobile_menu_change_language")}
             </span>
             <LanguageSwitcher />

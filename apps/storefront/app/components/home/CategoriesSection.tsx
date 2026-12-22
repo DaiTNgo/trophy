@@ -20,7 +20,7 @@ const CATEGORY_DESC_KEYS: Record<string, string> = {
   "bang-vinh-danh": "categories_desc_bang_vinh_danh",
   "cup-the-thao": "categories_desc_cup_the_thao",
   "san-pham-tuy-chinh": "categories_desc_san_pham_tuy_chinh",
-  "customization": "categories_desc_customization",
+  customization: "categories_desc_customization",
 };
 
 interface ShopByProductSectionProps {
@@ -28,10 +28,7 @@ interface ShopByProductSectionProps {
   locale?: string;
 }
 
-export function CategoriesSection({
-  categories,
-  locale = "vi",
-}: ShopByProductSectionProps) {
+export function CategoriesSection({ categories, locale = "vi" }: ShopByProductSectionProps) {
   const { t } = useTranslation("home");
   if (categories.length === 0) return null;
   const featuredCategories = categories.slice(0, 4);
@@ -73,14 +70,14 @@ export function CategoriesSection({
                   </div>
 
                   <div className="absolute -left-5 -right-5 bottom-8 z-10 flex flex-col items-center rounded-xl bg-surface-base/90 px-5 pb-6 pt-5 opacity-0 shadow-lg transition-opacity group-hover:opacity-100">
-                    <h3 className="mb-4 text-center font-heading text-[24px] font-bold uppercase leading-tight text-text-base">
+                    <h3 className="mb-4 text-center font-heading text-title-lg font-bold uppercase leading-tight text-text-base">
                       {name}
                     </h3>
-                    <p className="mb-6 line-clamp-3 text-center font-body text-[14px] leading-relaxed text-text-muted">
+                    <p className="mb-6 line-clamp-3 text-center font-body text-body-sm leading-relaxed text-text-muted">
                       {desc}
                     </p>
                     <div className="mt-auto">
-                      <span className="inline-block rounded-sm bg-action-support px-8 py-3 text-[14px] font-bold uppercase tracking-wider text-white transition-colors group-hover:bg-action-support-hover">
+                      <span className="inline-block rounded-sm bg-action-support px-8 py-3 text-body-sm font-bold uppercase tracking-wider text-white transition-colors group-hover:bg-action-support-hover">
                         {t("categories_cta")} {name}
                       </span>
                     </div>
@@ -88,16 +85,16 @@ export function CategoriesSection({
 
                   <div className="mt-4 flex flex-1">
                     <div className="flex h-full flex-col text-center opacity-100 group-hover:opacity-0">
-                      <h3 className="mb-4 font-heading text-[24px] font-bold uppercase leading-tight text-text-base">
+                      <h3 className="mb-4 font-heading text-title-lg font-bold uppercase leading-tight text-text-base">
                         {name}
                       </h3>
-                      <p className="mb-6 font-body text-[14px] leading-relaxed text-text-muted">
+                      <p className="mb-6 font-body text-body-sm leading-relaxed text-text-muted">
                         {desc}
                       </p>
                       <div className="mt-auto pb-4 opacity-0">
-                        <span className="inline-block rounded-sm bg-action-support px-8 py-3 text-[14px] font-bold uppercase tracking-wider text-white">
+                        <span className="inline-block rounded-sm bg-action-support px-8 py-3 text-body-sm font-bold uppercase tracking-wider text-white">
                           {t("categories_cta")} {name}
-                    </span>
+                        </span>
                       </div>
                     </div>
                   </div>

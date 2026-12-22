@@ -3,16 +3,8 @@ import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Search, Sparkles } from "lucide-react";
 import type { SearchResults as SearchResultsType } from "@/hooks/useSearch";
-import type {
-  SearchProduct,
-  SearchCategory,
-  SearchCollection,
-} from "@/hooks/useSearch";
-import {
-  getCategoryPath,
-  getCollectionPath,
-  getProductPath,
-} from "@/lib/storefront-paths";
+import type { SearchProduct, SearchCategory, SearchCollection } from "@/hooks/useSearch";
+import { getCategoryPath, getCollectionPath, getProductPath } from "@/lib/storefront-paths";
 import { formatDisplayPrice } from "@/lib/utils";
 
 interface SearchResultsProps {
@@ -32,22 +24,22 @@ function ProductResult({ product }: { product: SearchProduct }) {
     >
       <div className="w-10 h-10 rounded-md bg-gray-100 flex items-center justify-center shrink-0 overflow-hidden">
         {product.thumbnail ? (
-          <img
-            src={product.thumbnail}
-            alt={product.title}
-            className="w-full h-full object-cover"
-          />
+          <img src={product.thumbnail} alt={product.title} className="w-full h-full object-cover" />
         ) : (
-          <Search className="w-4 h-4 text-gray-400" />
+          <Search className="w-4 h-4 text-text-muted" />
         )}
       </div>
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium text-gray-900 truncate">
-          {product.title}
-        </p>
-        <p className="text-xs text-gray-500">
-          {product.purchasable && product.priceFrom && product.priceAmount !== null ? t("search_price_from") : ""}
-          {formatDisplayPrice(product.priceAmount, product.purchasable, t("contact_short", { ns: "products" }))}
+        <p className="text-body-sm font-medium text-text-base truncate">{product.title}</p>
+        <p className="text-label-md text-text-muted">
+          {product.purchasable && product.priceFrom && product.priceAmount !== null
+            ? t("search_price_from")
+            : ""}
+          {formatDisplayPrice(
+            product.priceAmount,
+            product.purchasable,
+            t("contact_short", { ns: "products" }),
+          )}
         </p>
       </div>
     </Link>
@@ -64,7 +56,7 @@ function CategoryResult({ category }: { category: SearchCategory }) {
         <Search className="w-4 h-4 text-primary" />
       </div>
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium text-gray-900">{category.name}</p>
+        <p className="text-body-sm font-medium text-text-base">{category.name}</p>
       </div>
     </Link>
   );
@@ -80,7 +72,7 @@ function CollectionResult({ collection }: { collection: SearchCollection }) {
         <Sparkles className="w-4 h-4 text-amber-600" />
       </div>
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium text-gray-900">{collection.title}</p>
+        <p className="text-body-sm font-medium text-text-base">{collection.title}</p>
       </div>
     </Link>
   );
@@ -104,7 +96,7 @@ function LoadingSkeleton() {
 
 function SectionHeader({ title }: { title: string }) {
   return (
-    <p className="px-4 pb-3 mb-3 text-xs font-semibold text-gray-500 uppercase tracking-wider text-center border-b border-gray-100">
+    <p className="px-4 pb-3 mb-3 text-label-md font-semibold text-text-muted uppercase tracking-wider text-center border-b border-gray-100">
       {title}
     </p>
   );
@@ -119,12 +111,7 @@ function ResultSection({ title, children }: { title: string; children: ReactNode
   );
 }
 
-export function SearchResults({
-  results,
-  loading,
-  query,
-  onResultClick,
-}: SearchResultsProps) {
+export function SearchResults({ results, loading, query, onResultClick }: SearchResultsProps) {
   const { t } = useTranslation("layout");
 
   if (!query.trim()) return null;
@@ -137,45 +124,52 @@ export function SearchResults({
   const categories = results?.categories ?? [];
   const products = results?.products ?? [];
 
-  if (
-    !results ||
-    (products.length === 0 && categories.length === 0 && collections.length === 0)
-  ) {
+  if (!results || (products.length === 0 && categories.length === 0 && collections.length === 0)) {
     return (
       <div className="flex flex-col items-center justify-center py-12 text-center">
-        <Search className="w-8 h-8 text-gray-300 mb-3" />
-        <p className="text-sm text-gray-500">{t("search_no_results")}</p>
+        <Search className="w-8 h-8 text-text-muted mb-3" />
+        <p className="text-body-sm text-text-muted">{t("search_no_results")}</p>
       </div>
     );
   }
 
-  const categorySection = categories.length > 0 ? (
-    <ResultSection key="categories" title={t("search_category")}>
-      {categories.map((item) => (
-        <CategoryResult key={item.id} category={item} />
-      ))}
-    </ResultSection>
-  ) : null;
-  const collectionSection = collections.length > 0 ? (
-    <ResultSection key="collections" title={t("search_collection")}>
-      {collections.map((item) => (
-        <CollectionResult key={item.id} collection={item} />
-      ))}
-    </ResultSection>
-  ) : null;
-  const productSection = products.length > 0 ? (
-    <ResultSection key="products" title={t("search_product")}>
-      {products.map((item) => (
-        <ProductResult key={item.id} product={item} />
-      ))}
-    </ResultSection>
-  ) : null;
+  const categorySection =
+    categories.length > 0 ? (
+      <ResultSection key="categories" title={t("search_category")}>
+        {categories.map((item) => (
+          <CategoryResult key={item.id} category={item} />
+        ))}
+      </ResultSection>
+    ) : null;
+  const collectionSection =
+    collections.length > 0 ? (
+      <ResultSection key="collections" title={t("search_collection")}>
+        {collections.map((item) => (
+          <CollectionResult key={item.id} collection={item} />
+        ))}
+      </ResultSection>
+    ) : null;
+  const productSection =
+    products.length > 0 ? (
+      <ResultSection key="products" title={t("search_product")}>
+        {products.map((item) => (
+          <ProductResult key={item.id} product={item} />
+        ))}
+      </ResultSection>
+    ) : null;
 
   // Products get their own column; categories and collections stack beside them,
   // or split the two columns between themselves when there are no products.
-  const columns = productSection && (categorySection || collectionSection)
-    ? [<div key="taxonomies" className="space-y-4">{categorySection}{collectionSection}</div>, productSection]
-    : [categorySection, collectionSection, productSection].filter(Boolean);
+  const columns =
+    productSection && (categorySection || collectionSection)
+      ? [
+          <div key="taxonomies" className="space-y-4">
+            {categorySection}
+            {collectionSection}
+          </div>,
+          productSection,
+        ]
+      : [categorySection, collectionSection, productSection].filter(Boolean);
 
   return (
     <div onClick={onResultClick} className="pt-3">

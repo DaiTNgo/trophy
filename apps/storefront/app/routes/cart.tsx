@@ -1,26 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLoaderData, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
-import {
-  Image,
-  ShieldCheck,
-  CheckCircle,
-  Trash2Icon,
-} from "lucide-react";
+import { Image, ShieldCheck, CheckCircle, Trash2Icon } from "lucide-react";
 import type { Route } from "./+types/cart";
-import {
-  resolveStorefrontCartLines,
-  type StorefrontResolvedCartLine,
-} from "../lib/api";
+import { resolveStorefrontCartLines, type StorefrontResolvedCartLine } from "../lib/api";
 import { useCart } from "../hooks/use-cart";
 import { getLocalized } from "../lib/translation";
 import { Button } from "../components/ui/button";
 import { Card, CardContent } from "../components/ui/card";
 import { QuantityInput } from "../components/ui/quantity-input";
-import {
-  getRecentlyViewedProducts,
-  type RecentlyViewedProduct,
-} from "../lib/recently-viewed";
+import { getRecentlyViewedProducts, type RecentlyViewedProduct } from "../lib/recently-viewed";
 import { RecentlyViewedProducts } from "../components/cart/RecentlyViewedProducts";
 import { getProductPath } from "../lib/storefront-paths";
 import { canReviseCartLine, getCartLineRevisionPath } from "../lib/cart-revision";
@@ -42,10 +31,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
   ];
 }
 
-function reasonLabel(
-  reason: StorefrontResolvedCartLine["reason"],
-  t: (key: string) => string,
-) {
+function reasonLabel(reason: StorefrontResolvedCartLine["reason"], t: (key: string) => string) {
   switch (reason) {
     case "product_unavailable":
       return t("errors.product_unavailable");
@@ -65,7 +51,9 @@ export default function Cart() {
   const { t, i18n } = useTranslation("cart");
   const { lines, isReady, updateQuantity, removeLine } = useCart();
   const [searchParams] = useSearchParams();
-  const locale = (searchParams.get("locale") || loaderData?.locale || i18n.language || "vi") as "vi" | "en";
+  const locale = (searchParams.get("locale") || loaderData?.locale || i18n.language || "vi") as
+    | "vi"
+    | "en";
   const [resolved, setResolved] = useState<StorefrontResolvedCartLine[]>([]);
   const [error, setError] = useState("");
   const [recentlyViewed, setRecentlyViewed] = useState<RecentlyViewedProduct[]>([]);
@@ -148,9 +136,7 @@ export default function Cart() {
   const hasInvalidLines = rows.some((row) => !row.valid);
   const recentlyViewedForCart = useMemo(() => {
     const productIdsInCart = new Set(lines.map((line) => line.productId));
-    return recentlyViewed
-      .filter((item) => !productIdsInCart.has(item.productId))
-      .slice(0, 4);
+    return recentlyViewed.filter((item) => !productIdsInCart.has(item.productId)).slice(0, 4);
   }, [lines, recentlyViewed]);
 
   if (!isReady) {
@@ -159,11 +145,17 @@ export default function Cart() {
 
   if (lines.length === 0) {
     return (
-      <div className="min-h-screen bg-white pb-0 font-sans text-text-base">
+      <div className="min-h-screen bg-white pb-0 font-body text-text-base">
         <main className="max-w-7xl mx-auto px-4 py-8 md:py-12">
           <div className="py-20 text-center">
-            <h2 className="mb-4 font-heading text-[34px] uppercase leading-none tracking-[0.03em] text-brand-strong">{t("empty_title")}</h2>
-            <Button asChild size="lg" className="bg-action-support px-8 font-bold uppercase tracking-[0.12em] hover:bg-action-support-hover">
+            <h2 className="mb-4 font-heading text-headline-md uppercase leading-none tracking-[0.03em] text-brand-strong">
+              {t("empty_title")}
+            </h2>
+            <Button
+              asChild
+              size="lg"
+              className="bg-action-support px-8 font-bold uppercase tracking-[0.12em] hover:bg-action-support-hover"
+            >
               <Link to="/products">{t("continue_shopping")}</Link>
             </Button>
           </div>
@@ -173,16 +165,16 @@ export default function Cart() {
   }
 
   return (
-    <div className="min-h-screen bg-white pb-0 font-sans text-text-base">
+    <div className="min-h-screen bg-white pb-0 font-body text-text-base">
       <main className="max-w-7xl mx-auto px-4 py-8 md:py-12">
         <div className="flex flex-col md:flex-row md:items-center gap-6 mb-12">
-          <h1 className="font-heading text-[42px] uppercase leading-none tracking-[0.04em] text-brand-strong">
+          <h1 className="font-heading text-headline-lg uppercase leading-none tracking-[0.04em] text-brand-strong">
             {t("title")}
           </h1>
         </div>
 
         {error ? (
-          <div className="mb-6 rounded border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
+          <div className="mb-6 rounded border border-red-200 bg-red-50 px-4 py-3 text-body-sm text-red-600">
             {error}
           </div>
         ) : null}
@@ -203,13 +195,13 @@ export default function Cart() {
                       className="w-full h-full object-contain p-2"
                     />
                   ) : (
-                    <Image className="text-gray-300 text-3xl" />
+                    <Image className="text-text-muted text-headline-md" />
                   )}
                 </div>
 
                 {/* Details */}
                 <div className="flex-1 min-w-0">
-                  <h3 className="font-bold text-sm sm:text-base mb-1 pr-6 uppercase">
+                  <h3 className="font-bold text-body-sm sm:text-body-md mb-1 pr-6 uppercase">
                     <Link
                       to={getProductPath({
                         productHandle: display.handle ?? line.display.productHandle,
@@ -217,14 +209,15 @@ export default function Cart() {
                       })}
                       className="hover:text-primary transition-colors"
                     >
-                      {getLocalized(display.title, locale) ?? getLocalized(line.display.productTitle, locale)}
+                      {getLocalized(display.title, locale) ??
+                        getLocalized(line.display.productTitle, locale)}
                     </Link>
                   </h3>
                   {display.variantTitle && display.variantTitle !== "Default Title" ? (
-                    <div className="mb-3 text-sm text-gray-500">{display.variantTitle}</div>
+                    <div className="mb-3 text-body-sm text-text-muted">{display.variantTitle}</div>
                   ) : null}
                   {line.customizationSummary.length > 0 ? (
-                    <div className="text-xs sm:text-sm text-gray-500 space-y-1">
+                    <div className="text-label-md sm:text-body-sm text-text-muted space-y-1">
                       {line.customizationSummary.map((entry) => {
                         const liveField = display.customization?.formFields?.find(
                           (f) => f.id === entry.fieldId,
@@ -240,15 +233,18 @@ export default function Cart() {
                   ) : null}
                   {canReviseCartLine(line) ? (
                     <Button asChild variant="outline" size="sm" className="mt-4">
-                      <Link to={getCartLineRevisionPath(display.handle ?? line.display.productHandle, line.id)}>
+                      <Link
+                        to={getCartLineRevisionPath(
+                          display.handle ?? line.display.productHandle,
+                          line.id,
+                        )}
+                      >
                         {t("review_and_edit")}
                       </Link>
                     </Button>
                   ) : null}
                   {!valid && reason ? (
-                    <p className="mt-3 text-sm text-red-500">
-                      {reasonLabel(reason, t)}
-                    </p>
+                    <p className="mt-3 text-body-sm text-red-500">{reasonLabel(reason, t)}</p>
                   ) : null}
                 </div>
 
@@ -283,19 +279,22 @@ export default function Cart() {
             <Card className="rounded-none border border-border-subtle shadow-[0_2px_10px_rgba(0,0,0,0.05)]">
               <CardContent className="p-6">
                 <div className="flex justify-center items-center gap-2 mb-8">
-                  <ShieldCheck className="text-indicator-trust text-[24px]" />
-                  <span className="font-bold text-[13px] tracking-wider uppercase text-brand-strong">
-                    <span className="text-indicator-trust">{t("satisfaction_guarantee_highlight")}</span> {t("satisfaction_guarantee_text")}
+                  <ShieldCheck className="text-indicator-trust text-title-lg" />
+                  <span className="font-bold text-label-lg tracking-wider uppercase text-brand-strong">
+                    <span className="text-indicator-trust">
+                      {t("satisfaction_guarantee_highlight")}
+                    </span>{" "}
+                    {t("satisfaction_guarantee_text")}
                   </span>
                 </div>
-                <div className="flex items-center justify-between py-4 border-t border-gray-200 font-medium text-sm">
+                <div className="flex items-center justify-between py-4 border-t border-gray-200 font-medium text-body-sm">
                   <span>{t("total_quantity")}</span>
                   <span className="font-bold">{totalQuantity}</span>
                 </div>
-                <p className="text-xs text-text-muted">{t("price_at_checkout_notice")}</p>
+                <p className="text-label-md text-text-muted">{t("price_at_checkout_notice")}</p>
                 <Button
                   asChild
-                  className="mt-4 w-full bg-action-support py-6 text-sm font-bold uppercase tracking-[0.14em] text-white hover:bg-action-support-hover"
+                  className="mt-4 w-full bg-action-support py-6 text-body-sm font-bold uppercase tracking-[0.14em] text-white hover:bg-action-support-hover"
                   disabled={hasInvalidLines}
                 >
                   <Link
@@ -305,8 +304,8 @@ export default function Cart() {
                     {t("checkout")}
                   </Link>
                 </Button>
-                <div className="mt-5 flex items-center justify-center gap-2 text-sm text-brand-strong">
-                  <CheckCircle className="text-[18px] text-indicator-trust" />
+                <div className="mt-5 flex items-center justify-center gap-2 text-body-sm text-brand-strong">
+                  <CheckCircle className="text-body-lg text-indicator-trust" />
                   {t("free_shipping_notice")}
                 </div>
               </CardContent>

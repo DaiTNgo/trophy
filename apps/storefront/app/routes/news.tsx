@@ -1,9 +1,6 @@
 import { Link, useSearchParams } from "react-router";
 import { Clock, ChevronLeft, ChevronRight } from "lucide-react";
-import {
-  fetchStorefrontArticles,
-  fetchStorefrontArticleCategories,
-} from "../lib/api";
+import { fetchStorefrontArticles, fetchStorefrontArticleCategories } from "../lib/api";
 import { getLocale } from "../i18n.server";
 import { withStorefrontLoaderLog } from "../lib/observability";
 import { getBackendServiceFetch } from "../lib/backend-fetch.server";
@@ -20,13 +17,14 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     const q = url.searchParams.get("q") || undefined;
 
     const [articlesData, categories] = await Promise.all([
-      fetchStorefrontArticles({ page: currentPage, limit: 12, category, q, locale }, backendFetch).catch(
-        () => ({ items: [], page: 1, limit: 12, total: 0 }),
-      ),
+      fetchStorefrontArticles(
+        { page: currentPage, limit: 12, category, q, locale },
+        backendFetch,
+      ).catch(() => ({ items: [], page: 1, limit: 12, total: 0 })),
       fetchStorefrontArticleCategories(locale, backendFetch).catch(() => []),
     ]);
 
-    const featuredArticle = currentPage === 1 ? articlesData.items[0] ?? null : null;
+    const featuredArticle = currentPage === 1 ? (articlesData.items[0] ?? null) : null;
     const restArticles = featuredArticle ? articlesData.items.slice(1) : articlesData.items;
 
     return {
@@ -46,7 +44,11 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 export function meta() {
   return [
     { title: "Tin tức & Bài viết | TROPHY PRESTIGE" },
-    { name: "description", content: "Cập nhật tin tức mới nhất, bài viết chuyên sâu về cúp, bảng vinh danh, huy chương và quà tặng Trophy Prestige." },
+    {
+      name: "description",
+      content:
+        "Cập nhật tin tức mới nhất, bài viết chuyên sâu về cúp, bảng vinh danh, huy chương và quà tặng Trophy Prestige.",
+    },
   ];
 }
 
@@ -96,7 +98,7 @@ function ArticleCard({
 
       <div className="flex flex-1 flex-col gap-3 p-5">
         {article.featured && (
-          <span className="inline-block w-fit rounded-full bg-brand-support/10 px-3 py-0.5 text-xs font-medium uppercase tracking-wide text-brand-support">
+          <span className="inline-block w-fit rounded-full bg-brand-support/10 px-3 py-0.5 text-label-md font-medium uppercase tracking-wide text-brand-support">
             {locale === "en" ? "Featured" : "Nổi bật"}
           </span>
         )}
@@ -105,7 +107,7 @@ function ArticleCard({
             {article.categories.slice(0, 2).map((cat) => (
               <span
                 key={cat.id}
-                className="inline-block rounded-full bg-gray-100 px-3 py-0.5 text-xs font-medium text-gray-600"
+                className="inline-block rounded-full bg-gray-100 px-3 py-0.5 text-label-md font-medium text-text-muted"
               >
                 {cat.name}
               </span>
@@ -113,21 +115,23 @@ function ArticleCard({
           </div>
         )}
 
-        <h3 className="text-lg font-semibold leading-snug text-gray-900 transition-colors group-hover:text-brand-support">
+        <h3 className="text-body-lg font-semibold leading-snug text-text-base transition-colors group-hover:text-brand-support">
           {article.title}
         </h3>
 
         {article.excerpt && (
-          <p className="line-clamp-2 text-sm leading-relaxed text-gray-500">
+          <p className="line-clamp-2 text-body-sm leading-relaxed text-text-muted">
             {article.excerpt}
           </p>
         )}
 
-        <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-1 pt-2 text-xs text-gray-400">
+        <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-1 pt-2 text-label-md text-text-muted">
           {article.authorName && (
-            <span className="font-medium text-gray-600">{article.authorName}</span>
+            <span className="font-medium text-text-muted">{article.authorName}</span>
           )}
-          {publishedDate && <time dateTime={new Date(article.publishedAt!).toISOString()}>{publishedDate}</time>}
+          {publishedDate && (
+            <time dateTime={new Date(article.publishedAt!).toISOString()}>{publishedDate}</time>
+          )}
           <span className="flex items-center gap-1">
             <Clock className="h-3 w-3" />
             {article.readingTimeMinutes} {locale === "en" ? "min read" : "phút đọc"}
@@ -139,15 +143,8 @@ function ArticleCard({
 }
 
 export default function NewsPage({ loaderData }: Route.ComponentProps) {
-  const {
-    articles,
-    featuredArticle,
-    categories,
-    currentPage,
-    totalPages,
-    activeCategory,
-    locale,
-  } = loaderData;
+  const { articles, featuredArticle, categories, currentPage, totalPages, activeCategory, locale } =
+    loaderData;
 
   const [, setSearchParams] = useSearchParams();
 
@@ -173,16 +170,15 @@ export default function NewsPage({ loaderData }: Route.ComponentProps) {
   return (
     <div className="bg-gray-50/50">
       <Container className="py-10">
-
         {/* Category filters */}
         {categories.length > 0 && (
           <div className="mb-8 flex flex-wrap items-center gap-2">
             <button
               onClick={() => handleCategoryFilter("")}
-              className={`rounded-full border px-4 py-1.5 text-sm font-medium transition-colors ${
+              className={`rounded-full border px-4 py-1.5 text-body-sm font-medium transition-colors ${
                 !activeCategory
                   ? "border-gray-900 bg-gray-900 text-white"
-                  : "border-gray-200 bg-white text-gray-600 hover:border-gray-300"
+                  : "border-gray-200 bg-white text-text-muted hover:border-gray-300"
               }`}
             >
               {locale === "en" ? "All" : "Tất cả"}
@@ -191,10 +187,10 @@ export default function NewsPage({ loaderData }: Route.ComponentProps) {
               <button
                 key={cat.slug}
                 onClick={() => handleCategoryFilter(cat.slug)}
-                className={`rounded-full border px-4 py-1.5 text-sm font-medium transition-colors ${
+                className={`rounded-full border px-4 py-1.5 text-body-sm font-medium transition-colors ${
                   activeCategory === cat.slug
                     ? "border-gray-900 bg-gray-900 text-white"
-                    : "border-gray-200 bg-white text-gray-600 hover:border-gray-300"
+                    : "border-gray-200 bg-white text-text-muted hover:border-gray-300"
                 }`}
               >
                 {cat.name}
@@ -217,26 +213,31 @@ export default function NewsPage({ loaderData }: Route.ComponentProps) {
               />
             </div>
             <div className="flex flex-col gap-4 p-8 lg:p-10">
-              <span className="inline-block w-fit rounded-full bg-brand-support/10 px-3 py-1 text-xs font-medium uppercase tracking-wider text-brand-support">
+              <span className="inline-block w-fit rounded-full bg-brand-support/10 px-3 py-1 text-label-md font-medium uppercase tracking-wider text-brand-support">
                 {locale === "en" ? "Latest" : "Mới nhất"}
               </span>
-              <h2 className="font-heading text-3xl uppercase leading-tight tracking-wide text-gray-900 lg:text-4xl">
+              <h2 className="font-heading text-headline-md uppercase leading-tight tracking-wide text-text-base lg:text-headline-md">
                 {featuredArticle.title}
               </h2>
               {featuredArticle.excerpt && (
-                <p className="line-clamp-3 leading-relaxed text-gray-500">{featuredArticle.excerpt}</p>
+                <p className="line-clamp-3 leading-relaxed text-text-muted">
+                  {featuredArticle.excerpt}
+                </p>
               )}
-              <div className="mt-auto flex items-center gap-4 text-xs text-gray-400">
+              <div className="mt-auto flex items-center gap-4 text-label-md text-text-muted">
                 {featuredArticle.authorName && (
-                  <span className="font-medium text-gray-600">{featuredArticle.authorName}</span>
+                  <span className="font-medium text-text-muted">{featuredArticle.authorName}</span>
                 )}
                 {featuredArticle.publishedAt && (
                   <time dateTime={new Date(featuredArticle.publishedAt).toISOString()}>
-                    {new Date(featuredArticle.publishedAt).toLocaleDateString(locale === "en" ? "en-US" : "vi-VN", {
-                      year: "numeric",
-                      month: "long",
-                      day: "numeric",
-                    })}
+                    {new Date(featuredArticle.publishedAt).toLocaleDateString(
+                      locale === "en" ? "en-US" : "vi-VN",
+                      {
+                        year: "numeric",
+                        month: "long",
+                        day: "numeric",
+                      },
+                    )}
                   </time>
                 )}
                 <span className="flex items-center gap-1">
@@ -251,10 +252,10 @@ export default function NewsPage({ loaderData }: Route.ComponentProps) {
         {/* Articles grid */}
         {!featuredArticle && articles.length === 0 ? (
           <div className="py-20 text-center">
-            <h2 className="text-xl font-semibold text-gray-900">
+            <h2 className="text-title-md font-semibold text-text-base">
               {locale === "en" ? "No articles yet" : "Chưa có bài viết"}
             </h2>
-            <p className="mt-2 text-gray-500">
+            <p className="mt-2 text-text-muted">
               {locale === "en"
                 ? "Check back soon for the latest news and updates."
                 : "Hãy quay lại sau để xem tin tức mới nhất."}
@@ -274,7 +275,7 @@ export default function NewsPage({ loaderData }: Route.ComponentProps) {
                 <button
                   onClick={() => handlePageChange(currentPage - 1)}
                   disabled={currentPage <= 1}
-                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-600 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-gray-200 bg-white text-text-muted transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
@@ -292,17 +293,17 @@ export default function NewsPage({ loaderData }: Route.ComponentProps) {
                   }, [])
                   .map((p, idx) =>
                     p === "..." ? (
-                      <span key={`ellipsis-${idx}`} className="px-2 text-gray-400">
+                      <span key={`ellipsis-${idx}`} className="px-2 text-text-muted">
                         ...
                       </span>
                     ) : (
                       <button
                         key={p}
                         onClick={() => handlePageChange(p as number)}
-                        className={`flex h-9 w-9 items-center justify-center rounded-lg text-sm font-medium transition-colors ${
+                        className={`flex h-9 w-9 items-center justify-center rounded-lg text-body-sm font-medium transition-colors ${
                           currentPage === p
                             ? "border border-gray-900 bg-gray-900 text-white"
-                            : "border border-gray-200 bg-white text-gray-600 hover:bg-gray-50"
+                            : "border border-gray-200 bg-white text-text-muted hover:bg-gray-50"
                         }`}
                       >
                         {p}
@@ -313,7 +314,7 @@ export default function NewsPage({ loaderData }: Route.ComponentProps) {
                 <button
                   onClick={() => handlePageChange(currentPage + 1)}
                   disabled={currentPage >= totalPages}
-                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-600 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-gray-200 bg-white text-text-muted transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>

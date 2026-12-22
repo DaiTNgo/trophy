@@ -1,10 +1,12 @@
 import * as React from "react";
 
 import { cn } from "../../lib/utils";
-import { MinusIcon, PlusIcon } from 'lucide-react'
+import { MinusIcon, PlusIcon } from "lucide-react";
 
-export interface QuantityInputProps
-  extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "type" | "value" | "defaultValue"> {
+export interface QuantityInputProps extends Omit<
+  React.InputHTMLAttributes<HTMLInputElement>,
+  "type" | "value" | "defaultValue"
+> {
   value: number;
   onValueChange?: (value: number) => void;
   min?: number;
@@ -123,7 +125,7 @@ const QuantityInput = React.forwardRef<HTMLInputElement, QuantityInputProps>(
           disabled={disabled}
           ref={ref}
           className={cn(
-            "quantity__input h-full w-12 border-0 bg-transparent text-center text-sm font-semibold",
+            "quantity__input h-full w-12 border-0 bg-transparent text-center text-body-sm font-semibold",
             "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none",
             className,
           )}

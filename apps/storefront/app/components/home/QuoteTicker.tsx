@@ -7,7 +7,9 @@ export function QuoteTicker() {
   const items = quotes.flatMap((q, i) => {
     const elements: React.ReactNode[] = [<span key={`q-${i}`}>{q}</span>];
     elements.push(
-      <span key={`s-${i}`} className="text-on-surface-variant/40">✦</span>,
+      <span key={`s-${i}`} className="text-brand-accent">
+        ✦
+      </span>,
     );
     return elements;
   });
@@ -15,7 +17,7 @@ export function QuoteTicker() {
   return (
     <div className="w-full overflow-hidden bg-surface py-3 mt-8">
       <div className="marquee-wrapper">
-        <div className="marquee-track flex items-center gap-16 whitespace-nowrap text-[18px] font-bold uppercase tracking-[0.15em] text-on-surface-variant">
+        <div className="marquee-track flex items-center gap-16 whitespace-nowrap text-body-lg font-bold uppercase tracking-[0.15em] text-text-strong">
           {items}
           {items}
         </div>

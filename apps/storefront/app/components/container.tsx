@@ -1,7 +1,6 @@
 import { cn } from "@/lib/utils";
 import type { HTMLAttributes, ReactNode } from "react";
 
-
 type ContainerProps = {
   children: ReactNode;
   className?: string;
@@ -9,7 +8,13 @@ type ContainerProps = {
 
 export function Container({ children, className, ...props }: ContainerProps) {
   return (
-    <div className={cn("container mx-auto w-full px-4 sm:px-6", className)} {...props}>
+    <div
+      className={cn(
+        "mx-auto w-full max-w-container-max px-margin-mobile md:px-margin-desktop",
+        className,
+      )}
+      {...props}
+    >
       {children}
     </div>
   );

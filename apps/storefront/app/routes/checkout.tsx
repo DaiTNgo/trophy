@@ -29,10 +29,7 @@ import { Button } from "../components/ui/button";
 import { Container } from "../components/container";
 import { CheckoutForm } from "../components/checkout/CheckoutForm";
 import { PaymentInstructions } from "../components/checkout/PaymentInstructions";
-import type {
-  CheckoutItem,
-  CheckoutLocale,
-} from "../components/checkout/OrderSummary";
+import type { CheckoutItem, CheckoutLocale } from "../components/checkout/OrderSummary";
 
 export async function loader({ context }: Route.LoaderArgs) {
   return { locale: getLocale(context) };
@@ -41,10 +38,16 @@ export async function loader({ context }: Route.LoaderArgs) {
 export function meta({ loaderData }: Route.MetaArgs) {
   const isEn = loaderData?.locale === "en";
   return [
-    { title: isEn ? "Checkout | Phùng Thị - Crafting Glory" : "Thanh Toán | Phùng Thị - Chế Tác Vinh Quang" },
+    {
+      title: isEn
+        ? "Checkout | Phùng Thị - Crafting Glory"
+        : "Thanh Toán | Phùng Thị - Chế Tác Vinh Quang",
+    },
     {
       name: "description",
-      content: isEn ? "Check out your order at Phùng Thị" : "Thanh toán đơn hàng của bạn tại Phùng Thị",
+      content: isEn
+        ? "Check out your order at Phùng Thị"
+        : "Thanh toán đơn hàng của bạn tại Phùng Thị",
     },
   ];
 }
@@ -81,8 +84,7 @@ function buildCheckoutItems(
         getLocalized(resolvedLine?.product?.title, locale) ||
         getLocalized(line.display.productTitle, locale),
       variantTitle:
-        getLocalized(resolvedLine?.product?.variantTitle, locale) ||
-        line.display.variantTitle,
+        getLocalized(resolvedLine?.product?.variantTitle, locale) || line.display.variantTitle,
       thumbnail: resolvedLine?.product?.thumbnail ?? line.display.thumbnail,
       customization: resolvedLine?.product?.customization ?? null,
     };
@@ -97,11 +99,7 @@ function CheckoutHeader({ showCartLink = true }: { showCartLink?: boolean }) {
         <div className="flex-1" />
         <div className="flex flex-1 justify-center">
           <Link to="/">
-            <img
-              alt={t("header.logo_alt")}
-              className="h-20 object-contain"
-              src="/logo.png"
-            />
+            <img alt={t("header.logo_alt")} className="h-20 object-contain" src="/logo.png" />
           </Link>
         </div>
         <div className="flex flex-1 justify-end">
@@ -129,12 +127,10 @@ function EmptyCheckoutState() {
       <main className="flex-grow py-12">
         <Container>
           <div className="rounded-2xl border border-[#DEDEDE] bg-white px-8 py-16 text-center">
-            <h1 className="font-heading text-[34px] uppercase leading-none tracking-[0.03em] text-brand-strong">
+            <h1 className="font-heading text-headline-md uppercase leading-none tracking-[0.03em] text-brand-strong">
               {t("empty.title")}
             </h1>
-            <p className="mt-3 text-on-surface-variant">
-              {t("empty.description")}
-            </p>
+            <p className="mt-3 text-on-surface-variant">{t("empty.description")}</p>
             <Button
               asChild
               className="mt-6 rounded-full bg-action-support px-6 py-6 font-semibold uppercase tracking-[0.12em] hover:bg-action-support-hover"
@@ -163,9 +159,12 @@ export default function Checkout() {
   const idempotencyKeyRef = useRef<string>(crypto.randomUUID());
   const [error, setError] = useState("");
   const [vatChecked, setVatChecked] = useState(false);
-  const [vatErrors, setVatErrors] = useState<Partial<Record<"name" | "taxId" | "email" | "address", string>>>({});
+  const [vatErrors, setVatErrors] = useState<
+    Partial<Record<"name" | "taxId" | "email" | "address", string>>
+  >({});
   const [showMobileSummary, setShowMobileSummary] = useState(false);
-  const [paymentInstructions, setPaymentInstructions] = useState<StorefrontPaymentInstructionsResponse | null>(null);
+  const [paymentInstructions, setPaymentInstructions] =
+    useState<StorefrontPaymentInstructionsResponse | null>(null);
   const [paymentInstructionsLoading, setPaymentInstructionsLoading] = useState(false);
   const [paymentInstructionsRetrying, setPaymentInstructionsRetrying] = useState(false);
   const [paymentInstructionsError, setPaymentInstructionsError] = useState("");
@@ -216,7 +215,10 @@ export default function Checkout() {
     if (!paymentOrderNumber || !paymentAccessToken) return;
     let cancelled = false;
     setPaymentInstructionsLoading(true);
-    fetchStorefrontPaymentInstructions({ orderNumber: paymentOrderNumber, accessToken: paymentAccessToken })
+    fetchStorefrontPaymentInstructions({
+      orderNumber: paymentOrderNumber,
+      accessToken: paymentAccessToken,
+    })
       .then((response) => {
         if (!cancelled) {
           setPaymentInstructions(response);
@@ -225,7 +227,9 @@ export default function Checkout() {
       })
       .catch((reason) => {
         if (!cancelled) {
-          setPaymentInstructionsError(reason instanceof Error ? reason.message : t("errors.payment_instructions"));
+          setPaymentInstructionsError(
+            reason instanceof Error ? reason.message : t("errors.payment_instructions"),
+          );
         }
       })
       .finally(() => {
@@ -241,11 +245,16 @@ export default function Checkout() {
     setPaymentInstructionsRetrying(true);
     try {
       setPaymentInstructions(
-        await retryStorefrontPaymentInstructions({ orderNumber: paymentOrderNumber, accessToken: paymentAccessToken }),
+        await retryStorefrontPaymentInstructions({
+          orderNumber: paymentOrderNumber,
+          accessToken: paymentAccessToken,
+        }),
       );
       setPaymentInstructionsError("");
     } catch (reason) {
-      setPaymentInstructionsError(reason instanceof Error ? reason.message : t("errors.payment_instructions"));
+      setPaymentInstructionsError(
+        reason instanceof Error ? reason.message : t("errors.payment_instructions"),
+      );
     } finally {
       setPaymentInstructionsRetrying(false);
     }
@@ -272,11 +281,7 @@ export default function Checkout() {
       })
       .catch((reason) => {
         if (!cancelled)
-          setError(
-            reason instanceof Error
-              ? reason.message
-              : t("errors.cart_reload"),
-          );
+          setError(reason instanceof Error ? reason.message : t("errors.cart_reload"));
       });
     return () => {
       cancelled = true;
@@ -297,11 +302,14 @@ export default function Checkout() {
     : null;
   const hasInvalidLines = checkoutItems.some((item) => !item.valid);
   // A cart line that lost its reference price needs a quote request regardless of the address.
-  const contactRequired: ContactRequiredReason | null = resolved.some((line) => line.reason === "contact_price")
+  const contactRequired: ContactRequiredReason | null = resolved.some(
+    (line) => line.reason === "contact_price",
+  )
     ? "variant_unpurchasable"
     : quote?.status === "contact_required" && quote.reason
       ? quote.reason
-      : quoteState.error?.code === "variant_unpurchasable" || quoteState.error?.code === "pricing_unavailable"
+      : quoteState.error?.code === "variant_unpurchasable" ||
+          quoteState.error?.code === "pricing_unavailable"
         ? quoteState.error.code
         : null;
   const quoteErrorMessage =
@@ -310,7 +318,8 @@ export default function Checkout() {
         ? t("errors.product_unavailable")
         : quoteState.error.message || t("errors.quote_failed")
       : "";
-  const pricingRevealed = !contactRequired && quote?.status === "ok" && quoteState.status !== "error";
+  const pricingRevealed =
+    !contactRequired && quote?.status === "ok" && quoteState.status !== "error";
   const pricingStatus: "idle" | "loading" | "error" =
     quoteState.status === "error" && quoteState.error?.code !== "ward_unknown"
       ? "error"
@@ -321,7 +330,10 @@ export default function Checkout() {
     const message = [
       t("contact.message_intro"),
       ...checkoutItems.map((item) => {
-        const variant = item.variantTitle && item.variantTitle !== "Default Title" ? ` (${item.variantTitle})` : "";
+        const variant =
+          item.variantTitle && item.variantTitle !== "Default Title"
+            ? ` (${item.variantTitle})`
+            : "";
         const sku = item.line.display.sku ? ` [${item.line.display.sku}]` : "";
         return `- ${item.title}${variant}${sku} × ${item.line.quantity}`;
       }),
@@ -357,35 +369,35 @@ export default function Checkout() {
     try {
       const response = await createStorefrontOrder(
         {
-        locale,
-        customer: {
-          name: getFormString(formData, "customer.name"),
-          phone: getFormString(formData, "customer.phone"),
-          email: getFormString(formData, "customer.email") || undefined,
-        },
-        shipping: {
-          primaryAddress: {
-            line1,
-            wardCode: address.wardCode,
+          locale,
+          customer: {
+            name: getFormString(formData, "customer.name"),
+            phone: getFormString(formData, "customer.phone"),
+            email: getFormString(formData, "customer.email") || undefined,
           },
-          shipToDifferentAddress: false,
-        },
-        daysOptionKey: selection.daysOptionKey,
-        expectedTotalAmount: selection.totalAmount,
-        payment: {
-          method: "bank_transfer",
-        },
-        notes: getFormString(formData, "notes") || undefined,
-        vatRequested: vatChecked,
-        vat,
-        items: lines.map((line) => ({
-          productId: line.productId,
-          variantId: line.variantId,
-          quantity: line.quantity,
-          customization: line.customizationValues
-            ? { values: line.customizationValues }
-            : undefined,
-        })),
+          shipping: {
+            primaryAddress: {
+              line1,
+              wardCode: address.wardCode,
+            },
+            shipToDifferentAddress: false,
+          },
+          daysOptionKey: selection.daysOptionKey,
+          expectedTotalAmount: selection.totalAmount,
+          payment: {
+            method: "bank_transfer",
+          },
+          notes: getFormString(formData, "notes") || undefined,
+          vatRequested: vatChecked,
+          vat,
+          items: lines.map((line) => ({
+            productId: line.productId,
+            variantId: line.variantId,
+            quantity: line.quantity,
+            customization: line.customizationValues
+              ? { values: line.customizationValues }
+              : undefined,
+          })),
         },
         idempotencyKeyRef.current,
       );
@@ -396,7 +408,11 @@ export default function Checkout() {
       });
       navigate(`/checkout?${paymentSearch}`, { replace: true });
     } catch (reason) {
-      if (reason instanceof StorefrontOrderError && reason.code === "quote_changed" && reason.quote) {
+      if (
+        reason instanceof StorefrontOrderError &&
+        reason.code === "quote_changed" &&
+        reason.quote
+      ) {
         // Pricing config changed between quote and submit: show the new total and let the shopper confirm.
         quoteState.setQuote(reason.quote);
         setError(t("errors.quote_changed"));
@@ -409,7 +425,9 @@ export default function Checkout() {
       }
       if (
         reason instanceof StorefrontOrderError &&
-        (reason.code === "days_option_unavailable" || reason.code === "region_not_served" || reason.code === "quantity_exceeds_limit")
+        (reason.code === "days_option_unavailable" ||
+          reason.code === "region_not_served" ||
+          reason.code === "quantity_exceeds_limit")
       ) {
         quoteState.reload();
         setError(reason.message);
@@ -422,9 +440,7 @@ export default function Checkout() {
         if (input instanceof HTMLInputElement) input.focus();
         return;
       }
-      setError(
-        reason instanceof Error ? reason.message : t("errors.create_order"),
-      );
+      setError(reason instanceof Error ? reason.message : t("errors.create_order"));
     } finally {
       setSubmitting(false);
     }
@@ -448,7 +464,9 @@ export default function Checkout() {
     return (
       <div className="flex min-h-screen flex-col bg-white text-on-background">
         <CheckoutHeader showCartLink={false} />
-        <main className="flex-grow py-12"><Container>{paymentInstructionsError || t("payment.loading")}</Container></main>
+        <main className="flex-grow py-12">
+          <Container>{paymentInstructionsError || t("payment.loading")}</Container>
+        </main>
       </div>
     );
   }
@@ -485,9 +503,7 @@ export default function Checkout() {
           onRetryQuote={quoteState.reload}
           locale={locale}
           showMobileSummary={showMobileSummary}
-          onToggleMobileSummary={() =>
-            setShowMobileSummary((current) => !current)
-          }
+          onToggleMobileSummary={() => setShowMobileSummary((current) => !current)}
           paymentMethod="bank_transfer"
           onPaymentMethodChange={() => {}}
           vatChecked={vatChecked}

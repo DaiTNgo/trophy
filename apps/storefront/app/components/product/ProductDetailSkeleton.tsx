@@ -6,14 +6,11 @@ export function ProductDetailSkeleton() {
     <div
       aria-busy="true"
       aria-label="Loading product details"
-      className="bg-white font-body-md text-on-surface"
+      className="bg-white text-on-surface"
       data-testid="product-detail-skeleton"
     >
       {/* Breadcrumb Skeleton matching ProductBreadcrumbs */}
-      <nav
-        aria-hidden="true"
-        className="border-y border-border-subtle bg-surface-subtle/80"
-      >
+      <nav aria-hidden="true" className="border-y border-border-subtle bg-surface-subtle/80">
         <Container className="flex min-h-13 items-center justify-center py-3">
           <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
             <div className="h-3.5 w-16 rounded bg-white animate-pulse" />

@@ -37,18 +37,12 @@ export function Navbar({
   const { isSticky, slideIn } = useNavbarScroll();
 
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [activeDropdown, setActiveDropdown] = useState<
-    "products" | "themes" | null
-  >(null);
+  const [activeDropdown, setActiveDropdown] = useState<"products" | "themes" | null>(null);
 
-  const dropdownRef = useClickOutside<HTMLDivElement>(() =>
-    setActiveDropdown(null),
-    {
-      isInside: (target) =>
-        target instanceof Element &&
-        !!target.closest("[data-nav-dropdown-trigger]"),
-    },
-  );
+  const dropdownRef = useClickOutside<HTMLDivElement>(() => setActiveDropdown(null), {
+    isInside: (target) =>
+      target instanceof Element && !!target.closest("[data-nav-dropdown-trigger]"),
+  });
 
   const productMenuItems = categories.map((cat) => ({
     title: getLocalized(cat.name, locale),
@@ -62,9 +56,7 @@ export function Navbar({
     href: `/collections/${encodeURIComponent(col.handle)}`,
   }));
 
-  const spacerClassName = disableStickyOnMobile
-    ? "hidden lg:block h-20"
-    : "h-20";
+  const spacerClassName = disableStickyOnMobile ? "hidden lg:block h-20" : "h-20";
   const navbarContainerClassName = disableStickyOnMobile
     ? [
         "left-0 right-0 z-50 shadow-sm transition-all duration-500 ease-in-out",
@@ -107,36 +99,26 @@ export function Navbar({
                 to="/"
                 className="shrink-0 lg:mr-4 absolute left-1/2 -translate-x-1/2 lg:relative lg:left-0 lg:translate-x-0"
               >
-                <img
-                  alt="PHÙNG THỊ"
-                  className="h-20 w-auto object-contain"
-                  src="/logo.png"
-                />
+                <img alt="PHÙNG THỊ" className="h-20 w-auto object-contain" src="/logo.png" />
               </Link>
 
-              <div className="hidden h-full shrink-0 items-center gap-2 text-[13px] font-bold tracking-wide text-brand-strong lg:flex">
+              <div className="hidden h-full shrink-0 items-center gap-2 text-label-lg font-bold tracking-wide text-brand-strong lg:flex">
                 <div className="h-[40px] flex items-center relative">
                   <button
                     data-nav-dropdown-trigger="products"
                     onClick={() =>
-                      setActiveDropdown(
-                        activeDropdown === "products" ? null : "products",
-                      )
+                      setActiveDropdown(activeDropdown === "products" ? null : "products")
                     }
                     className={`relative z-[51] flex h-full items-center gap-1 px-4 uppercase transition-colors hover:text-brand-support ${
-                      activeDropdown === "products"
-                        ? "text-brand-support"
-                        : ""
+                      activeDropdown === "products" ? "text-brand-support" : ""
                     }`}
                     style={{
-                      marginBottom:
-                        activeDropdown === "products" ? "-1px" : "0",
-                      borderBottomColor:
-                        activeDropdown === "products" ? "white" : "transparent",
+                      marginBottom: activeDropdown === "products" ? "-1px" : "0",
+                      borderBottomColor: activeDropdown === "products" ? "white" : "transparent",
                     }}
                   >
                     <ChevronDown
-                      className={`text-[20px] transition-transform duration-300 ${activeDropdown === "products" ? "rotate-180" : ""}`}
+                      className={`text-title-md transition-transform duration-300 ${activeDropdown === "products" ? "rotate-180" : ""}`}
                     />
                     {t("navbar_products")}
                   </button>
@@ -147,26 +129,21 @@ export function Navbar({
                     <button
                       data-nav-dropdown-trigger="themes"
                       onClick={() =>
-                        setActiveDropdown(
-                          activeDropdown === "themes" ? null : "themes",
-                        )
+                        setActiveDropdown(activeDropdown === "themes" ? null : "themes")
                       }
                       className={`relative z-[51] flex h-full items-center gap-1 px-4 uppercase transition-colors hover:text-brand-support ${activeDropdown === "themes" ? "text-brand-support" : ""}`}
                       style={{
-                        marginBottom:
-                          activeDropdown === "themes" ? "-1px" : "0",
-                        borderBottomColor:
-                          activeDropdown === "themes" ? "white" : "transparent",
+                        marginBottom: activeDropdown === "themes" ? "-1px" : "0",
+                        borderBottomColor: activeDropdown === "themes" ? "white" : "transparent",
                       }}
                     >
                       <ChevronDown
-                        className={`text-[20px] transition-transform duration-300 ${activeDropdown === "themes" ? "rotate-180" : ""}`}
+                        className={`text-title-md transition-transform duration-300 ${activeDropdown === "themes" ? "rotate-180" : ""}`}
                       />
                       {t("navbar_themes")}
                     </button>
-                </div>
-              )}
-
+                  </div>
+                )}
               </div>
 
               <DesktopSearch />
@@ -182,7 +159,7 @@ export function Navbar({
                 >
                   <ShoppingCart className="h-6 w-6 stroke-[2.25]" />
                   {itemCount > 0 ? (
-                    <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-white bg-action-commerce px-1 text-[10px] font-bold leading-none text-white">
+                    <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-white bg-action-commerce px-1 text-label-sm font-bold leading-none text-white">
                       {itemCount}
                     </span>
                   ) : null}
@@ -196,11 +173,7 @@ export function Navbar({
                 className="absolute left-0 right-0 top-full z-50 animate-in border-t border-gray-100 bg-white shadow-xl fade-in slide-in-from-top-2"
               >
                 <MegaMenuGrid
-                  items={
-                    activeDropdown === "products"
-                      ? productMenuItems
-                      : themeMenuItems
-                  }
+                  items={activeDropdown === "products" ? productMenuItems : themeMenuItems}
                   onNavigate={() => setActiveDropdown(null)}
                 />
               </div>

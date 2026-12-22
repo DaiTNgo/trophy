@@ -1,8 +1,4 @@
-import {
-  Mail,
-  MapPin,
-  Phone
-} from "lucide-react";
+import { Mail, MapPin, Phone } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import Container from "../container";
@@ -16,10 +12,10 @@ export function Footer() {
         <div className="mx-auto max-w-container-max">
           <div className="mb-16 grid grid-cols-1 gap-12 sm:grid-cols-2 lg:grid-cols-4">
             <div>
-              <h4 className="mb-8 font-heading text-[26px] uppercase leading-none tracking-[0.03em] text-white">
+              <h4 className="mb-8 font-heading text-headline-sm uppercase leading-none tracking-[0.03em] text-white">
                 {t("footer_quick_links")}
               </h4>
-              <ul className="space-y-4 font-body-md text-body-md text-white/72">
+              <ul className="space-y-4 text-body-md text-white/72">
                 <li>
                   <Link className="transition-colors hover:text-brand-accent" to="/about">
                     {t("footer_about")}
@@ -39,10 +35,10 @@ export function Footer() {
             </div>
 
             <div>
-              <h4 className="mb-8 font-heading text-[26px] uppercase leading-none tracking-[0.03em] text-white">
+              <h4 className="mb-8 font-heading text-headline-sm uppercase leading-none tracking-[0.03em] text-white">
                 {t("footer_customer_support")}
               </h4>
-              <ul className="space-y-4 font-body-md text-body-md text-white/72">
+              <ul className="space-y-4 text-body-md text-white/72">
                 <li>
                   <Link className="transition-colors hover:text-brand-accent" to="/contact">
                     {t("footer_support_contact")}
@@ -57,19 +53,19 @@ export function Footer() {
             </div>
 
             <div>
-              <h4 className="mb-8 flex items-center gap-2 font-heading text-[26px] uppercase leading-none tracking-[0.03em] text-white">
+              <h4 className="mb-8 flex items-center gap-2 font-heading text-headline-sm uppercase leading-none tracking-[0.03em] text-white">
                 {t("footer_workshops")}
               </h4>
-              <div className="space-y-6 font-body-md text-body-md text-white/72">
+              <div className="space-y-6 text-body-md text-white/72">
                 <div>
-                  <p className="mb-1 flex items-center gap-1.5 font-label-sm text-white">
+                  <p className="mb-1 flex items-center gap-1.5 text-white">
                     <MapPin className="size-4" />
                     {t("footer_region_north")}
                   </p>
                   <p className="ml-6">{t("footer_address_north")}</p>
                 </div>
                 <div>
-                  <p className="mb-1 flex items-center gap-1.5 font-label-sm text-white">
+                  <p className="mb-1 flex items-center gap-1.5 text-white">
                     <MapPin className="size-4" />
                     {t("footer_region_south")}
                   </p>
@@ -79,33 +75,23 @@ export function Footer() {
             </div>
 
             <div>
-              <h4 className="mb-8 flex items-center gap-2 font-heading text-[26px] uppercase leading-none tracking-[0.03em] text-white">
+              <h4 className="mb-8 flex items-center gap-2 font-heading text-headline-sm uppercase leading-none tracking-[0.03em] text-white">
                 {t("footer_contact_info")}
               </h4>
-              <div className="space-y-3 font-body-md text-body-md text-white/72">
-                <p className="flex items-center gap-1.5 font-label-sm text-white">
-                  {t("footer_company_name")}
-                </p>
-                <p className="flex items-center gap-1.5 italic">
-                  {t("footer_tax_code")}
-                </p>
+              <div className="space-y-3 text-body-md text-white/72">
+                <p className="flex items-center gap-1.5 text-white">{t("footer_company_name")}</p>
+                <p className="flex items-center gap-1.5 italic">{t("footer_tax_code")}</p>
                 <p className="flex items-center gap-1.5">
                   <Phone className="size-4 shrink-0" />
                   {t("footer_hotline")}
-                  <a
-                    href="tel:0816999296"
-                    className="transition-colors hover:text-brand-accent"
-                  >
+                  <a href="tel:0816999296" className="transition-colors hover:text-brand-accent">
                     0816 999 296
                   </a>
                 </p>
                 <p className="flex items-center gap-1.5">
                   <Phone className="size-4 shrink-0" />
                   {t("footer_hotline2")}
-                  <a
-                    href="tel:0966100050"
-                    className="transition-colors hover:text-brand-accent"
-                  >
+                  <a href="tel:0966100050" className="transition-colors hover:text-brand-accent">
                     0966 100 050
                   </a>
                 </p>
@@ -124,10 +110,8 @@ export function Footer() {
           </div>
 
           <div className="flex flex-col items-center justify-between gap-4 border-t border-white/12 pt-8 md:flex-row">
-            <p className="font-body-md text-body-md text-white/60">
-              {t("footer_copyright")}
-            </p>
-            <div className="flex gap-8 font-label-md text-label-md uppercase tracking-widest text-white/60">
+            <p className="text-body-md text-white/60">{t("footer_copyright")}</p>
+            <div className="flex gap-8 text-label-md uppercase tracking-widest text-white/60">
               <a className="transition-colors hover:text-brand-accent" href="#">
                 {t("footer_privacy")}
               </a>

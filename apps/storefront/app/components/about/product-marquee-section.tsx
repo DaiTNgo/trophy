@@ -40,23 +40,19 @@ import { useTranslation } from "react-i18next";
 export function ProductMarqueeSection() {
   const { t } = useTranslation("about");
   return (
-    <section
-      className="relative overflow-hidden bg-white"
-      aria-label={t("products_label")}
-    >
+    <section className="relative overflow-hidden bg-white" aria-label={t("products_label")}>
       <div
         className="bg-surface-dark px-margin-mobile py-20 md:px-margin-desktop"
         style={{
-          clipPath:
-            "polygon(0 0, 100% 0, 100% calc(100% - tan(2deg) * 100vw), 0 100%)",
+          clipPath: "polygon(0 0, 100% 0, 100% calc(100% - tan(2deg) * 100vw), 0 100%)",
         }}
       >
         <div className="mx-auto max-w-container-max text-center">
-          <h2 className="mb-4 font-heading text-[36px] uppercase leading-10 text-white md:text-[44px]">
+          <h2 className="mb-4 font-heading text-headline-md uppercase leading-10 text-white md:text-headline-lg">
             {t("hero_title")}
           </h2>
           <div className="mx-auto mb-6 h-[3px] w-16 bg-brand-accent" />
-          <p className="mx-auto max-w-2xl font-body-lg text-body-lg leading-relaxed text-white/80">
+          <p className="mx-auto max-w-2xl text-body-lg leading-relaxed text-white/80">
             {t("hero_subtitle")}
           </p>
         </div>

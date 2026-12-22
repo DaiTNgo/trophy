@@ -10,12 +10,13 @@ const FEATURE_ICONS = [Type, ImageUp, Eye, Palette];
 export function CustomizationFeatureSection() {
   const { t } = useTranslation("home");
   const features = t("customization_features", { returnObjects: true }) as {
-    title: string; desc: string;
+    title: string;
+    desc: string;
   }[];
 
   return (
-    <section className="px-4 py-16 md:px-margin-desktop md:py-20 bg-surface-container-low">
-      <div className="max-w-container-max mx-auto">
+    <section className="py-12 md:py-16 bg-surface-container-low">
+      <div className="mx-auto max-w-container-max px-margin-mobile md:px-margin-desktop">
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-12 xl:gap-16 items-center">
           <div className="reveal active">
             <div className="relative w-full aspect-[4/3] overflow-hidden rounded-xl bg-surface-base">
@@ -30,14 +31,14 @@ export function CustomizationFeatureSection() {
           </div>
 
           <div className="reveal active">
-            <p className="mb-4 font-label-md text-label-md uppercase tracking-[0.35em] text-brand-accent">
+            <p className="mb-4 text-label-md uppercase tracking-[0.35em] text-brand-accent">
               {t("customization_eyebrow")}
             </p>
-            <h2 className="font-heading text-[32px] md:text-[40px] uppercase leading-10 text-on-surface mb-4">
+            <h2 className="font-heading text-headline-md md:text-headline-lg uppercase leading-10 text-on-surface mb-4">
               {t("customization_title")}
             </h2>
             <div className="mb-6 h-[3px] w-16 bg-brand-support" />
-            <p className="font-body-lg text-body-lg text-on-surface-variant mb-10 leading-relaxed">
+            <p className="text-body-lg text-on-surface-variant mb-10 leading-relaxed">
               {t("customization_desc")}
             </p>
 
@@ -53,13 +54,9 @@ export function CustomizationFeatureSection() {
                       <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-action-support/10">
                         <Icon className="w-[18px] h-[18px] text-action-support" />
                       </div>
-                      <span className="font-semibold text-[15px] text-brand-strong">
-                        {title}
-                      </span>
+                      <span className="font-semibold text-body-md text-brand-strong">{title}</span>
                     </div>
-                    <p className="font-body-md text-[14px] text-text-muted leading-relaxed">
-                      {desc}
-                    </p>
+                    <p className="text-body-sm text-text-muted leading-relaxed">{desc}</p>
                   </div>
                 );
               })}
@@ -67,7 +64,7 @@ export function CustomizationFeatureSection() {
 
             <Link
               to={getCategoryPath("customization")}
-              className="inline-flex items-center gap-2 rounded-lg bg-action-support px-8 py-4 font-label-md text-label-md uppercase tracking-widest text-white transition-all duration-300 hover:bg-action-support-hover"
+              className="inline-flex items-center gap-2 rounded-lg bg-action-support px-8 py-4 text-label-md uppercase tracking-widest text-white transition-all duration-300 hover:bg-action-support-hover"
             >
               {t("customization_cta")}
               <ArrowRight className="w-[18px] h-[18px]" />

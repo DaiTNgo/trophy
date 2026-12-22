@@ -72,12 +72,15 @@ export function DeliveryAddressFields({
     () => provinces.map((province) => ({ value: province.code, label: province.name })),
     [provinces],
   );
-  const wardOptions = useMemo(() => wards.map((ward) => ({ value: ward.code, label: ward.name })), [wards]);
+  const wardOptions = useMemo(
+    () => wards.map((ward) => ({ value: ward.code, label: ward.name })),
+    [wards],
+  );
 
   return (
     <>
       <div>
-        <Label htmlFor="checkout-province" className="mb-2 font-label-md text-label-md text-on-surface-variant">
+        <Label htmlFor="checkout-province" className="mb-2 text-label-md text-on-surface-variant">
           {t("address.province_label")}
         </Label>
         <Combobox
@@ -101,7 +104,7 @@ export function DeliveryAddressFields({
       </div>
 
       <div>
-        <Label htmlFor="checkout-ward" className="mb-2 font-label-md text-label-md text-on-surface-variant">
+        <Label htmlFor="checkout-ward" className="mb-2 text-label-md text-on-surface-variant">
           {t("address.ward_label")}
         </Label>
         <Combobox
@@ -124,7 +127,7 @@ export function DeliveryAddressFields({
           emptyText={t("address.no_results")}
         />
       </div>
-      {loadError ? <p className="text-sm text-error md:col-span-2">{loadError}</p> : null}
+      {loadError ? <p className="text-body-sm text-error md:col-span-2">{loadError}</p> : null}
     </>
   );
 }
@@ -157,21 +160,28 @@ export function ProductionTimeSection({
 
   return (
     <section>
-      <h2 className="mb-2 font-heading text-[30px] uppercase leading-none tracking-[0.03em] text-brand-strong">
+      <h2 className="mb-2 font-heading text-headline-md uppercase leading-none tracking-[0.03em] text-brand-strong">
         {t("production_time.title")}
       </h2>
-      <p className="mb-6 text-sm text-on-surface-variant">{t("production_time.hint")}</p>
+      <p className="mb-6 text-body-sm text-on-surface-variant">{t("production_time.hint")}</p>
       {notice ? (
-        <p role="status" className="mb-4 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        <p
+          role="status"
+          className="mb-4 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-body-sm text-amber-900"
+        >
           {notice}
         </p>
       ) : null}
       {options.length === 0 ? (
-        <p className="text-sm text-on-surface-variant">
+        <p className="text-body-sm text-on-surface-variant">
           {loading ? t("summary.quote_loading") : t("production_time.select_address_first")}
         </p>
       ) : (
-        <div role="radiogroup" aria-label={t("production_time.title")} className="grid gap-3 sm:grid-cols-3">
+        <div
+          role="radiogroup"
+          aria-label={t("production_time.title")}
+          className="grid gap-3 sm:grid-cols-3"
+        >
           {options.map((option) => {
             const selected = option.key === value;
             return (
@@ -179,7 +189,9 @@ export function ProductionTimeSection({
                 key={option.key}
                 className={cn(
                   "flex cursor-pointer flex-col gap-1 rounded-lg border-2 bg-white p-4 transition-colors",
-                  selected ? "border-action-positive" : "border-outline-variant hover:border-primary",
+                  selected
+                    ? "border-action-positive"
+                    : "border-outline-variant hover:border-primary",
                 )}
               >
                 <input
@@ -192,7 +204,7 @@ export function ProductionTimeSection({
                   className="sr-only"
                 />
                 <span className="font-semibold text-on-surface">{labelOf(option)}</span>
-                <span className="text-sm text-on-surface-variant">
+                <span className="text-body-sm text-on-surface-variant">
                   {formatCurrency(option.totalAmount)}
                 </span>
               </label>
@@ -222,7 +234,10 @@ export function ContactRequiredNotice({
 }) {
   const { t } = useTranslation("checkout");
   return (
-    <div role="alert" className="space-y-3 rounded-lg border border-amber-300 bg-amber-50 px-5 py-4 text-sm text-amber-950">
+    <div
+      role="alert"
+      className="space-y-3 rounded-lg border border-amber-300 bg-amber-50 px-5 py-4 text-body-sm text-amber-950"
+    >
       <p className="font-medium">{t(`contact.${reason}`, { max: maxQuantity ?? 100 })}</p>
       <p className="flex items-center gap-2">
         <Headset className="h-4 w-4" />

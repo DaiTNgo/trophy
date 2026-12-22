@@ -22,13 +22,7 @@ export type CheckoutItem = {
   } | null;
 };
 
-function OrderSummaryItem({
-  item,
-  locale,
-}: {
-  item: CheckoutItem;
-  locale: CheckoutLocale;
-}) {
+function OrderSummaryItem({ item, locale }: { item: CheckoutItem; locale: CheckoutLocale }) {
   return (
     <div className="flex items-start gap-4">
       <div className="relative h-16 w-16 flex-shrink-0 rounded-lg border border-outline-variant bg-white">
@@ -39,29 +33,27 @@ function OrderSummaryItem({
             className="h-full w-full rounded-lg object-contain p-1"
           />
         ) : null}
-        <span className="absolute -right-2 -top-2 z-10 flex h-5 w-5 items-center justify-center rounded-full bg-text-base text-[11px] font-medium text-white">
+        <span className="absolute -right-2 -top-2 z-10 flex h-5 w-5 items-center justify-center rounded-full bg-text-base text-label-sm font-medium text-white">
           {item.line.quantity}
         </span>
       </div>
       <div className="min-w-0 flex-grow pt-0.5">
         <div className="flex items-start justify-between gap-4">
-          <h4 className="text-[14px] font-semibold uppercase leading-tight tracking-[0.06em] text-brand-strong">
+          <h4 className="text-body-sm font-semibold uppercase leading-tight tracking-[0.06em] text-brand-strong">
             {getLocalized(item.title, locale)}
           </h4>
           {item.unitPriceAmount !== null ? (
-            <p className="whitespace-nowrap font-heading text-[20px] uppercase leading-none text-text-base">
+            <p className="whitespace-nowrap font-heading text-title-md uppercase leading-none text-text-base">
               {formatCurrency(item.unitPriceAmount * item.line.quantity)}
             </p>
           ) : null}
         </div>
-        <div className="mt-1 flex flex-col gap-0.5 text-[13px] text-text-muted">
+        <div className="mt-1 flex flex-col gap-0.5 text-label-lg text-text-muted">
           {item.variantTitle && item.variantTitle !== "Default Title" ? (
             <p>{item.variantTitle}</p>
           ) : null}
           {item.line.customizationSummary?.map((entry, index) => {
-            const liveField = item.customization?.formFields?.find(
-              (f) => f.id === entry.fieldId,
-            );
+            const liveField = item.customization?.formFields?.find((f) => f.id === entry.fieldId);
             const label = liveField?.label || getLocalized(entry.label, locale);
             return (
               <p key={index}>
@@ -94,29 +86,27 @@ function OrderTotals({
   const { t } = useTranslation("checkout");
   if (!totals) {
     return (
-      <p className="text-[14px] text-text-muted">
+      <p className="text-body-sm text-text-muted">
         {loading ? t("summary.quote_loading") : t("summary.price_pending")}
       </p>
     );
   }
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between text-[14px]">
+      <div className="flex items-center justify-between text-body-sm">
         <span className="text-text-base">{t("summary.subtotal", { count: itemCount })}</span>
-        <span className="font-medium text-text-base">
-          {formatCurrency(totals.subtotalAmount)}
-        </span>
+        <span className="font-medium text-text-base">{formatCurrency(totals.subtotalAmount)}</span>
       </div>
-      <div className="flex items-center justify-between text-[14px]">
+      <div className="flex items-center justify-between text-body-sm">
         <span className="text-text-base">{t("summary.vat")}</span>
         <span className="font-medium text-text-base">{formatCurrency(totals.vatAmount)}</span>
       </div>
       <div className="flex items-center justify-between pt-2">
-        <span className="font-heading text-[28px] uppercase leading-none tracking-[0.03em] text-brand-strong">
+        <span className="font-heading text-headline-sm uppercase leading-none tracking-[0.03em] text-brand-strong">
           {t("summary.total")}
         </span>
-        <span className="font-heading text-[28px] uppercase leading-none tracking-[0.03em] text-text-base">
-          <span className="mr-2 text-sm font-normal text-text-muted">VND</span>
+        <span className="font-heading text-headline-sm uppercase leading-none tracking-[0.03em] text-text-base">
+          <span className="mr-2 text-body-sm font-normal text-text-muted">VND</span>
           {formatCurrency(totals.totalAmount)}
         </span>
       </div>
@@ -124,15 +114,10 @@ function OrderTotals({
   );
 }
 
-const totalQuantity = (items: CheckoutItem[]) => items.reduce((sum, item) => sum + item.line.quantity, 0);
+const totalQuantity = (items: CheckoutItem[]) =>
+  items.reduce((sum, item) => sum + item.line.quantity, 0);
 
-function SummaryItems({
-  items,
-  locale,
-}: {
-  items: CheckoutItem[];
-  locale: CheckoutLocale;
-}) {
+function SummaryItems({ items, locale }: { items: CheckoutItem[]; locale: CheckoutLocale }) {
   return (
     <div className="space-y-6">
       {items.map((item) => (
@@ -166,16 +151,16 @@ export function MobileOrderSummary({
         className="flex w-full items-center justify-between text-primary"
       >
         <span className="flex items-center gap-2 font-medium">
-          <ShoppingCart className="text-xl" />
+          <ShoppingCart className="text-title-md" />
           {isOpen ? t("summary.hide") : t("summary.show")}
           {isOpen ? (
-            <ChevronUp className="text-xl" />
+            <ChevronUp className="text-title-md" />
           ) : (
-            <ChevronDown className="text-xl" />
+            <ChevronDown className="text-title-md" />
           )}
         </span>
         {totals ? (
-          <span className="font-heading text-[24px] uppercase leading-none tracking-[0.02em] text-text-base">
+          <span className="font-heading text-title-lg uppercase leading-none tracking-[0.02em] text-text-base">
             {formatCurrency(totals.totalAmount)}
           </span>
         ) : null}

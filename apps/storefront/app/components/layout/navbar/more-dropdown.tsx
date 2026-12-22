@@ -13,9 +13,9 @@ export function NavbarMoreDropdown() {
     <div className="relative hidden lg:block" ref={ref}>
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className={`relative flex h-10 items-center gap-1 text-[13px] font-bold uppercase tracking-wide transition-colors hover:text-brand-support ${isOpen ? "text-brand-support" : ""}`}
+        className={`relative flex h-10 items-center gap-1 text-label-lg font-bold uppercase tracking-wide transition-colors hover:text-brand-support ${isOpen ? "text-brand-support" : ""}`}
       >
-        <CirclePlus className="text-[18px]" />
+        <CirclePlus className="text-body-lg" />
         {t("navbar_more")}
       </button>
 
@@ -24,28 +24,28 @@ export function NavbarMoreDropdown() {
           <Link
             onClick={() => setIsOpen(false)}
             to="/contact"
-            className="relative py-3 pl-5 text-sm font-medium text-gray-700 transition-[padding,background-color,color] before:absolute before:left-2 before:top-1/2 before:h-0 before:w-1 before:-translate-y-1/2 before:rounded-full before:bg-brand-support before:transition-all hover:pl-6 hover:bg-gray-50 hover:text-brand-support hover:before:h-4"
+            className="relative py-3 pl-5 text-body-sm font-medium text-text-base transition-[padding,background-color,color] before:absolute before:left-2 before:top-1/2 before:h-0 before:w-1 before:-translate-y-1/2 before:rounded-full before:bg-brand-support before:transition-all hover:pl-6 hover:bg-gray-50 hover:text-brand-support hover:before:h-4"
           >
             {t("navbar_more_contact")}
           </Link>
           <Link
             onClick={() => setIsOpen(false)}
             to="/about"
-            className="relative py-3 pl-5 text-sm font-medium text-gray-700 transition-[padding,background-color,color] before:absolute before:left-2 before:top-1/2 before:h-0 before:w-1 before:-translate-y-1/2 before:rounded-full before:bg-brand-support before:transition-all hover:pl-6 hover:bg-gray-50 hover:text-brand-support hover:before:h-4"
+            className="relative py-3 pl-5 text-body-sm font-medium text-text-base transition-[padding,background-color,color] before:absolute before:left-2 before:top-1/2 before:h-0 before:w-1 before:-translate-y-1/2 before:rounded-full before:bg-brand-support before:transition-all hover:pl-6 hover:bg-gray-50 hover:text-brand-support hover:before:h-4"
           >
             {t("navbar_more_about")}
           </Link>
           <Link
             onClick={() => setIsOpen(false)}
             to="/news"
-            className="relative py-3 pl-5 text-sm font-medium text-gray-700 transition-[padding,background-color,color] before:absolute before:left-2 before:top-1/2 before:h-0 before:w-1 before:-translate-y-1/2 before:rounded-full before:bg-brand-support before:transition-all hover:pl-6 hover:bg-gray-50 hover:text-brand-support hover:before:h-4"
+            className="relative py-3 pl-5 text-body-sm font-medium text-text-base transition-[padding,background-color,color] before:absolute before:left-2 before:top-1/2 before:h-0 before:w-1 before:-translate-y-1/2 before:rounded-full before:bg-brand-support before:transition-all hover:pl-6 hover:bg-gray-50 hover:text-brand-support hover:before:h-4"
           >
             {t("navbar_more_news")}
           </Link>
           {/*<Link
             onClick={() => setIsOpen(false)}
             to="/order-lookup"
-            className="relative py-3 pl-5 text-sm font-medium text-gray-700 transition-[padding,background-color,color] before:absolute before:left-2 before:top-1/2 before:h-0 before:w-1 before:-translate-y-1/2 before:rounded-full before:bg-brand-support before:transition-all hover:pl-6 hover:bg-gray-50 hover:text-brand-support hover:before:h-4"
+            className="relative py-3 pl-5 text-body-sm font-medium text-text-base transition-[padding,background-color,color] before:absolute before:left-2 before:top-1/2 before:h-0 before:w-1 before:-translate-y-1/2 before:rounded-full before:bg-brand-support before:transition-all hover:pl-6 hover:bg-gray-50 hover:text-brand-support hover:before:h-4"
           >
             {t("navbar_more_order_lookup")}
           </Link>*/}

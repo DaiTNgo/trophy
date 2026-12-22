@@ -36,10 +36,10 @@ export function ProductOptionGroups({
     return (
       <div key={option.id} className="space-y-2">
         <div className="flex items-center justify-between gap-3">
-          <p className="font-heading text-[22px] uppercase leading-none tracking-[0.02em] text-brand-strong">
+          <p className="font-heading text-title-md uppercase leading-none tracking-[0.02em] text-brand-strong">
             {getLocalized(option.title, locale)}
           </p>
-          <span className="text-xs font-semibold uppercase tracking-[0.08em] text-on-surface-variant">
+          <span className="text-label-md font-semibold uppercase tracking-[0.08em] text-on-surface-variant">
             {selectedValueText}
           </span>
         </div>
@@ -60,13 +60,17 @@ export function ProductOptionGroups({
             const label = getLocalized(value.value, locale);
             const hex = value.colorHex?.trim() || "#cccccc";
 
-            let stateClasses = "border-border-subtle bg-white text-text-base hover:border-brand-support";
+            let stateClasses =
+              "border-border-subtle bg-white text-text-base hover:border-brand-support";
             if (selected) {
-              stateClasses = "border-brand-strong bg-white text-text-base ring-2 ring-brand-strong/15 font-semibold";
+              stateClasses =
+                "border-brand-strong bg-white text-text-base ring-2 ring-brand-strong/15 font-semibold";
             } else if (isPivotable) {
-              stateClasses = "border-dashed border-border-subtle bg-surface-subtle/40 text-text-muted hover:border-brand-support hover:bg-surface-subtle hover:text-text-base cursor-pointer";
+              stateClasses =
+                "border-dashed border-border-subtle bg-surface-subtle/40 text-text-muted hover:border-brand-support hover:bg-surface-subtle hover:text-text-base cursor-pointer";
             } else if (disabled) {
-              stateClasses = "border-border-subtle bg-surface-subtle/20 text-text-muted/60 opacity-30 cursor-not-allowed";
+              stateClasses =
+                "border-border-subtle bg-surface-subtle/20 text-text-muted/60 opacity-30 cursor-not-allowed";
             }
 
             return (
@@ -79,7 +83,7 @@ export function ProductOptionGroups({
                 data-selected={selected}
                 data-status={status}
                 onClick={() => onSelect(option.id, value.id)}
-                className={`flex h-10 items-center gap-2.5 rounded border px-3 text-left text-sm font-medium transition ${stateClasses}`}
+                className={`flex h-10 items-center gap-2.5 rounded border px-3 text-left text-body-sm font-medium transition ${stateClasses}`}
               >
                 {displayType === "color" && (
                   <span
@@ -105,7 +109,7 @@ export function ProductOptionGroups({
                         className="h-full w-full object-cover"
                       />
                     ) : (
-                      <span className="flex h-full w-full items-center justify-center text-[10px] font-semibold text-text-muted">
+                      <span className="flex h-full w-full items-center justify-center text-label-sm font-semibold text-text-muted">
                         {label.slice(0, 2).toUpperCase()}
                       </span>
                     )}
@@ -124,4 +128,3 @@ export function ProductOptionGroups({
     );
   });
 }
-

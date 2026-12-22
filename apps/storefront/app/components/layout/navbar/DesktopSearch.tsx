@@ -26,12 +26,12 @@ export function DesktopSearch() {
 
   return (
     <div ref={wrapperRef} className="hidden lg:block relative grow max-w-3xl">
-      <InputGroup className="rounded-full bg-gray-50 border-gray-200 text-gray-500 hover:border-gray-300 hover:bg-gray-100 transition-all h-10 shadow-none focus-within:ring-0 has-[[data-slot=input-group-control]:focus-visible]:ring-0">
+      <InputGroup className="rounded-full bg-gray-50 border-gray-200 text-text-muted hover:border-gray-300 hover:bg-gray-100 transition-all h-10 shadow-none focus-within:ring-0 has-[[data-slot=input-group-control]:focus-visible]:ring-0">
         <InputGroupAddon>
-          <Search className="text-gray-500 text-[22px]" />
+          <Search className="text-text-muted text-title-md" />
         </InputGroupAddon>
         <InputGroupInput
-          className="text-[14px] text-gray-500 placeholder:text-gray-400"
+          className="text-body-sm text-text-muted placeholder:text-text-muted"
           placeholder={t("search_placeholder")}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -49,7 +49,7 @@ export function DesktopSearch() {
               className="flex items-center justify-center w-5 h-5 rounded-full hover:bg-gray-200 transition-colors"
               aria-label={t("search_clear")}
             >
-              <X className="w-4 h-4 text-gray-500" />
+              <X className="w-4 h-4 text-text-muted" />
             </button>
           </InputGroupAddon>
         )}

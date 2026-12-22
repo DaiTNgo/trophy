@@ -12,11 +12,7 @@ export interface FilterChipsProps {
   onSelect?: (categoryHandle: string) => void;
 }
 
-export function FilterChips({
-  categories,
-  activeCategory,
-  onSelect,
-}: FilterChipsProps) {
+export function FilterChips({ categories, activeCategory, onSelect }: FilterChipsProps) {
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
@@ -47,9 +43,7 @@ export function FilterChips({
     window.addEventListener("resize", updateScrollState);
 
     const resizeObserver =
-      typeof ResizeObserver !== "undefined"
-        ? new ResizeObserver(updateScrollState)
-        : null;
+      typeof ResizeObserver !== "undefined" ? new ResizeObserver(updateScrollState) : null;
 
     resizeObserver?.observe(node);
 
@@ -66,8 +60,7 @@ export function FilterChips({
     if (!node) return;
 
     node.scrollBy({
-      left:
-        direction === "left" ? -node.clientWidth * 0.7 : node.clientWidth * 0.7,
+      left: direction === "left" ? -node.clientWidth * 0.7 : node.clientWidth * 0.7,
       behavior: "smooth",
     });
   }, []);
@@ -104,15 +97,14 @@ export function FilterChips({
         <div className="mx-auto flex min-w-max items-center justify-center gap-2.5 sm:gap-3 py-1">
           {categories.map((cat) => {
             const isActive =
-              activeCategory === cat.handle ||
-              (!activeCategory && cat.handle === "");
+              activeCategory === cat.handle || (!activeCategory && cat.handle === "");
 
             return (
               <button
                 key={cat.handle || "all"}
                 type="button"
                 onClick={() => onSelect?.(cat.handle)}
-                className={`shrink-0 rounded-full px-5 py-2 font-heading text-[13px] sm:text-[14px] font-bold uppercase tracking-[0.04em] transition-colors duration-150 cursor-pointer ${
+                className={`shrink-0 rounded-full px-5 py-2 font-heading text-label-lg sm:text-body-sm font-bold uppercase tracking-[0.04em] transition-colors duration-150 cursor-pointer ${
                   isActive
                     ? "bg-brand-strong text-white"
                     : "bg-[#edf0f4] text-brand-strong hover:bg-[#dfe4ea]"

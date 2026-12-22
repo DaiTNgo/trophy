@@ -8,7 +8,7 @@ import Container from "../components/container";
 import { MISA_SALUTATIONS, submitMisaLead } from "../lib/misa-crm";
 
 const inputClass =
-  "w-full rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm text-on-surface placeholder:text-on-surface-variant focus:border-brand-support focus:outline-none focus:ring-2 focus:ring-brand-support/20";
+  "w-full rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-body-sm text-on-surface placeholder:text-on-surface-variant focus:border-brand-support focus:outline-none focus:ring-2 focus:ring-brand-support/20";
 
 export async function loader({ context }: Route.LoaderArgs) {
   const locale = getLocale(context);
@@ -65,27 +65,29 @@ export default function ContactRoute() {
       <Container>
         <div className="mb-3 flex items-center gap-3">
           <div className="h-[3px] w-10 bg-brand-accent" />
-          <span className="font-label-md text-label-md uppercase tracking-[0.35em] text-brand-accent">
+          <span className="text-label-md uppercase tracking-[0.35em] text-brand-accent">
             {t("label")}
           </span>
         </div>
 
-        <h1 className="mb-4 font-heading text-[36px] uppercase leading-10 text-on-surface md:text-[44px]">
+        <h1 className="mb-4 font-heading text-headline-md uppercase leading-10 text-on-surface md:text-headline-lg">
           {t("heading")}
         </h1>
 
         <div className="mb-6 h-[3px] w-16 bg-brand-support" />
 
-        <p className="mb-14 max-w-2xl font-body-lg text-body-lg leading-relaxed text-on-surface-variant">
+        <p className="mb-14 max-w-2xl text-body-lg leading-relaxed text-on-surface-variant">
           {t("description")}
         </p>
 
         <div className="mb-16 grid gap-4 sm:grid-cols-2">
-          {([
-            { key: "hotline", href: "tel:0816999296" },
-            { key: "hotline2", href: "tel:0966100050" },
-            { key: "email", href: "mailto:Lienhe.phungthi@gmail.com" },
-          ] as const).map(({ key, href }) => {
+          {(
+            [
+              { key: "hotline", href: "tel:0816999296" },
+              { key: "hotline2", href: "tel:0966100050" },
+              { key: "email", href: "mailto:Lienhe.phungthi@gmail.com" },
+            ] as const
+          ).map(({ key, href }) => {
             const Icon = key === "email" ? Mail : Phone;
             const isExternal = href.startsWith("http");
             return (
@@ -101,15 +103,13 @@ export default function ContactRoute() {
                     <Icon className="size-5" />
                   </div>
                   <div className="min-w-0">
-                    <p className="text-xs uppercase tracking-wide text-on-surface-variant">
+                    <p className="text-label-md uppercase tracking-wide text-on-surface-variant">
                       {t(`${key}_label`)}
                     </p>
                     <p className="mt-1 truncate font-semibold text-on-surface">
                       {t(`${key}_value`)}
                     </p>
-                    <p className="mt-1 text-sm text-on-surface-variant">
-                      {t(`${key}_desc`)}
-                    </p>
+                    <p className="mt-1 text-body-sm text-on-surface-variant">{t(`${key}_desc`)}</p>
                   </div>
                 </div>
               </a>
@@ -119,24 +119,26 @@ export default function ContactRoute() {
 
         {(product || variant || sku) && (
           <div className="mb-10 rounded-xl border border-brand-accent/20 bg-brand-accent/5 p-5">
-            <p className="text-xs uppercase tracking-wide text-brand-accent">
+            <p className="text-label-md uppercase tracking-wide text-brand-accent">
               {t("product_info_badge")}
             </p>
-            {product ? (
-              <p className="mt-2 font-semibold text-on-surface">{product}</p>
-            ) : null}
+            {product ? <p className="mt-2 font-semibold text-on-surface">{product}</p> : null}
             {variant ? (
-              <p className="mt-1 text-sm text-on-surface-variant">{t("variant_label")}: {variant}</p>
+              <p className="mt-1 text-body-sm text-on-surface-variant">
+                {t("variant_label")}: {variant}
+              </p>
             ) : null}
             {sku ? (
-              <p className="mt-1 text-sm text-on-surface-variant">{t("sku_label")}: {sku}</p>
+              <p className="mt-1 text-body-sm text-on-surface-variant">
+                {t("sku_label")}: {sku}
+              </p>
             ) : null}
           </div>
         )}
 
         <div className="grid gap-10 lg:grid-cols-[1fr_360px]">
           <section className="rounded-xl border border-gray-200 bg-white p-6 md:p-8">
-            <h2 className="font-heading text-2xl uppercase text-on-surface">
+            <h2 className="font-heading text-title-lg uppercase text-on-surface">
               {t("form_heading")}
             </h2>
             <div className="mt-2 h-[3px] w-10 bg-brand-support" />
@@ -144,10 +146,19 @@ export default function ContactRoute() {
             <form className="mt-8 space-y-5" onSubmit={handleSubmit}>
               <div className="grid gap-5 sm:grid-cols-[140px_1fr]">
                 <div>
-                  <label className="mb-1.5 block text-sm font-medium text-on-surface" htmlFor="salutation">
+                  <label
+                    className="mb-1.5 block text-body-sm font-medium text-on-surface"
+                    htmlFor="salutation"
+                  >
                     {t("form_salutation_label")} <span className="text-destructive">*</span>
                   </label>
-                  <select id="salutation" name="salutation" required defaultValue="1" className={inputClass}>
+                  <select
+                    id="salutation"
+                    name="salutation"
+                    required
+                    defaultValue="1"
+                    className={inputClass}
+                  >
                     {MISA_SALUTATIONS.map(({ id, key }) => (
                       <option key={id} value={id}>
                         {t(key)}
@@ -156,7 +167,10 @@ export default function ContactRoute() {
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-sm font-medium text-on-surface" htmlFor="name">
+                  <label
+                    className="mb-1.5 block text-body-sm font-medium text-on-surface"
+                    htmlFor="name"
+                  >
                     {t("form_name_label")} <span className="text-destructive">*</span>
                   </label>
                   <input
@@ -171,7 +185,10 @@ export default function ContactRoute() {
               </div>
 
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-on-surface" htmlFor="phone">
+                <label
+                  className="mb-1.5 block text-body-sm font-medium text-on-surface"
+                  htmlFor="phone"
+                >
                   {t("form_phone_label")} <span className="text-destructive">*</span>
                 </label>
                 <input
@@ -185,7 +202,10 @@ export default function ContactRoute() {
               </div>
 
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-on-surface" htmlFor="message">
+                <label
+                  className="mb-1.5 block text-body-sm font-medium text-on-surface"
+                  htmlFor="message"
+                >
                   {t("form_message_label")} <span className="text-destructive">*</span>
                 </label>
                 <textarea
@@ -194,18 +214,24 @@ export default function ContactRoute() {
                   defaultValue={prefilledMessage}
                   required
                   rows={4}
-                  className="w-full rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm text-on-surface placeholder:text-on-surface-variant focus:border-brand-support focus:outline-none focus:ring-2 focus:ring-brand-support/20 resize-y"
+                  className="w-full rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-body-sm text-on-surface placeholder:text-on-surface-variant focus:border-brand-support focus:outline-none focus:ring-2 focus:ring-brand-support/20 resize-y"
                   placeholder={t("form_message_placeholder")}
                 />
               </div>
 
               {status === "success" && (
-                <p role="status" className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
+                <p
+                  role="status"
+                  className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-body-sm text-green-800"
+                >
                   {t("form_success")}
                 </p>
               )}
               {status === "error" && (
-                <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+                <p
+                  role="alert"
+                  className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-body-sm text-red-800"
+                >
                   {t("form_error")}
                 </p>
               )}
@@ -213,7 +239,7 @@ export default function ContactRoute() {
               <button
                 type="submit"
                 disabled={status === "sending"}
-                className="inline-flex items-center gap-2 rounded-lg bg-brand-strong px-6 py-3 font-label-md text-label-md uppercase tracking-widest text-white transition-all duration-200 hover:bg-brand-strong/90 disabled:opacity-60"
+                className="inline-flex items-center gap-2 rounded-lg bg-brand-strong px-6 py-3 text-label-md uppercase tracking-widest text-white transition-all duration-200 hover:bg-brand-strong/90 disabled:opacity-60"
               >
                 {status === "sending" ? t("form_sending") : t("form_submit")}
                 <Send className="size-4" />
@@ -223,7 +249,7 @@ export default function ContactRoute() {
 
           <aside className="space-y-6">
             <div className="rounded-xl border border-gray-200 bg-white p-6">
-              <h3 className="flex items-center gap-2 font-heading text-lg uppercase text-on-surface">
+              <h3 className="flex items-center gap-2 font-heading text-body-lg uppercase text-on-surface">
                 <MapPin className="size-4 text-brand-accent" />
                 {t("workshop_heading")}
               </h3>
@@ -233,8 +259,8 @@ export default function ContactRoute() {
                   { regionKey: "region_south", addressKey: "address_south" },
                 ].map(({ regionKey, addressKey }) => (
                   <div key={regionKey}>
-                    <p className="text-sm font-medium text-on-surface">{t(regionKey)}</p>
-                    <p className="mt-0.5 text-sm text-on-surface-variant">{t(addressKey)}</p>
+                    <p className="text-body-sm font-medium text-on-surface">{t(regionKey)}</p>
+                    <p className="mt-0.5 text-body-sm text-on-surface-variant">{t(addressKey)}</p>
                   </div>
                 ))}
               </div>
@@ -242,7 +268,7 @@ export default function ContactRoute() {
 
             <Link
               to="/products"
-              className="flex items-center gap-2 rounded-lg border border-gray-200 px-5 py-3 text-sm font-semibold uppercase tracking-wide text-on-surface transition-colors hover:border-brand-strong hover:text-brand-strong"
+              className="flex items-center gap-2 rounded-lg border border-gray-200 px-5 py-3 text-body-sm font-semibold uppercase tracking-wide text-on-surface transition-colors hover:border-brand-strong hover:text-brand-strong"
             >
               <ArrowLeft className="size-4" />
               {t("back_link")}

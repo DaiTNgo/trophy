@@ -6,12 +6,7 @@ import { backendAssetUrl } from "../../lib/api";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { getLocalized } from "../../lib/translation";
 import Container from "../container";
-import {
-  Carousel,
-  CarouselContent,
-  CarouselItem,
-  type CarouselApi,
-} from "../ui/carousel";
+import { Carousel, CarouselContent, CarouselItem, type CarouselApi } from "../ui/carousel";
 
 interface BestSellersSectionProps {
   products: StorefrontProductItem[];
@@ -58,7 +53,7 @@ export function BestSellersSection({
   const displayProducts = products.slice(0, 8);
 
   return (
-    <section className="overflow-hidden bg-surface-base py-10 md:py-14">
+    <section className="overflow-hidden bg-surface-base py-12 md:py-16">
       <Container>
         <div className="relative mb-8 flex items-end justify-center md:mb-10 reveal active">
           <div className="max-w-3xl text-center">
@@ -66,9 +61,7 @@ export function BestSellersSection({
               {title ?? t("best_sellers_default_title")}
             </h2>
             {subtitle ? (
-              <p className="mx-auto mt-4 max-w-2xl font-body-md text-body-md text-text-muted">
-                {subtitle}
-              </p>
+              <p className="mx-auto mt-4 max-w-2xl text-body-md text-text-muted">{subtitle}</p>
             ) : null}
           </div>
           <div className="hidden md:flex absolute right-0 items-center gap-3 text-text-muted">
@@ -92,30 +85,19 @@ export function BestSellersSection({
         </div>
 
         <div className="relative">
-          <Carousel
-            setApi={setApi}
-            opts={{ align: "start", dragFree: true }}
-            className="w-full"
-          >
+          <Carousel setApi={setApi} opts={{ align: "start", dragFree: true }} className="w-full">
             <CarouselContent className="ml-0 pt-4 pb-3">
               {displayProducts.map((product, index) => {
-                const imgSrc = product.thumbnail
-                  ? backendAssetUrl(product.thumbnail)
-                  : undefined;
+                const imgSrc = product.thumbnail ? backendAssetUrl(product.thumbnail) : undefined;
                 const mockReviews = [266, 290, 393, 89, 120, 85, 420, 150];
                 return (
-                  <CarouselItem
-                    key={product.id}
-                    className="basis-1/2 px-2 md:basis-1/4"
-                  >
+                  <CarouselItem key={product.id} className="basis-1/2 px-2 md:basis-1/4">
                     <ProductCard
                       {...product}
                       thumbnail={imgSrc}
                       title={getLocalized(product.title, locale)}
                       subtitle={getLocalized(product.subtitle, locale) || null}
-                      categorySummary={
-                        getLocalized(product.categorySummary, locale) || null
-                      }
+                      categorySummary={getLocalized(product.categorySummary, locale) || null}
                       imageAlt={getLocalized(product.title, locale)}
                       rating={5}
                       reviewsCount={mockReviews[index % mockReviews.length]}

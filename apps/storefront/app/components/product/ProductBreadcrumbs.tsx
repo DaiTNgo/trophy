@@ -25,13 +25,13 @@ export function ProductBreadcrumbs({
 }) {
   const { t } = useTranslation("common");
 
-  const resolvedItems: ProductBreadcrumbItem[] = items ?? (
-    parentCrumb
+  const resolvedItems: ProductBreadcrumbItem[] =
+    items ??
+    (parentCrumb
       ? [parentCrumb]
       : categoryHandle && categoryTitle
         ? [{ title: categoryTitle, path: getCategoryPath(categoryHandle) }]
-        : [{ title: t("breadcrumb_collections"), path: "/products" }]
-  );
+        : [{ title: t("breadcrumb_collections"), path: "/products" }]);
 
   return (
     <nav
@@ -39,7 +39,7 @@ export function ProductBreadcrumbs({
       className="border-y border-border-subtle bg-surface-subtle/80"
     >
       <Container className="flex min-h-13 items-center justify-center py-3">
-        <ol className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center text-[12px] font-semibold tracking-[0.08em] text-text-muted">
+        <ol className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center text-label-md font-semibold tracking-[0.08em] text-text-muted">
           {resolvedItems.map((item, index) => (
             <li key={index} className="inline-flex items-center gap-x-3">
               {item.path ? (

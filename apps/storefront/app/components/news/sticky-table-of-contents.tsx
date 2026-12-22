@@ -10,9 +10,7 @@ export function StickyTableOfContents({ entries }: { entries: TocEntry[] }) {
     const container = document.querySelector(".prose-article");
     if (!container || entries.length === 0) return;
 
-    const headings = Array.from(
-      container.querySelectorAll<HTMLHeadingElement>("h2, h3"),
-    );
+    const headings = Array.from(container.querySelectorAll<HTMLHeadingElement>("h2, h3"));
 
     entries.forEach((entry, index) => {
       const heading = headings[index];
@@ -39,7 +37,7 @@ export function StickyTableOfContents({ entries }: { entries: TocEntry[] }) {
 
   return (
     <nav className="sticky top-[140px] hidden max-h-[60vh] overflow-y-auto rounded-xl border border-gray-100 bg-white p-5 xl:block">
-      <p className="mb-4 text-xs font-bold uppercase tracking-widest text-gray-400">
+      <p className="mb-4 text-label-md font-bold uppercase tracking-widest text-text-muted">
         {t("table_of_contents")}
       </p>
       <ul className="space-y-2.5">
@@ -48,10 +46,10 @@ export function StickyTableOfContents({ entries }: { entries: TocEntry[] }) {
             <a
               href={`#${entry.id}`}
               onClick={() => setActiveId(entry.id)}
-              className={`block text-sm leading-snug transition-colors ${
+              className={`block text-body-sm leading-snug transition-colors ${
                 activeId === entry.id
                   ? "font-semibold text-brand-support"
-                  : "text-gray-500 hover:text-gray-900"
+                  : "text-text-muted hover:text-text-base"
               }`}
             >
               {entry.text}

@@ -19,7 +19,7 @@ export function RecentlyViewedProducts({ items }: RecentlyViewedProductsProps) {
       getKey={(item) => `${item.productId}-${item.handle}`}
       className="py-16"
       headerClassName="mb-10"
-      titleClassName="text-[32px]"
+      titleClassName="text-headline-md"
       renderItem={(item) => (
         <ProductCard
           handle={item.handle}

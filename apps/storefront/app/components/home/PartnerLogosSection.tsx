@@ -34,13 +34,13 @@ export function PartnerLogosSection() {
     <section className="py-12 md:py-16 bg-surface overflow-hidden">
       <div className="mx-auto max-w-container-max px-margin-mobile md:px-margin-desktop">
         <div className="mb-10 text-center reveal active">
-          <p className="mb-3 font-label-md text-label-md uppercase tracking-[0.35em] text-brand-accent">
+          <p className="mb-3 text-label-md uppercase tracking-[0.35em] text-brand-accent">
             {t("partners_eyebrow")}
           </p>
-          <h2 className="font-heading text-[30px] md:text-[40px] uppercase leading-none text-on-surface">
+          <h2 className="font-heading text-headline-md md:text-headline-lg uppercase leading-none text-on-surface">
             {t("partners_title")}
           </h2>
-          <p className="mt-3 font-body-md text-body-md text-on-surface-variant max-w-xl mx-auto">
+          <p className="mt-3 text-body-md text-on-surface-variant max-w-xl mx-auto">
             {t("partners_subtitle")}
           </p>
         </div>
@@ -53,12 +53,8 @@ export function PartnerLogosSection() {
               key={`${logo.alt}-${i}`}
               className="flex w-[180px] shrink-0 items-center justify-center rounded-lg bg-white border border-black/[0.06]"
             >
-              <div className="flex w-full items-center justify-center px-5 py-5 transition-transform duration-300 hover:scale-[1.2]">
-                <img
-                  src={logo.src}
-                  alt={logo.alt}
-                  className="max-h-14 max-w-full object-contain"
-                />
+              <div className="flex w-full items-center justify-center px-3 py-3 transition-transform duration-300 hover:scale-[1.2]">
+                <img src={logo.src} alt={logo.alt} className="max-h-14 max-w-full object-contain" />
               </div>
             </div>
           ))}

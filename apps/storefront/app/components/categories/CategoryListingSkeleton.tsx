@@ -5,11 +5,9 @@ export function CategoryListingSkeleton() {
     <div
       aria-busy="true"
       aria-label="Loading category"
-      className="bg-surface-base font-body-md text-on-surface"
+      className="bg-surface-base text-on-surface"
       data-testid="category-listing-skeleton"
     >
-
-
       {/* Filter Chips Skeleton */}
       <section className="border-b border-border-subtle bg-surface-base py-4">
         <div className="mx-auto w-full max-w-[1180px] px-4">

@@ -23,13 +23,13 @@ export default function CatchAll() {
         <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
           <Link
             to="/"
-            className="inline-flex items-center justify-center rounded-lg bg-action-support px-8 py-4 font-label-md text-label-md uppercase tracking-widest text-white transition-colors hover:bg-action-support-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action-support focus-visible:ring-offset-2"
+            className="inline-flex items-center justify-center rounded-lg bg-action-support px-8 py-4 text-label-md uppercase tracking-widest text-white transition-colors hover:bg-action-support-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action-support focus-visible:ring-offset-2"
           >
             {t("notFound.homeAction")}
           </Link>
           <Link
             to="/products"
-            className="inline-flex items-center justify-center rounded-lg border border-border-strong bg-surface-base px-8 py-4 font-label-md text-label-md uppercase tracking-widest text-brand-strong transition-colors hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action-support focus-visible:ring-offset-2"
+            className="inline-flex items-center justify-center rounded-lg border border-border-strong bg-surface-base px-8 py-4 text-label-md uppercase tracking-widest text-brand-strong transition-colors hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action-support focus-visible:ring-offset-2"
           >
             {t("notFound.productsAction")}
           </Link>

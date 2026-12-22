@@ -1,11 +1,7 @@
 import { useState, useCallback, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
 const GALLERY_IMAGES: string[] = [
   "/images/gallery/AMIS_Chat_IMG_0875.JPG",
@@ -43,14 +39,12 @@ export function AwardMomentsSection() {
 
   const handlePrev = useCallback(() => {
     setSelectedIndex((prev) =>
-      prev === null ? 0 : (prev - 1 + GALLERY_IMAGES.length) % GALLERY_IMAGES.length
+      prev === null ? 0 : (prev - 1 + GALLERY_IMAGES.length) % GALLERY_IMAGES.length,
     );
   }, []);
 
   const handleNext = useCallback(() => {
-    setSelectedIndex((prev) =>
-      prev === null ? 0 : (prev + 1) % GALLERY_IMAGES.length
-    );
+    setSelectedIndex((prev) => (prev === null ? 0 : (prev + 1) % GALLERY_IMAGES.length));
   }, []);
 
   useEffect(() => {
@@ -72,13 +66,13 @@ export function AwardMomentsSection() {
     <section className="py-12 md:py-16 bg-surface-subtle overflow-hidden">
       <div className="mx-auto max-w-container-max px-margin-mobile md:px-margin-desktop">
         <div className="mb-10 text-center reveal active">
-          <p className="mb-3 font-label-md text-label-md uppercase tracking-[0.35em] text-brand-accent">
+          <p className="mb-3 text-label-md uppercase tracking-[0.35em] text-brand-accent">
             {t("award_moments_eyebrow")}
           </p>
-          <h2 className="font-heading text-[30px] md:text-[40px] uppercase leading-none text-on-surface">
+          <h2 className="font-heading text-headline-md md:text-headline-lg uppercase leading-none text-on-surface">
             {t("award_moments_title")}
           </h2>
-          <p className="mt-3 font-body-md text-body-md text-on-surface-variant max-w-2xl mx-auto">
+          <p className="mt-3 text-body-md text-on-surface-variant max-w-2xl mx-auto">
             {t("award_moments_subtitle")}
           </p>
         </div>
@@ -127,17 +121,11 @@ export function AwardMomentsSection() {
           showOverlay={true}
           className="max-w-4xl p-2 sm:p-4 bg-surface-base border-none shadow-2xl overflow-hidden rounded-2xl"
         >
-          <DialogTitle className="sr-only">
-            Hình ảnh thực tế
-          </DialogTitle>
+          <DialogTitle className="sr-only">Hình ảnh thực tế</DialogTitle>
           {currentSrc && (
             <div className="relative flex flex-col items-center">
               <div className="relative w-full aspect-[16/10] max-h-[80vh] overflow-hidden rounded-xl bg-black/5 flex items-center justify-center">
-                <img
-                  src={currentSrc}
-                  alt=""
-                  className="w-full h-full object-contain"
-                />
+                <img src={currentSrc} alt="" className="w-full h-full object-contain" />
               </div>
 
               {/* Navigation buttons */}

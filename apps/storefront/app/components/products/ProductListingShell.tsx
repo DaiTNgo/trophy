@@ -86,7 +86,7 @@ function TrustIcon({ icon }: { icon: TrustItem["icon"] }) {
 
 function Breadcrumbs({ items }: { items: BreadcrumbItem[] }) {
   return (
-    <nav className="mb-5 flex flex-wrap items-center gap-2 text-[10px] font-bold uppercase tracking-[0.14em] text-white/70">
+    <nav className="mb-5 flex flex-wrap items-center gap-2 text-label-sm font-bold uppercase tracking-[0.14em] text-white/70">
       {items.map((item, index) => (
         <span key={`${item.label}-${index}`} className="inline-flex items-center gap-2">
           {item.href ? (
@@ -131,14 +131,14 @@ function ListingHero({
 
           <div className="mb-4 inline-flex items-center gap-2 border border-white/20 bg-white/10 px-3 py-2">
             <span className="h-2 w-2 bg-brand-accent" />
-            <p className="font-body-md text-[10px] font-bold uppercase tracking-[0.18em] text-white/86">
+            <p className="text-label-sm font-bold uppercase tracking-[0.18em] text-white/86">
               {eyebrow}
             </p>
           </div>
-          <h1 className="max-w-[640px] min-w-0 [overflow-wrap:anywhere] font-heading text-[46px] uppercase leading-[0.88] text-white md:text-[68px] lg:text-[82px]">
+          <h1 className="max-w-[640px] min-w-0 [overflow-wrap:anywhere] font-heading text-headline-lg uppercase leading-[0.88] text-white md:text-display-lg lg:text-display-xl">
             {title}
           </h1>
-          <p className="mt-5 max-w-[660px] font-body-md text-[15px] font-bold leading-7 text-white/92 md:text-[18px] md:leading-8">
+          <p className="mt-5 max-w-[660px] text-body-md font-bold leading-7 text-white/92 md:text-body-lg md:leading-8">
             {description}
           </p>
         </div>
@@ -170,11 +170,14 @@ function ListingTrustBar() {
       <div className="absolute inset-x-0 top-0 h-1 bg-white" />
       <div className="mx-auto grid w-full max-w-[1180px] grid-cols-2 divide-x divide-y divide-white/12 px-5 md:grid-cols-4 md:divide-y-0 md:px-8">
         {trustItems.map((item) => (
-          <div key={item.label} className="flex min-h-[76px] items-center justify-center gap-3 px-3 py-4 text-center">
+          <div
+            key={item.label}
+            className="flex min-h-[76px] items-center justify-center gap-3 px-3 py-4 text-center"
+          >
             <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center text-white">
               <TrustIcon icon={item.icon} />
             </span>
-            <span className="font-heading text-[17px] uppercase leading-none text-white md:text-[20px]">
+            <span className="font-heading text-body-lg uppercase leading-none text-white md:text-title-md">
               {item.label}
             </span>
           </div>
@@ -217,7 +220,7 @@ function ListingFilterSummary({
         {hasMultipleFilters && filters ? (
           <>
             <div className="mb-4 flex items-center justify-center text-center">
-              <h3 className="font-heading text-[20px] sm:text-[23px] font-extrabold uppercase tracking-[0.03em] text-brand-strong">
+              <h3 className="font-heading text-title-md sm:text-title-lg font-bold uppercase tracking-[0.03em] text-brand-strong">
                 {title}
               </h3>
             </div>
@@ -231,7 +234,7 @@ function ListingFilterSummary({
         ) : null}
 
         {showResultCount ? (
-          <p className="mt-3 text-center font-body-md text-[11px] font-semibold uppercase tracking-[0.08em] text-text-muted">
+          <p className="mt-3 text-center text-label-sm font-semibold uppercase tracking-[0.08em] text-text-muted">
             {resultLabel}
           </p>
         ) : null}
@@ -246,15 +249,15 @@ function EmptyListingState({ emptyState }: { emptyState: EmptyStateConfig }) {
       <div className="flex h-16 w-16 items-center justify-center rounded-full bg-surface-subtle text-brand-strong">
         <Package className="h-8 w-8" />
       </div>
-      <h2 className="mt-6 font-heading text-[30px] uppercase leading-none text-brand-strong">
+      <h2 className="mt-6 font-heading text-headline-md uppercase leading-none text-brand-strong">
         {emptyState.title}
       </h2>
-      <p className="mt-3 max-w-[560px] font-body-md text-[14px] leading-6 text-text-muted">
+      <p className="mt-3 max-w-[560px] text-body-sm leading-6 text-text-muted">
         {emptyState.description}
       </p>
       <Link
         to={emptyState.ctaHref}
-        className="mt-8 inline-flex items-center justify-center bg-action-support px-6 py-3 font-body-md text-[12px] font-bold uppercase tracking-[0.12em] text-white transition-colors hover:bg-action-support-hover"
+        className="mt-8 inline-flex items-center justify-center bg-action-support px-6 py-3 text-label-md font-bold uppercase tracking-[0.12em] text-white transition-colors hover:bg-action-support-hover"
       >
         {emptyState.ctaLabel}
       </Link>
@@ -355,21 +358,15 @@ function ListingResults({
   );
 }
 
-function ListingEditorial({
-  title,
-  description,
-}: {
-  title: string;
-  description?: string;
-}) {
+function ListingEditorial({ title, description }: { title: string; description?: string }) {
   const { t } = useTranslation("products");
   const normalizedTitle = title.toUpperCase();
 
   return (
     <section className="mx-auto w-full max-w-[920px] px-5 pb-16 pt-8 md:px-6 md:pb-20 md:pt-12">
-      <div className="space-y-8 text-[13px] leading-6 text-text-base">
+      <div className="space-y-8 text-label-lg leading-6 text-text-base">
         <div>
-          <h2 className="mb-4 font-heading text-[28px] uppercase leading-none text-brand-strong md:text-[34px]">
+          <h2 className="mb-4 font-heading text-headline-sm uppercase leading-none text-brand-strong md:text-headline-md">
             {t("editorial_more_about", { category: normalizedTitle })}
           </h2>
           {description ? (
@@ -383,49 +380,41 @@ function ListingEditorial({
         </div>
 
         <div>
-          <h3 className="mb-3 font-heading text-[22px] uppercase leading-none text-brand-strong md:text-[26px]">
+          <h3 className="mb-3 font-heading text-title-md uppercase leading-none text-brand-strong md:text-headline-sm">
             {t("editorial_why_choose_title")}
           </h3>
           <div className="grid gap-4 md:grid-cols-2">
             <div>
-              <h4 className="mb-1 font-body-md text-[13px] font-bold uppercase text-text-base">
+              <h4 className="mb-1 text-label-lg font-bold uppercase text-text-base">
                 {t("editorial_personalized_title")}
               </h4>
-              <p className="text-text-muted">
-                {t("editorial_personalized_body")}
-              </p>
+              <p className="text-text-muted">{t("editorial_personalized_body")}</p>
             </div>
             <div>
-              <h4 className="mb-1 font-body-md text-[13px] font-bold uppercase text-text-base">
+              <h4 className="mb-1 text-label-lg font-bold uppercase text-text-base">
                 {t("editorial_compare_title")}
               </h4>
-              <p className="text-text-muted">
-                {t("editorial_compare_body")}
-              </p>
+              <p className="text-text-muted">{t("editorial_compare_body")}</p>
             </div>
           </div>
         </div>
 
         <div>
-          <h3 className="mb-4 text-center font-heading text-[22px] uppercase leading-none text-brand-strong md:text-[28px]">
+          <h3 className="mb-4 text-center font-heading text-title-md uppercase leading-none text-brand-strong md:text-headline-sm">
             {t("editorial_faq_title")}
           </h3>
           <div className="space-y-4">
             <div>
-              <h4 className="font-body-md text-[13px] font-bold text-text-base">
+              <h4 className="text-label-lg font-bold text-text-base">
                 {t("editorial_faq_customize_question")}
               </h4>
-              <p className="mt-1 text-text-muted">
-                {t("editorial_faq_customize_answer")}
-              </p>
+              <p className="mt-1 text-text-muted">{t("editorial_faq_customize_answer")}</p>
             </div>
             <div>
-              <h4 className="font-body-md text-[13px] font-bold text-text-base">
+              <h4 className="text-label-lg font-bold text-text-base">
                 {t("editorial_faq_help_question")}
               </h4>
-              <p className="mt-1 text-text-muted">
-                {t("editorial_faq_help_answer")}
-              </p>
+              <p className="mt-1 text-text-muted">{t("editorial_faq_help_answer")}</p>
             </div>
           </div>
         </div>
@@ -458,10 +447,7 @@ export function ProductListingShell({
   showResultCount = false,
 }: ProductListingShellProps) {
   const heroImage = featuredImageSrc ?? products[0]?.thumbnail ?? null;
-  const resultLabel =
-    locale === "en"
-      ? `${totalItems} products`
-      : `${totalItems} sản phẩm`;
+  const resultLabel = locale === "en" ? `${totalItems} products` : `${totalItems} sản phẩm`;
 
   return (
     <div className="min-h-screen bg-surface-base text-text-base">
@@ -498,10 +484,7 @@ export function ProductListingShell({
           isLoading={isLoading}
         />
 
-        <ListingEditorial
-          title={title}
-          description={editorialDescription}
-        />
+        <ListingEditorial title={title} description={editorialDescription} />
       </main>
     </div>
   );

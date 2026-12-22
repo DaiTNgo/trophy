@@ -30,16 +30,10 @@ import {
 } from "./CheckoutPricing";
 import type { CheckoutQuote } from "../../lib/api";
 
-function ErrorAlert({
-  error,
-  className = "",
-}: {
-  error: string;
-  className?: string;
-}) {
+function ErrorAlert({ error, className = "" }: { error: string; className?: string }) {
   return error ? (
     <Container className={className}>
-      <div className="rounded-lg border border-error/20 bg-error-container px-4 py-3 text-sm text-error">
+      <div className="rounded-lg border border-error/20 bg-error-container px-4 py-3 text-body-sm text-error">
         {error}
       </div>
     </Container>
@@ -56,12 +50,12 @@ function CustomerInformationSection({
   const { t } = useTranslation("checkout");
   return (
     <section>
-      <h2 className="mb-6 font-heading text-[30px] uppercase leading-none tracking-[0.03em] text-brand-strong lg:mb-8">
+      <h2 className="mb-6 font-heading text-headline-md uppercase leading-none tracking-[0.03em] text-brand-strong lg:mb-8">
         {t("customer.title")}
       </h2>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:gap-6">
         <div className="md:col-span-2">
-          <Label className="mb-2 font-label-md text-label-md text-on-surface-variant">
+          <Label className="mb-2 text-label-md text-on-surface-variant">
             {t("customer.name_label")}
           </Label>
           <Input
@@ -69,11 +63,11 @@ function CustomerInformationSection({
             required
             placeholder={t("customer.name_placeholder")}
             type="text"
-            className="border-outline-variant bg-white py-6 text-base focus-visible:border-primary focus-visible:ring-primary"
+            className="border-outline-variant bg-white py-6 text-body-md focus-visible:border-primary focus-visible:ring-primary"
           />
         </div>
         <div>
-          <Label className="mb-2 font-label-md text-label-md text-on-surface-variant">
+          <Label className="mb-2 text-label-md text-on-surface-variant">
             {t("customer.phone_label")}
           </Label>
           <Input
@@ -81,18 +75,18 @@ function CustomerInformationSection({
             required
             placeholder={t("customer.phone_placeholder")}
             type="tel"
-            className="border-outline-variant bg-white py-6 text-base focus-visible:border-primary focus-visible:ring-primary"
+            className="border-outline-variant bg-white py-6 text-body-md focus-visible:border-primary focus-visible:ring-primary"
           />
         </div>
         <div>
-          <Label className="mb-2 font-label-md text-label-md text-on-surface-variant">
+          <Label className="mb-2 text-label-md text-on-surface-variant">
             {t("customer.email_label")}
           </Label>
           <Input
             name="customer.email"
             placeholder={t("customer.email_placeholder")}
             type="email"
-            className="border-outline-variant bg-white py-6 text-base focus-visible:border-primary focus-visible:ring-primary"
+            className="border-outline-variant bg-white py-6 text-body-md focus-visible:border-primary focus-visible:ring-primary"
           />
         </div>
 
@@ -100,7 +94,7 @@ function CustomerInformationSection({
         <DeliveryAddressFields value={address} onChange={onAddressChange} />
 
         <div className="md:col-span-2">
-          <Label className="mb-2 font-label-md text-label-md text-on-surface-variant">
+          <Label className="mb-2 text-label-md text-on-surface-variant">
             {t("customer.address_label")}
           </Label>
           <Input
@@ -108,7 +102,7 @@ function CustomerInformationSection({
             required
             placeholder={t("customer.address_placeholder")}
             type="text"
-            className="border-outline-variant bg-white py-6 text-base focus-visible:border-primary focus-visible:ring-primary"
+            className="border-outline-variant bg-white py-6 text-body-md focus-visible:border-primary focus-visible:ring-primary"
           />
         </div>
       </div>
@@ -120,7 +114,7 @@ function PaymentMethodSection() {
   const { t } = useTranslation("checkout");
   return (
     <section>
-      <h2 className="mb-6 font-heading text-[30px] uppercase leading-none tracking-[0.03em] text-brand-strong lg:mb-8">
+      <h2 className="mb-6 font-heading text-headline-md uppercase leading-none tracking-[0.03em] text-brand-strong lg:mb-8">
         {t("payment_method.title")}
       </h2>
       <input type="hidden" name="paymentMethod" value="bank_transfer" />
@@ -129,15 +123,13 @@ function PaymentMethodSection() {
           <span className="flex h-5 w-5 items-center justify-center rounded-full border-2 border-action-positive bg-action-positive">
             <span className="h-2 w-2 rounded-full bg-white" />
           </span>
-          <p className="font-body-lg text-body-lg font-bold text-on-surface">
+          <p className="text-body-lg font-bold text-on-surface">
             {t("payment_method.bank_transfer")}
           </p>
         </div>
-        <div className="mt-3 pl-8 text-sm leading-relaxed text-on-surface-variant">
-          <p className="italic">
-            {t("payment_method.bank_transfer_desc")}
-          </p>
-          <p className="mt-1 text-xs text-on-surface-variant/80">
+        <div className="mt-3 pl-8 text-body-sm leading-relaxed text-on-surface-variant">
+          <p className="italic">{t("payment_method.bank_transfer_desc")}</p>
+          <p className="mt-1 text-label-md text-on-surface-variant/80">
             {t("payment_method.note")}
           </p>
         </div>
@@ -160,22 +152,22 @@ function AdditionalRequirementsSection({
   const { t } = useTranslation("checkout");
   return (
     <section className="mt-12">
-      <h2 className="mb-6 font-heading text-[30px] uppercase leading-none tracking-[0.03em] text-brand-strong lg:mb-8">
+      <h2 className="mb-6 font-heading text-headline-md uppercase leading-none tracking-[0.03em] text-brand-strong lg:mb-8">
         {t("additional.title")}
       </h2>
       <div className="space-y-6">
         <div>
-          <Label className="mb-2 font-label-md text-label-md text-on-surface-variant">
+          <Label className="mb-2 text-label-md text-on-surface-variant">
             {t("additional.notes_label")}
           </Label>
           <Textarea
             name="notes"
-            className="min-h-[100px] w-full border-outline-variant bg-white px-4 py-3 text-base focus-visible:border-primary focus-visible:ring-primary"
+            className="min-h-[100px] w-full border-outline-variant bg-white px-4 py-3 text-body-md focus-visible:border-primary focus-visible:ring-primary"
             placeholder={t("additional.notes_placeholder")}
           />
         </div>
         <div className="space-y-1">
-          <Label className="group flex cursor-pointer items-center gap-3 font-body-md font-medium text-on-surface">
+          <Label className="group flex cursor-pointer items-center gap-3 font-medium text-on-surface">
             <Checkbox
               checked={vatChecked}
               onCheckedChange={(checked) => onVatCheckedChange(Boolean(checked))}
@@ -183,14 +175,14 @@ function AdditionalRequirementsSection({
             />
             <span>{t("additional.vat_toggle")}</span>
           </Label>
-          <p className="pl-8 text-xs italic text-on-surface-variant">
+          <p className="pl-8 text-label-md italic text-on-surface-variant">
             {t("additional.vat_hint")}
           </p>
         </div>
         {vatChecked ? (
           <div className="grid grid-cols-1 gap-4 rounded-md border border-outline-variant bg-surface-container-low p-4 md:grid-cols-2 lg:p-6">
             <div>
-              <Label className="mb-1 text-xs font-bold uppercase tracking-wider text-on-surface-variant">
+              <Label className="mb-1 text-label-md font-bold uppercase tracking-wider text-on-surface-variant">
                 {t("additional.vat_name")}
               </Label>
               <Input
@@ -203,20 +195,18 @@ function AdditionalRequirementsSection({
                 type="text"
               />
               {vatErrors.name ? (
-                <p id="vat-name-error" className="mt-1 text-sm text-error">
+                <p id="vat-name-error" className="mt-1 text-body-sm text-error">
                   {vatErrors.name}
                 </p>
               ) : null}
             </div>
             <div>
-              <Label className="mb-1 text-xs font-bold uppercase tracking-wider text-on-surface-variant">
+              <Label className="mb-1 text-label-md font-bold uppercase tracking-wider text-on-surface-variant">
                 {t("additional.vat_tax_id")}
               </Label>
               <Input
                 name="vat.taxId"
-                aria-describedby={
-                  vatErrors.taxId ? "vat-tax-id-error" : undefined
-                }
+                aria-describedby={vatErrors.taxId ? "vat-tax-id-error" : undefined}
                 aria-invalid={Boolean(vatErrors.taxId)}
                 className="border-outline-variant bg-white aria-invalid:border-error aria-invalid:ring-error"
                 onChange={() => onVatFieldChange("taxId")}
@@ -224,20 +214,18 @@ function AdditionalRequirementsSection({
                 type="text"
               />
               {vatErrors.taxId ? (
-                <p id="vat-tax-id-error" className="mt-1 text-sm text-error">
+                <p id="vat-tax-id-error" className="mt-1 text-body-sm text-error">
                   {vatErrors.taxId}
                 </p>
               ) : null}
             </div>
             <div>
-              <Label className="mb-1 text-xs font-bold uppercase tracking-wider text-on-surface-variant">
+              <Label className="mb-1 text-label-md font-bold uppercase tracking-wider text-on-surface-variant">
                 {t("additional.vat_email")}
               </Label>
               <Input
                 name="vat.email"
-                aria-describedby={
-                  vatErrors.email ? "vat-email-error" : undefined
-                }
+                aria-describedby={vatErrors.email ? "vat-email-error" : undefined}
                 aria-invalid={Boolean(vatErrors.email)}
                 className="border-outline-variant bg-white aria-invalid:border-error aria-invalid:ring-error"
                 onChange={() => onVatFieldChange("email")}
@@ -245,20 +233,18 @@ function AdditionalRequirementsSection({
                 type="email"
               />
               {vatErrors.email ? (
-                <p id="vat-email-error" className="mt-1 text-sm text-error">
+                <p id="vat-email-error" className="mt-1 text-body-sm text-error">
                   {vatErrors.email}
                 </p>
               ) : null}
             </div>
             <div className="md:col-span-2">
-              <Label className="mb-1 text-xs font-bold uppercase tracking-wider text-on-surface-variant">
+              <Label className="mb-1 text-label-md font-bold uppercase tracking-wider text-on-surface-variant">
                 {t("additional.vat_address")}
               </Label>
               <Input
                 name="vat.address"
-                aria-describedby={
-                  vatErrors.address ? "vat-address-error" : undefined
-                }
+                aria-describedby={vatErrors.address ? "vat-address-error" : undefined}
                 aria-invalid={Boolean(vatErrors.address)}
                 className="border-outline-variant bg-white aria-invalid:border-error aria-invalid:ring-error"
                 onChange={() => onVatFieldChange("address")}
@@ -266,7 +252,7 @@ function AdditionalRequirementsSection({
                 type="text"
               />
               {vatErrors.address ? (
-                <p id="vat-address-error" className="mt-1 text-sm text-error">
+                <p id="vat-address-error" className="mt-1 text-body-sm text-error">
                   {vatErrors.address}
                 </p>
               ) : null}
@@ -292,20 +278,18 @@ function PurchaseNoticeModal({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[85vh] max-w-lg overflow-y-auto bg-white p-6 sm:p-8">
         <DialogHeader>
-          <DialogTitle className="font-heading text-2xl uppercase tracking-wide text-brand-strong">
+          <DialogTitle className="font-heading text-title-lg uppercase tracking-wide text-brand-strong">
             {t("notice.title")}
           </DialogTitle>
-          <DialogDescription className="text-sm text-on-surface-variant">
+          <DialogDescription className="text-body-sm text-on-surface-variant">
             {t("notice.description")}
           </DialogDescription>
         </DialogHeader>
-        <div className="mt-4 space-y-4 text-sm leading-relaxed text-on-surface">
+        <div className="mt-4 space-y-4 text-body-sm leading-relaxed text-on-surface">
           {(["payment", "proof", "lead_time", "returns"] as const).map((section) => (
             <div key={section} className="rounded-lg bg-surface-container-low p-4">
-              <h4 className="font-semibold text-brand-strong">
-                {t(`notice.${section}_title`)}
-              </h4>
-              <p className="mt-1 text-xs text-on-surface-variant sm:text-sm">
+              <h4 className="font-semibold text-brand-strong">{t(`notice.${section}_title`)}</h4>
+              <p className="mt-1 text-label-md text-on-surface-variant sm:text-body-sm">
                 {t(`notice.${section}_body`)}
               </p>
             </div>
@@ -419,12 +403,15 @@ export function CheckoutForm({
 
           {/* Pricing status for the chosen ward while the rest of the checkout is hidden. */}
           {!pricingRevealed && !contactRequired && pricingStatus === "loading" ? (
-            <p role="status" className="text-sm text-on-surface-variant">
+            <p role="status" className="text-body-sm text-on-surface-variant">
               {t("summary.quote_loading")}
             </p>
           ) : null}
           {!pricingRevealed && !contactRequired && pricingStatus === "error" ? (
-            <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-error/20 bg-error-container px-4 py-3 text-sm text-error">
+            <div
+              role="alert"
+              className="flex flex-wrap items-center gap-3 rounded-lg border border-error/20 bg-error-container px-4 py-3 text-body-sm text-error"
+            >
               <span className="flex-1">{quoteError}</span>
               <Button type="button" variant="outline" size="sm" onClick={onRetryQuote}>
                 {t("errors.retry")}
@@ -463,12 +450,10 @@ export function CheckoutForm({
           <div className={contactRequired ? "hidden" : "space-y-12"}>
             {/* Cam kết lưu ý mua hàng trước khi thanh toán */}
             <div className="mt-8 space-y-4">
-              <Label className="group flex cursor-pointer items-start gap-3 text-sm text-on-surface">
+              <Label className="group flex cursor-pointer items-start gap-3 text-body-sm text-on-surface">
                 <Checkbox
                   checked={agreementChecked}
-                  onCheckedChange={(checked) =>
-                    onAgreementCheckedChange(Boolean(checked))
-                  }
+                  onCheckedChange={(checked) => onAgreementCheckedChange(Boolean(checked))}
                   className="mt-0.5 h-5 w-5 rounded-none border-2 border-outline-variant text-primary data-[state=checked]:border-primary data-[state=checked]:bg-primary"
                 />
                 <span className="leading-tight">
@@ -499,14 +484,12 @@ export function CheckoutForm({
                   contactRequired !== null ||
                   !totals
                 }
-                className="w-full rounded-md bg-action-positive py-8 font-label-md text-label-md uppercase tracking-widest text-white shadow-xl transition-all hover:bg-action-positive-hover hover:shadow-2xl active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+                className="w-full rounded-md bg-action-positive py-8 text-label-md uppercase tracking-widest text-white shadow-xl transition-all hover:bg-action-positive-hover hover:shadow-2xl active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {submitting
-                  ? t("submitting")
-                  : t("submit")}
+                {submitting ? t("submitting") : t("submit")}
               </Button>
               {!totals && !submitting ? (
-                <p className="mt-3 text-center text-sm text-on-surface-variant">
+                <p className="mt-3 text-center text-body-sm text-on-surface-variant">
                   {pricingRevealed ? t("production_time.required") : t("summary.price_pending")}
                 </p>
               ) : null}

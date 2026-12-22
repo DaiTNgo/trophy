@@ -58,11 +58,11 @@ export function HeroSection() {
                 </div>
                 <div className="absolute inset-0 z-10 bg-gradient-to-r from-[color:color-mix(in_srgb,var(--brand-hero)_94%,transparent)] via-[color:color-mix(in_srgb,var(--brand-hero)_60%,transparent)] to-transparent" />
                 <div className="absolute inset-x-0 bottom-0 z-10 h-32 bg-gradient-to-t from-[color:color-mix(in_srgb,var(--brand-hero)_70%,transparent)] to-transparent" />
-                <Container className="py-12 md:py-16">
-                  <div className="relative z-20 mx-auto w-full max-w-container-max px-margin-mobile md:px-margin-desktop">
+                <Container>
+                  <div className="relative z-20">
                     <div className="max-w-2xl">
                       <div className="mb-5">
-                        <span className="font-label-md text-label-md uppercase tracking-[0.35em] text-brand-accent">
+                        <span className="text-label-md uppercase tracking-[0.35em] text-brand-accent">
                           {slide.eyebrow}
                         </span>
                       </div>
@@ -70,25 +70,25 @@ export function HeroSection() {
                         {slide.headlines.map((line, j) => (
                           <span
                             key={line}
-                            className={`block text-[42px] leading-tight sm:text-[52px] md:text-[60px] lg:text-[64px] ${j === slide.headlines.length - 1 ? "text-brand-accent" : ""}`}
+                            className={`block text-headline-lg leading-tight sm:text-display-sm md:text-display-md lg:text-display-md ${j === slide.headlines.length - 1 ? "text-brand-accent" : ""}`}
                           >
                             {line}
                           </span>
                         ))}
                       </h1>
-                      <p className="mb-8 max-w-md font-body-lg text-body-lg leading-relaxed text-white/80">
+                      <p className="mb-8 max-w-md text-body-lg leading-relaxed text-white/80">
                         {slide.body}
                       </p>
                       <div className="mb-10 flex flex-col items-start gap-3 sm:flex-row sm:gap-4">
                         <Link
                           to="/products"
-                          className="rounded-lg border-2 border-transparent bg-action-support px-5 py-3 text-center font-label-md text-label-md uppercase tracking-widest text-white transition-all duration-300 hover:bg-action-support-hover active:translate-y-px md:px-8 md:py-4"
+                          className="rounded-lg border-2 border-transparent bg-action-support px-5 py-3 text-center text-label-md uppercase tracking-widest text-white transition-all duration-300 hover:bg-action-support-hover active:translate-y-px md:px-8 md:py-4"
                         >
                           {slide.cta}
                         </Link>
                         <Link
                           to="/contact"
-                          className="rounded-lg border-2 border-white/60 px-5 py-3 text-center font-label-md text-label-md uppercase tracking-widest text-white transition-all duration-300 hover:border-brand-accent hover:bg-white/10 active:translate-y-px md:px-8 md:py-4"
+                          className="rounded-lg border-2 border-white/60 px-5 py-3 text-center text-label-md uppercase tracking-widest text-white transition-all duration-300 hover:border-brand-accent hover:bg-white/10 active:translate-y-px md:px-8 md:py-4"
                         >
                           {slide.cta2}
                         </Link>
@@ -107,9 +107,7 @@ export function HeroSection() {
               key={i}
               onClick={() => api?.scrollTo(i)}
               className={`h-2 rounded-full transition-all duration-300 ${
-                i === current
-                  ? "w-8 bg-brand-accent"
-                  : "w-2 bg-white/50 hover:bg-white/80"
+                i === current ? "w-8 bg-brand-accent" : "w-2 bg-white/50 hover:bg-white/80"
               }`}
               aria-label={t("hero_slide_aria_label", { slide: i + 1 })}
             />

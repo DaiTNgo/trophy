@@ -29,13 +29,11 @@ export function Pagination({ currentPage, totalPages, onPageChange }: Pagination
         const showGap = index > 0 && pages[index] - pages[index - 1] > 1;
         return (
           <div key={page} className="flex items-center gap-2">
-            {showGap ? (
-              <span className="px-1 text-on-surface-variant">...</span>
-            ) : null}
+            {showGap ? <span className="px-1 text-on-surface-variant">...</span> : null}
             <button
               onClick={() => onPageChange?.(page)}
               aria-current={page === currentPage ? "page" : undefined}
-              className={`flex h-7 min-w-7 items-center justify-center rounded-[2px] border px-2 font-body-md text-[11px] font-bold uppercase transition-colors ${
+              className={`flex h-7 min-w-7 items-center justify-center rounded-[2px] border px-2 text-label-sm font-bold uppercase transition-colors ${
                 page === currentPage
                   ? "border-brand-strong bg-brand-strong text-white"
                   : "border-border-subtle bg-surface-base text-text-muted hover:border-brand-support hover:text-brand-support"

@@ -22,13 +22,13 @@ export function SocialShareButtons() {
 
   return (
     <div className="flex items-center gap-2">
-      <span className="text-sm text-gray-400">{t("share_label")}</span>
+      <span className="text-body-sm text-text-muted">{t("share_label")}</span>
       <a
         href={zaloHref}
         target="_blank"
         rel="noopener noreferrer"
         aria-label="Zalo"
-        className="flex h-9 w-9 items-center justify-center rounded-full border border-gray-200 text-xs font-bold text-brand-support transition-colors hover:bg-brand-support hover:text-white"
+        className="flex h-9 w-9 items-center justify-center rounded-full border border-gray-200 text-label-md font-bold text-brand-support transition-colors hover:bg-brand-support hover:text-white"
       >
         Z
       </a>
@@ -37,7 +37,7 @@ export function SocialShareButtons() {
         target="_blank"
         rel="noopener noreferrer"
         aria-label="Facebook"
-        className="flex h-9 w-9 items-center justify-center rounded-full border border-gray-200 text-xs font-bold text-brand-support transition-colors hover:bg-brand-support hover:text-white"
+        className="flex h-9 w-9 items-center justify-center rounded-full border border-gray-200 text-label-md font-bold text-brand-support transition-colors hover:bg-brand-support hover:text-white"
       >
         f
       </a>

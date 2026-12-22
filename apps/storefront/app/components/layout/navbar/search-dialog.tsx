@@ -1,17 +1,8 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Search, X } from "lucide-react";
-import {
-  Dialog,
-  DialogContent,
-  DialogTrigger,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from "@/components/ui/input-group";
+import { Dialog, DialogContent, DialogTrigger, DialogTitle } from "@/components/ui/dialog";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Container } from "@/components/container";
 import { useSearch } from "@/hooks/useSearch";
 import { SearchResults } from "./SearchResults";
@@ -39,11 +30,11 @@ export function NavbarSearchDialog() {
           <div className="w-full max-w-3xl mx-auto mt-4">
             <InputGroup className="border-0 border-b-2 border-gray-200 rounded-none shadow-none bg-transparent h-auto focus-within:ring-0 has-[[data-slot=input-group-control]:focus-visible]:ring-0 has-[[data-slot=input-group-control]:focus-visible]:border-primary">
               <InputGroupAddon>
-                <Search className="text-lg text-gray-400" />
+                <Search className="text-body-lg text-text-muted" />
               </InputGroupAddon>
               <InputGroupInput
                 autoFocus
-                className="bg-transparent border-0 px-0 py-2 h-auto text-lg font-light text-gray-900 placeholder:text-gray-300 focus-visible:outline-none focus-visible:ring-0"
+                className="bg-transparent border-0 px-0 py-2 h-auto text-body-lg font-normal text-text-base placeholder:text-text-muted focus-visible:outline-none focus-visible:ring-0"
                 placeholder={t("search_dialog_placeholder")}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
@@ -55,7 +46,7 @@ export function NavbarSearchDialog() {
                     className="flex items-center justify-center w-6 h-6 rounded-full hover:bg-gray-100 transition-colors"
                     aria-label={t("search_clear")}
                   >
-                    <X className="w-5 h-5 text-gray-400" />
+                    <X className="w-5 h-5 text-text-muted" />
                   </button>
                 </InputGroupAddon>
               )}

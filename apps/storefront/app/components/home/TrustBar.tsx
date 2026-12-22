@@ -20,12 +20,9 @@ export function TrustBar() {
         {claims.map((label, i) => {
           const Icon = TRUST_ICONS[i];
           return (
-            <div
-              key={label}
-              className="flex items-center gap-2.5 px-8 py-2 flex-1 justify-center"
-            >
+            <div key={label} className="flex items-center gap-2.5 px-8 py-2 flex-1 justify-center">
               <Icon size={14} />
-              <span className="text-[11px] font-semibold tracking-wide uppercase text-white/90">
+              <span className="text-label-sm font-semibold tracking-wide uppercase text-white/90">
                 {label}
               </span>
             </div>
@@ -46,7 +43,7 @@ export function TrustBar() {
                 <CarouselItem key={label}>
                   <div className="flex items-center justify-center gap-2 px-5 py-2.5">
                     <Icon size={13} />
-                    <span className="text-[10px] font-semibold tracking-wide uppercase whitespace-nowrap">
+                    <span className="text-label-sm font-semibold tracking-wide uppercase whitespace-nowrap">
                       {label}
                     </span>
                   </div>
@@ -54,8 +51,16 @@ export function TrustBar() {
               );
             })}
           </CarouselContent>
-          <CarouselPrevious variant={"ghost"} size='icon' className="z-10 left-0.5 top-1/2 -translate-y-1/2" />
-          <CarouselNext variant={"ghost"} size='icon' className="z-10 right-0.5 top-1/2 -translate-y-1/2" />
+          <CarouselPrevious
+            variant={"ghost"}
+            size="icon"
+            className="z-10 left-0.5 top-1/2 -translate-y-1/2"
+          />
+          <CarouselNext
+            variant={"ghost"}
+            size="icon"
+            className="z-10 right-0.5 top-1/2 -translate-y-1/2"
+          />
         </Carousel>
       </div>
     </div>

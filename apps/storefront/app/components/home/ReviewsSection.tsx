@@ -7,11 +7,7 @@ const CARD_GRADIENTS = [
   "bg-gradient-to-b from-[#98b8a8] to-white",
 ];
 
-const BORDER_COLORS = [
-  "border-[#c8b0a0]/40",
-  "border-[#a0b8c8]/40",
-  "border-[#98b8a8]/40",
-];
+const BORDER_COLORS = ["border-[#c8b0a0]/40", "border-[#a0b8c8]/40", "border-[#98b8a8]/40"];
 
 const HOVER_BORDER_COLORS = [
   "group-hover:border-[#c8b0a0]/60",
@@ -28,35 +24,36 @@ const SHADOW_COLORS = [
 export function ReviewsSection() {
   const { t } = useTranslation("home");
   const guarantees = t("guarantees", { returnObjects: true }) as {
-    role: string; quote: string;
+    role: string;
+    quote: string;
   }[];
 
   return (
-    <section className="relative py-16 md:py-20 overflow-hidden bg-surface-base">
-
+    <section className="relative py-12 md:py-16 overflow-hidden bg-surface-base">
       <Container className="relative">
-        <div className="text-center mb-16 md:mb-20 reveal active">
-          <p className="mb-3 font-label-md text-label-md uppercase tracking-[0.35em] text-brand-accent">
+        <div className="text-center mb-10 reveal active">
+          <p className="mb-3 text-label-md uppercase tracking-[0.35em] text-brand-accent">
             {t("reviews_eyebrow")}
           </p>
-          <h2 className="font-heading text-[30px] md:text-[40px] uppercase leading-none text-on-surface">
+          <h2 className="font-heading text-headline-md md:text-headline-lg uppercase leading-none text-on-surface">
             {t("reviews_title")}
           </h2>
         </div>
 
-        <div className="flex flex-col gap-5 md:flex-row md:items-stretch md:justify-center md:pb-40" style={{ perspective: "1200px" }}>
+        <div
+          className="flex flex-col gap-5 md:flex-row md:items-stretch md:justify-center"
+          style={{ perspective: "1200px" }}
+        >
           {guarantees.map((g, i) => {
             return (
-              <div
-                key={g.role}
-                className="gs-card group"
-                data-index={i}
-              >
-                <div className={`flex h-full w-full flex-col rounded-xl ${CARD_GRADIENTS[i]} border ${BORDER_COLORS[i]} ${HOVER_BORDER_COLORS[i]} ${SHADOW_COLORS[i]} px-6 py-7 transition-all duration-400 group-hover:-translate-y-1 md:w-[280px] md:min-h-[325px] md:px-8 md:py-8`}>
-                  <p className="font-bold text-[13px] uppercase tracking-[0.08em] text-on-surface mb-2">
+              <div key={g.role} className="gs-card group" data-index={i}>
+                <div
+                  className={`flex h-full w-full flex-col rounded-xl ${CARD_GRADIENTS[i]} border ${BORDER_COLORS[i]} ${HOVER_BORDER_COLORS[i]} ${SHADOW_COLORS[i]} px-6 py-7 transition-all duration-400 group-hover:-translate-y-1 md:w-[280px] md:min-h-[325px] md:px-8 md:py-8`}
+                >
+                  <p className="font-bold text-label-lg uppercase tracking-[0.08em] text-on-surface mb-2">
                     {g.role}
                   </p>
-                  <p className="font-body-md text-[15px] leading-loose text-on-surface-variant md:text-[16px]">
+                  <p className="text-body-md leading-loose text-on-surface-variant md:text-body-md">
                     "{g.quote}"
                   </p>
                 </div>
@@ -71,9 +68,6 @@ export function ReviewsSection() {
           transform-origin: bottom center;
         }
         @media (min-width: 768px) {
-          .gs-card {
-            margin-bottom: -180px;
-          }
           .gs-card[data-index="0"] {
             transform: translateY(-6px) rotate(-18deg);
             z-index: 1;

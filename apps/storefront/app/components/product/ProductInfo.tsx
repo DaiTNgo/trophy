@@ -1,12 +1,4 @@
-import {
-  Award,
-  ChevronDown,
-  Package,
-  Phone,
-  Star,
-  StarHalf,
-  Truck,
-} from "lucide-react";
+import { Award, ChevronDown, Package, Phone, Star, StarHalf, Truck } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -64,12 +56,10 @@ export function ProductInfo({
         {Array.from({ length: fullStars }).map((_, i) => (
           <Star key={`full-${i}`} className="size-4" fill="currentColor" />
         ))}
-        {hasHalfStar ? (
-          <StarHalf className="size-4" fill="currentColor" />
-        ) : null}
+        {hasHalfStar ? <StarHalf className="size-4" fill="currentColor" /> : null}
       </div>
       {reviewsCount > 0 ? (
-        <span className="text-sm text-text-muted">({reviewsCount})</span>
+        <span className="text-body-sm text-text-muted">({reviewsCount})</span>
       ) : null}
     </div>
   );
@@ -80,7 +70,7 @@ export function ProductInfo({
       {isContactPrice ? (
         <Link
           to={contactHref ?? "/contact"}
-          className="flex h-12 w-full items-center justify-center gap-2 rounded bg-brand-hero px-6 text-sm font-bold uppercase tracking-[0.1em] text-white transition hover:brightness-90"
+          className="flex h-12 w-full items-center justify-center gap-2 rounded bg-brand-hero px-6 text-body-sm font-bold uppercase tracking-[0.1em] text-white transition hover:brightness-90"
         >
           <Phone className="size-4" />
           {t("btn_contact_price")}
@@ -92,14 +82,14 @@ export function ProductInfo({
             type="button"
             onClick={onPrimaryAction}
             disabled={primaryActionDisabled}
-            className="flex h-12 w-full items-center justify-center gap-2 rounded bg-action-commerce px-6 text-sm font-bold uppercase tracking-[0.1em] text-white transition hover:bg-action-commerce-hover active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex h-12 w-full items-center justify-center gap-2 rounded bg-action-commerce px-6 text-body-sm font-bold uppercase tracking-[0.1em] text-white transition hover:bg-action-commerce-hover active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {primaryActionLabel}
           </button>
         </>
       )}
       {primaryActionMessage ? (
-        <p className="text-xs text-text-muted">{primaryActionMessage}</p>
+        <p className="text-label-md text-text-muted">{primaryActionMessage}</p>
       ) : null}
     </div>
   );
@@ -109,17 +99,15 @@ export function ProductInfo({
       <aside className="space-y-0">
         {/* Title + Rating + Price block */}
         <div className="mb-5">
-          <h1 className="mb-2 font-heading text-[34px] uppercase leading-none tracking-[0.02em] text-brand-strong">
+          <h1 className="mb-2 font-heading text-headline-md uppercase leading-none tracking-[0.02em] text-brand-strong">
             {title}
           </h1>
           <div className="mb-3 flex items-center gap-3">{starsEl}</div>
-          <p className="font-body text-[32px] font-bold leading-none tracking-[0.02em] text-action-positive">
+          <p className="font-body text-headline-md font-bold leading-none tracking-[0.02em] text-action-positive">
             {price}
           </p>
           {description ? (
-            <p className="mt-3 text-sm leading-relaxed text-text-base">
-              {description}
-            </p>
+            <p className="mt-3 text-body-sm leading-relaxed text-text-base">{description}</p>
           ) : null}
         </div>
 
@@ -129,7 +117,7 @@ export function ProductInfo({
             {displayBadges.map((badge, i) => (
               <div
                 key={i}
-                className="flex shrink-0 items-center gap-1.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.04em] text-brand-strong whitespace-nowrap"
+                className="flex shrink-0 items-center gap-1.5 text-label-sm sm:text-label-sm font-bold uppercase tracking-[0.04em] text-brand-strong whitespace-nowrap"
               >
                 <span className="shrink-0 text-brand-accent">{badge.icon}</span>
                 <span className="whitespace-nowrap">{badge.label}</span>
@@ -139,14 +127,10 @@ export function ProductInfo({
         ) : null}
 
         {/* Variant options */}
-        {variantSelector ? (
-          <div className="mb-5 space-y-4">{variantSelector}</div>
-        ) : null}
+        {variantSelector ? <div className="mb-5 space-y-4">{variantSelector}</div> : null}
 
         {/* Customization form */}
-        {customizationSection ? (
-          <div className="mb-5">{customizationSection}</div>
-        ) : null}
+        {customizationSection ? <div className="mb-5">{customizationSection}</div> : null}
 
         {/* CTA */}
         {ctaButtons}
@@ -157,24 +141,22 @@ export function ProductInfo({
   return (
     <aside className="space-y-5">
       <div className="rounded-lg border border-border-subtle bg-white p-5 md:p-6">
-        <h1 className="mb-2 font-heading text-[34px] uppercase leading-none tracking-[0.02em] text-brand-strong">
+        <h1 className="mb-2 font-heading text-headline-md uppercase leading-none tracking-[0.02em] text-brand-strong">
           {title}
         </h1>
         <div className="mb-3 flex items-center gap-3">{starsEl}</div>
-        <p className="mb-4 font-body text-[32px] font-bold leading-none tracking-[0.02em] text-action-positive">
+        <p className="mb-4 font-body text-headline-md font-bold leading-none tracking-[0.02em] text-action-positive">
           {price}
         </p>
         {description ? (
-          <p className="mb-4 text-sm leading-relaxed text-text-base">
-            {description}
-          </p>
+          <p className="mb-4 text-body-sm leading-relaxed text-text-base">{description}</p>
         ) : null}
         {displayBadges.length > 0 ? (
           <div className="flex flex-wrap gap-4 border-t border-border-subtle pt-4">
             {displayBadges.map((badge, i) => (
               <div
                 key={i}
-                className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-brand-strong"
+                className="flex items-center gap-1.5 text-label-sm font-bold uppercase tracking-[0.12em] text-brand-strong"
               >
                 <span className="text-brand-accent">{badge.icon}</span>
                 {badge.label}
@@ -193,9 +175,7 @@ export function ProductInfo({
         </div>
       ) : null}
 
-      <div className="rounded-lg border border-border-subtle bg-white p-5 md:p-6">
-        {ctaButtons}
-      </div>
+      <div className="rounded-lg border border-border-subtle bg-white p-5 md:p-6">{ctaButtons}</div>
     </aside>
   );
 }
@@ -224,7 +204,7 @@ export function ProductDetailSections({
       <div className="divide-y divide-border-subtle">
         {hasWhyThisProductContent ? (
           <details className="group" open>
-            <summary className="flex cursor-pointer list-none items-center justify-between px-6 py-4 text-sm font-bold uppercase tracking-[0.12em] text-text-base">
+            <summary className="flex cursor-pointer list-none items-center justify-between px-6 py-4 text-body-sm font-bold uppercase tracking-[0.12em] text-text-base">
               <span className="flex items-center gap-2">
                 <Award className="size-4 text-text-muted" />
                 {t("section_why_this_product")}
@@ -232,9 +212,12 @@ export function ProductDetailSections({
               <ChevronDown className="size-4 text-text-muted transition-transform duration-200 group-open:rotate-180" />
             </summary>
             {whyThisProductHtml.trim().length > 0 ? (
-              <div className="prose-article px-6 pb-6" dangerouslySetInnerHTML={{ __html: whyThisProductHtml }} />
+              <div
+                className="prose-article px-6 pb-6"
+                dangerouslySetInnerHTML={{ __html: whyThisProductHtml }}
+              />
             ) : (
-              <div className="px-6 pb-6 text-sm leading-relaxed text-text-muted">
+              <div className="px-6 pb-6 text-body-sm leading-relaxed text-text-muted">
                 {description}
               </div>
             )}
@@ -243,7 +226,7 @@ export function ProductDetailSections({
 
         {hasSpecificationsContent ? (
           <details className="group">
-            <summary className="flex cursor-pointer list-none items-center justify-between px-6 py-4 text-sm font-bold uppercase tracking-[0.12em] text-text-base">
+            <summary className="flex cursor-pointer list-none items-center justify-between px-6 py-4 text-body-sm font-bold uppercase tracking-[0.12em] text-text-base">
               <span className="flex items-center gap-2">
                 <Package className="size-4 text-text-muted" />
                 {t("section_specifications")}
@@ -251,16 +234,17 @@ export function ProductDetailSections({
               <ChevronDown className="size-4 text-text-muted transition-transform duration-200 group-open:rotate-180" />
             </summary>
             {specificationsHtml.trim().length > 0 ? (
-              <div className="prose-article px-6 pb-6" dangerouslySetInnerHTML={{ __html: specificationsHtml }} />
+              <div
+                className="prose-article px-6 pb-6"
+                dangerouslySetInnerHTML={{ __html: specificationsHtml }}
+              />
             ) : (
               <div className="px-6 pb-6">
-                <div className="grid grid-cols-2 gap-y-2 text-sm">
+                <div className="grid grid-cols-2 gap-y-2 text-body-sm">
                   {Object.entries(specs).map(([name, value]) => (
                     <div key={name} className="contents">
                       <span className="text-text-muted">{name}:</span>
-                      <span className="font-semibold text-text-base">
-                        {value}
-                      </span>
+                      <span className="font-semibold text-text-base">{value}</span>
                     </div>
                   ))}
                 </div>
@@ -270,7 +254,7 @@ export function ProductDetailSections({
         ) : null}
 
         <details className="group">
-          <summary className="flex cursor-pointer list-none items-center justify-between px-6 py-4 text-sm font-bold uppercase tracking-[0.12em] text-text-base">
+          <summary className="flex cursor-pointer list-none items-center justify-between px-6 py-4 text-body-sm font-bold uppercase tracking-[0.12em] text-text-base">
             <span className="flex items-center gap-2">
               <Truck className="size-4 text-text-muted" />
               {t("section_shipping_fulfillment")}
@@ -278,9 +262,12 @@ export function ProductDetailSections({
             <ChevronDown className="size-4 text-text-muted transition-transform duration-200 group-open:rotate-180" />
           </summary>
           {shippingHtml.trim().length > 0 ? (
-            <div className="prose-article px-6 pb-6" dangerouslySetInnerHTML={{ __html: shippingHtml }} />
+            <div
+              className="prose-article px-6 pb-6"
+              dangerouslySetInnerHTML={{ __html: shippingHtml }}
+            />
           ) : (
-            <div className="px-6 pb-6 text-sm leading-relaxed text-text-muted">
+            <div className="px-6 pb-6 text-body-sm leading-relaxed text-text-muted">
               {t("shipping_policy_body")}
             </div>
           )}

@@ -79,19 +79,26 @@ export default function AboutRoute() {
   const { t } = useTranslation("about");
 
   const products = t("products_items", { returnObjects: true }) as {
-    name: string; material: string; category: string;
+    name: string;
+    material: string;
+    category: string;
   }[];
   const steps = t("process_steps", { returnObjects: true }) as {
-    title: string; body: string;
+    title: string;
+    body: string;
   }[];
   const materials = t("materials_items", { returnObjects: true }) as {
-    name: string; desc: string; use: string;
+    name: string;
+    desc: string;
+    use: string;
   }[];
   const values = t("values_items", { returnObjects: true }) as {
-    title: string; body: string;
+    title: string;
+    body: string;
   }[];
   const clients = t("clients_items", { returnObjects: true }) as {
-    title: string; body: string;
+    title: string;
+    body: string;
   }[];
 
   return (
@@ -102,14 +109,14 @@ export default function AboutRoute() {
       <section className="relative overflow-hidden bg-surface-base pb-24">
         <Container>
           <div className="reveal">
-            <p className="mb-3 font-label-md text-label-md uppercase tracking-[0.35em] text-brand-accent">
+            <p className="mb-3 text-label-md uppercase tracking-[0.35em] text-brand-accent">
               {t("products_label")}
             </p>
-            <h2 className="mb-4 font-heading text-[36px] uppercase leading-10 text-on-surface md:text-[44px]">
+            <h2 className="mb-4 font-heading text-headline-md uppercase leading-10 text-on-surface md:text-headline-lg">
               {t("products_title")}
             </h2>
             <div className="mb-6 h-[3px] w-16 bg-brand-support" />
-            <p className="mb-14 max-w-2xl font-body-lg text-body-lg leading-relaxed text-on-surface-variant">
+            <p className="mb-14 max-w-2xl text-body-lg leading-relaxed text-on-surface-variant">
               {t("products_desc")}
             </p>
 
@@ -126,10 +133,10 @@ export default function AboutRoute() {
                     loading="lazy"
                   />
                   <div className="px-3 py-2.5">
-                    <p className="text-center text-[13px] font-bold uppercase tracking-wide text-on-surface">
+                    <p className="text-center text-label-lg font-bold uppercase tracking-wide text-on-surface">
                       {product.name}
                     </p>
-                    <p className="mt-0.5 text-center text-[12px] font-semibold text-on-surface-variant">
+                    <p className="mt-0.5 text-center text-label-md font-semibold text-on-surface-variant">
                       {product.material}
                     </p>
                   </div>
@@ -139,7 +146,7 @@ export default function AboutRoute() {
 
             <Link
               to="/products"
-              className="mx-auto mt-10 flex w-fit items-center gap-2 rounded-lg border-2 border-brand-strong px-8 py-3.5 font-label-md text-label-md uppercase tracking-widest text-brand-strong transition-all duration-300 hover:bg-brand-strong hover:text-white"
+              className="mx-auto mt-10 flex w-fit items-center gap-2 rounded-lg border-2 border-brand-strong px-8 py-3.5 text-label-md uppercase tracking-widest text-brand-strong transition-all duration-300 hover:bg-brand-strong hover:text-white"
             >
               {t("products_cta")}
               <ArrowRight className="size-4" />
@@ -152,14 +159,14 @@ export default function AboutRoute() {
       <section className="bg-surface-container-low py-24">
         <Container>
           <div className="reveal">
-            <p className="mb-3 font-label-md text-label-md uppercase tracking-[0.35em] text-brand-accent">
+            <p className="mb-3 text-label-md uppercase tracking-[0.35em] text-brand-accent">
               {t("process_label")}
             </p>
-            <h2 className="mb-4 font-heading text-[36px] uppercase leading-snug text-on-surface md:text-[44px]">
+            <h2 className="mb-4 font-heading text-headline-md uppercase leading-snug text-on-surface md:text-headline-lg">
               {t("process_title")}
             </h2>
             <div className="mb-6 h-[3px] w-16 bg-brand-support" />
-            <p className="mb-14 max-w-2xl font-body-lg text-body-lg leading-relaxed text-on-surface-variant">
+            <p className="mb-14 max-w-2xl text-body-lg leading-relaxed text-on-surface-variant">
               {t("process_desc")}
             </p>
 
@@ -174,12 +181,12 @@ export default function AboutRoute() {
                   >
                     <div className="flex h-full flex-col items-center p-8 text-center">
                       <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-xl bg-gradient-to-br from-brand-strong to-brand-support shadow-lg shadow-brand-strong/20 transition-transform duration-500 group-hover:scale-110 group-hover:rotate-3">
-                        <StepIcon className="text-[24px] text-white" />
+                        <StepIcon className="text-title-lg text-white" />
                       </div>
-                      <h3 className="mb-3 font-heading text-[22px] uppercase text-on-surface">
+                      <h3 className="mb-3 font-heading text-title-md uppercase text-on-surface">
                         {step.title}
                       </h3>
-                      <p className="flex-1 font-body-md text-body-md leading-relaxed text-on-surface-variant">
+                      <p className="flex-1 text-body-md leading-relaxed text-on-surface-variant">
                         {step.body}
                       </p>
                     </div>
@@ -197,10 +204,10 @@ export default function AboutRoute() {
         <div className="pointer-events-none absolute -bottom-16 right-[10%] h-32 w-32 rotate-45 border border-brand-accent/10" />
         <Container>
           <div className="reveal">
-            <p className="mb-3 font-label-md text-label-md uppercase tracking-[0.35em] text-brand-accent">
+            <p className="mb-3 text-label-md uppercase tracking-[0.35em] text-brand-accent">
               {t("materials_label")}
             </p>
-            <h2 className="mb-14 font-heading text-[36px] uppercase leading-10 text-on-surface md:text-[44px]">
+            <h2 className="mb-14 font-heading text-headline-md uppercase leading-10 text-on-surface md:text-headline-lg">
               {t("materials_title")}
             </h2>
 
@@ -220,15 +227,15 @@ export default function AboutRoute() {
                     <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-black/60" />
                     <div className="relative z-10 flex h-[340px] flex-col p-7">
                       <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-white/20 backdrop-blur-sm">
-                        <MatIcon className="text-[22px] text-white" />
+                        <MatIcon className="text-title-md text-white" />
                       </div>
-                      <h3 className="mb-3 font-heading text-[22px] uppercase text-white">
+                      <h3 className="mb-3 font-heading text-title-md uppercase text-white">
                         {mat.name}
                       </h3>
-                      <p className="flex-1 font-body-md text-body-md leading-relaxed text-white/80">
+                      <p className="flex-1 text-body-md leading-relaxed text-white/80">
                         {mat.desc}
                       </p>
-                      <p className="h-[3rem] font-label-md text-label-md text-[12px] uppercase tracking-wide text-brand-accent">
+                      <p className="h-[3rem] text-label-md text-label-md uppercase tracking-wide text-brand-accent">
                         {mat.use}
                       </p>
                     </div>
@@ -246,14 +253,14 @@ export default function AboutRoute() {
         <div className="pointer-events-none absolute left-[10%] top-[60%] h-6 w-6 rotate-45 bg-brand-strong/10" />
         <Container>
           <div className="reveal">
-            <p className="mb-3 font-label-md text-label-md uppercase tracking-[0.35em] text-brand-accent">
+            <p className="mb-3 text-label-md uppercase tracking-[0.35em] text-brand-accent">
               {t("values_label")}
             </p>
-            <h2 className="mb-4 font-heading text-[36px] uppercase leading-10 text-on-surface md:text-[44px]">
+            <h2 className="mb-4 font-heading text-headline-md uppercase leading-10 text-on-surface md:text-headline-lg">
               {t("values_title")}
             </h2>
             <div className="mb-6 h-[3px] w-16 bg-brand-support" />
-            <p className="mb-14 max-w-2xl font-body-lg text-body-lg leading-relaxed text-on-surface-variant">
+            <p className="mb-14 max-w-2xl text-body-lg leading-relaxed text-on-surface-variant">
               {t("values_desc")}
             </p>
 
@@ -273,14 +280,12 @@ export default function AboutRoute() {
                     <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-black/60" />
                     <div className="relative z-10 flex min-h-[300px] flex-col p-7">
                       <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-white/20 backdrop-blur-sm">
-                        <ValIcon className="text-[22px] text-white" />
+                        <ValIcon className="text-title-md text-white" />
                       </div>
-                      <h3 className="mb-3 font-heading text-[22px] uppercase text-white">
+                      <h3 className="mb-3 font-heading text-title-md uppercase text-white">
                         {v.title}
                       </h3>
-                      <p className="font-body-md text-body-md leading-relaxed text-white/80">
-                        {v.body}
-                      </p>
+                      <p className="text-body-md leading-relaxed text-white/80">{v.body}</p>
                     </div>
                   </div>
                 );
@@ -294,14 +299,14 @@ export default function AboutRoute() {
       <section className="relative overflow-hidden bg-surface-base py-24">
         <Container>
           <div className="reveal">
-            <p className="mb-3 font-label-md text-label-md uppercase tracking-[0.35em] text-brand-accent">
+            <p className="mb-3 text-label-md uppercase tracking-[0.35em] text-brand-accent">
               {t("clients_label")}
             </p>
-            <h2 className="mb-4 font-heading text-[36px] uppercase leading-10 text-on-surface md:text-[44px]">
+            <h2 className="mb-4 font-heading text-headline-md uppercase leading-10 text-on-surface md:text-headline-lg">
               {t("clients_title")}
             </h2>
             <div className="mb-6 h-[3px] w-16 bg-brand-support" />
-            <p className="mb-14 max-w-2xl font-body-lg text-body-lg leading-relaxed text-on-surface-variant">
+            <p className="mb-14 max-w-2xl text-body-lg leading-relaxed text-on-surface-variant">
               {t("clients_desc")}
             </p>
 
@@ -321,14 +326,12 @@ export default function AboutRoute() {
                     <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-black/60" />
                     <div className="relative z-10 flex min-h-[280px] flex-col p-7">
                       <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-white/20 backdrop-blur-sm">
-                        <ClientIcon className="text-[22px] text-white" />
+                        <ClientIcon className="text-title-md text-white" />
                       </div>
-                      <h3 className="mb-3 font-heading text-[22px] uppercase text-white">
+                      <h3 className="mb-3 font-heading text-title-md uppercase text-white">
                         {client.title}
                       </h3>
-                      <p className="font-body-md text-body-md leading-relaxed text-white/80">
-                        {client.body}
-                      </p>
+                      <p className="text-body-md leading-relaxed text-white/80">{client.body}</p>
                     </div>
                   </div>
                 );
@@ -337,12 +340,10 @@ export default function AboutRoute() {
 
             <div className="mx-auto mt-16 max-w-2xl text-center reveal">
               <div className="mx-auto mb-6 h-[3px] w-16 bg-brand-accent" />
-              <p className="font-heading text-[26px] uppercase leading-tight text-on-surface md:text-[32px]">
+              <p className="font-heading text-headline-sm uppercase leading-tight text-on-surface md:text-headline-md">
                 {t("closing_line1")}
                 <br />
-                <span className="text-brand-accent">
-                  {t("closing_line2")}
-                </span>
+                <span className="text-brand-accent">{t("closing_line2")}</span>
                 <br />
                 {t("closing_line3")}
               </p>
@@ -354,7 +355,7 @@ export default function AboutRoute() {
       {/* ── G. Final CTA ─────────────────────────────────────── */}
       <section className="bg-surface-dark px-margin-mobile py-24 md:px-margin-desktop">
         <div className="mx-auto max-w-container-max text-center reveal">
-          <h2 className="font-heading text-[36px] uppercase leading-tight text-white md:text-[48px]">
+          <h2 className="font-heading text-headline-md uppercase leading-tight text-white md:text-headline-lg">
             {t("cta_title_1")}
             <br />
             {t("cta_title_2")}
@@ -362,20 +363,20 @@ export default function AboutRoute() {
           <div className="mx-auto mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">
             <Link
               to="/products"
-              className="inline-flex items-center gap-2 rounded-lg bg-action-support px-10 py-5 font-label-md text-label-md uppercase tracking-widest text-white transition-all duration-300 hover:bg-action-support-hover"
+              className="inline-flex items-center gap-2 rounded-lg bg-action-support px-10 py-5 text-label-md uppercase tracking-widest text-white transition-all duration-300 hover:bg-action-support-hover"
             >
               {t("cta_button_products")}
-              <ArrowRight className="text-[18px]" />
+              <ArrowRight className="text-body-lg" />
             </Link>
             <Link
               to="/contact"
-              className="inline-flex items-center gap-2 rounded-lg border-2 border-white/40 px-10 py-5 font-label-md text-label-md uppercase tracking-widest text-white transition-all duration-300 hover:border-brand-accent hover:bg-white/10"
+              className="inline-flex items-center gap-2 rounded-lg border-2 border-white/40 px-10 py-5 text-label-md uppercase tracking-widest text-white transition-all duration-300 hover:border-brand-accent hover:bg-white/10"
             >
               {t("cta_button_contact")}
             </Link>
           </div>
 
-          <div className="mx-auto mt-16 flex max-w-lg flex-wrap items-center justify-center gap-x-8 gap-y-4 font-body-md text-body-md text-white/60">
+          <div className="mx-auto mt-16 flex max-w-lg flex-wrap items-center justify-center gap-x-8 gap-y-4 text-body-md text-white/60">
             <a
               href="tel:0816999296"
               className="flex items-center gap-2 transition-colors hover:text-brand-accent"

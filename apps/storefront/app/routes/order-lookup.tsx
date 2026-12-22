@@ -5,11 +5,7 @@ import { getLocale } from "../i18n.server";
 import { ProductCustomizationPreview } from "@trophy/customization-react";
 import type { DynamicFontFamily } from "@trophy/customization";
 import type { Route } from "./+types/order-lookup";
-import {
-  backendFontUrl,
-  backendStaticFontUrl,
-  lookupStorefrontOrder,
-} from "../lib/api";
+import { backendFontUrl, backendStaticFontUrl, lookupStorefrontOrder } from "../lib/api";
 import {
   getOrderItemPreviewCustomizationValues,
   selectOrderItemPreview,
@@ -17,12 +13,7 @@ import {
 import { getGenericProductPath } from "../lib/storefront-paths";
 import { formatCurrency } from "../lib/utils";
 
-import {
-  ClipboardCheck,
-  LoaderCircle,
-  PackageSearch,
-  Search,
-} from "lucide-react";
+import { ClipboardCheck, LoaderCircle, PackageSearch, Search } from "lucide-react";
 import {
   Dialog,
   DialogClose,
@@ -59,23 +50,17 @@ export function meta({ loaderData }: Route.MetaArgs) {
 export default function OrderLookupRoute() {
   const { t } = useTranslation("orderLookup");
   const [searchParams] = useSearchParams();
-  const [orderNumber, setOrderNumber] = useState(
-    searchParams.get("orderNumber") ?? "",
-  );
+  const [orderNumber, setOrderNumber] = useState(searchParams.get("orderNumber") ?? "");
   const [phone, setPhone] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [result, setResult] = useState<Awaited<
-    ReturnType<typeof lookupStorefrontOrder>
-  > | null>(null);
+  const [result, setResult] = useState<Awaited<ReturnType<typeof lookupStorefrontOrder>> | null>(
+    null,
+  );
   const [selectedItem, setSelectedItem] = useState<
-    | Awaited<
-        ReturnType<typeof lookupStorefrontOrder>
-      >["order"]["items"][number]
-    | null
+    Awaited<ReturnType<typeof lookupStorefrontOrder>>["order"]["items"][number] | null
   >(null);
-  const [isCustomizationFullscreen, setIsCustomizationFullscreen] =
-    useState(false);
+  const [isCustomizationFullscreen, setIsCustomizationFullscreen] = useState(false);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -98,13 +83,13 @@ export default function OrderLookupRoute() {
     <div className="min-h-[100dvh] bg-surface-base text-on-surface">
       <Container className="py-10 md:py-16">
         <header className="max-w-2xl">
-          <p className="font-label-md text-label-md uppercase tracking-[0.22em] text-brand-accent">
+          <p className="text-label-md uppercase tracking-[0.22em] text-brand-accent">
             {t("eyebrow")}
           </p>
           <h1 className="mt-3 font-heading text-headline-lg uppercase leading-none text-brand-hero md:text-display-sm">
             {t("heading")}
           </h1>
-          <p className="mt-4 max-w-xl font-body-lg text-body-lg leading-relaxed text-on-surface-variant">
+          <p className="mt-4 max-w-xl text-body-lg leading-relaxed text-on-surface-variant">
             {t("description")}
           </p>
         </header>
@@ -125,15 +110,13 @@ export default function OrderLookupRoute() {
                 >
                   {t("form_heading")}
                 </h2>
-                <p className="mt-0.5 text-sm text-on-surface-variant">
-                  {t("form_help")}
-                </p>
+                <p className="mt-0.5 text-body-sm text-on-surface-variant">{t("form_help")}</p>
               </div>
             </div>
 
             <form onSubmit={handleSubmit} className="mt-6 space-y-5">
               <label className="block space-y-2">
-                <span className="text-sm font-semibold text-on-surface">
+                <span className="text-body-sm font-semibold text-on-surface">
                   {t("order_number_label")}
                 </span>
                 <Input
@@ -142,11 +125,11 @@ export default function OrderLookupRoute() {
                   placeholder={t("order_number_placeholder")}
                   autoComplete="off"
                   required
-                  className="h-12 rounded-xl border-border-strong/30 bg-white px-4 text-base placeholder:text-text-muted focus-visible:border-primary focus-visible:ring-primary"
+                  className="h-12 rounded-xl border-border-strong/30 bg-white px-4 text-body-md placeholder:text-text-muted focus-visible:border-primary focus-visible:ring-primary"
                 />
               </label>
               <label className="block space-y-2">
-                <span className="text-sm font-semibold text-on-surface">
+                <span className="text-body-sm font-semibold text-on-surface">
                   {t("phone_label")}
                 </span>
                 <Input
@@ -157,7 +140,7 @@ export default function OrderLookupRoute() {
                   autoComplete="tel"
                   inputMode="tel"
                   required
-                  className="h-12 rounded-xl border-border-strong/30 bg-white px-4 text-base placeholder:text-text-muted focus-visible:border-primary focus-visible:ring-primary"
+                  className="h-12 rounded-xl border-border-strong/30 bg-white px-4 text-body-md placeholder:text-text-muted focus-visible:border-primary focus-visible:ring-primary"
                 />
               </label>
               <Button
@@ -166,10 +149,7 @@ export default function OrderLookupRoute() {
                 className="h-12 w-full rounded-full bg-primary px-6 font-semibold text-primary-foreground hover:bg-brand-strong active:translate-y-px"
               >
                 {loading ? (
-                  <LoaderCircle
-                    className="size-4 animate-spin"
-                    aria-hidden="true"
-                  />
+                  <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
                 ) : (
                   <Search className="size-4" aria-hidden="true" />
                 )}
@@ -180,7 +160,7 @@ export default function OrderLookupRoute() {
             {error ? (
               <div
                 role="alert"
-                className="mt-5 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm font-medium text-destructive"
+                className="mt-5 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-body-sm font-medium text-destructive"
               >
                 {error}
               </div>
@@ -205,9 +185,7 @@ export default function OrderLookupRoute() {
               <div className="space-y-7">
                 <div className="flex flex-col gap-4 border-b border-border-subtle pb-6 sm:flex-row sm:items-start sm:justify-between">
                   <div>
-                    <p className="text-sm text-on-surface-variant">
-                      {t("order_number")}
-                    </p>
+                    <p className="text-body-sm text-on-surface-variant">{t("order_number")}</p>
                     <h2
                       id="lookup-results-title"
                       className="mt-1 font-heading text-headline-md uppercase text-brand-hero"
@@ -216,10 +194,8 @@ export default function OrderLookupRoute() {
                     </h2>
                   </div>
                   <div className="sm:text-right">
-                    <p className="text-sm text-on-surface-variant">
-                      {t("total")}
-                    </p>
-                    <p className="mt-1 font-body-lg text-title-lg font-bold text-primary">
+                    <p className="text-body-sm text-on-surface-variant">{t("total")}</p>
+                    <p className="mt-1 text-title-lg font-bold text-primary">
                       {formatCurrency(result.order.totalAmount)}
                     </p>
                   </div>
@@ -227,28 +203,22 @@ export default function OrderLookupRoute() {
 
                 <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
                   <div>
-                    <p className="text-sm text-on-surface-variant">
-                      {t("payment")}
-                    </p>
+                    <p className="text-body-sm text-on-surface-variant">{t("payment")}</p>
                     <p className="mt-1 font-semibold capitalize text-on-surface">
                       {result.order.paymentStatus}
                     </p>
                   </div>
                   <div>
-                    <p className="text-sm text-on-surface-variant">
-                      {t("customer")}
-                    </p>
+                    <p className="text-body-sm text-on-surface-variant">{t("customer")}</p>
                     <p className="mt-1 font-semibold text-on-surface">
                       {result.order.customer.name}
                     </p>
-                    <p className="text-sm text-on-surface-variant">
+                    <p className="text-body-sm text-on-surface-variant">
                       {result.order.customer.phoneMasked}
                     </p>
                   </div>
                   <div>
-                    <p className="text-sm text-on-surface-variant">
-                      {t("address")}
-                    </p>
+                    <p className="text-body-sm text-on-surface-variant">{t("address")}</p>
                     <p className="mt-1 text-on-surface">
                       {result.order.primaryAddress?.line1}
                       {result.order.primaryAddress?.city
@@ -271,34 +241,31 @@ export default function OrderLookupRoute() {
                         <div>
                           <Link
                             to={
-                              item.productHandle
-                                ? getGenericProductPath(item.productHandle)
-                                : "#"
+                              item.productHandle ? getGenericProductPath(item.productHandle) : "#"
                             }
                             className="font-semibold text-on-surface transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           >
                             {item.productTitle}
                           </Link>
-                          <p className="mt-1 text-sm text-on-surface-variant">
+                          <p className="mt-1 text-body-sm text-on-surface-variant">
                             {item.variantTitle}
                           </p>
-                          <p className="mt-1 text-sm text-on-surface-variant">
+                          <p className="mt-1 text-body-sm text-on-surface-variant">
                             {t("quantity_abbr")} {item.quantity}
                           </p>
-                          {getOrderItemPreviewCustomizationValues(
-                            item.customizationValues,
-                          ).length > 0 ? (
-                            <div className="mt-3 space-y-1 text-sm text-on-surface-variant">
-                              {getOrderItemPreviewCustomizationValues(
-                                item.customizationValues,
-                              ).map((entry) => (
-                                <p key={entry.fieldId}>
-                                  <span className="font-medium text-on-surface">
-                                    {entry.label}:
-                                  </span>{" "}
-                                  {entry.valueSummary}
-                                </p>
-                              ))}
+                          {getOrderItemPreviewCustomizationValues(item.customizationValues).length >
+                          0 ? (
+                            <div className="mt-3 space-y-1 text-body-sm text-on-surface-variant">
+                              {getOrderItemPreviewCustomizationValues(item.customizationValues).map(
+                                (entry) => (
+                                  <p key={entry.fieldId}>
+                                    <span className="font-medium text-on-surface">
+                                      {entry.label}:
+                                    </span>{" "}
+                                    {entry.valueSummary}
+                                  </p>
+                                ),
+                              )}
                             </div>
                           ) : null}
                         </div>
@@ -311,19 +278,11 @@ export default function OrderLookupRoute() {
                             variant="outline"
                             size="sm"
                             onClick={() =>
-                              setSelectedItem(
-                                selectOrderItemPreview(
-                                  result.order.items,
-                                  index,
-                                ),
-                              )
+                              setSelectedItem(selectOrderItemPreview(result.order.items, index))
                             }
                             className="rounded-full border-primary px-4 font-semibold text-primary hover:bg-primary hover:text-primary-foreground active:translate-y-px"
                           >
-                            <ClipboardCheck
-                              className="size-4"
-                              aria-hidden="true"
-                            />
+                            <ClipboardCheck className="size-4" aria-hidden="true" />
                             {t("preview")}
                           </Button>
                         </div>
@@ -336,17 +295,14 @@ export default function OrderLookupRoute() {
                   modal={false}
                   open={selectedItem !== null}
                   onOpenChange={(open) => {
-                    if (!open && !isCustomizationFullscreen)
-                      setSelectedItem(null);
+                    if (!open && !isCustomizationFullscreen) setSelectedItem(null);
                   }}
                 >
                   <DialogContent
                     showOverlay={!isCustomizationFullscreen}
                     aria-hidden={isCustomizationFullscreen || undefined}
                     className={`max-h-[min(720px,calc(100vh-2rem))] overflow-y-auto ${
-                      isCustomizationFullscreen
-                        ? "pointer-events-none opacity-0"
-                        : ""
+                      isCustomizationFullscreen ? "pointer-events-none opacity-0" : ""
                     }`}
                     onPointerDownOutside={(event) => {
                       if (isCustomizationFullscreen) event.preventDefault();
@@ -362,13 +318,10 @@ export default function OrderLookupRoute() {
                       <>
                         <DialogHeader>
                           <DialogTitle>{selectedItem.productTitle}</DialogTitle>
-                          <DialogDescription>
-                            {t("dialog_title")}
-                          </DialogDescription>
+                          <DialogDescription>{t("dialog_title")}</DialogDescription>
                         </DialogHeader>
 
-                        {selectedItem.previewImageUrl &&
-                        !selectedItem.customizationPreview ? (
+                        {selectedItem.previewImageUrl && !selectedItem.customizationPreview ? (
                           <div className="overflow-hidden rounded-xl border border-outline bg-surface-container-low">
                             <img
                               src={selectedItem.previewImageUrl}
@@ -380,9 +333,7 @@ export default function OrderLookupRoute() {
 
                         {selectedItem.customizationPreview ? (
                           <ProductCustomizationPreview
-                            template={
-                              selectedItem.customizationPreview.template
-                            }
+                            template={selectedItem.customizationPreview.template}
                             values={selectedItem.customizationPreview.values}
                             dynamicFonts={[] as DynamicFontFamily[]}
                             watermark
@@ -395,49 +346,34 @@ export default function OrderLookupRoute() {
                           />
                         ) : null}
 
-                        <div className="space-y-4 text-sm">
+                        <div className="space-y-4 text-body-sm">
                           <div className="grid gap-3 sm:grid-cols-2">
                             <div>
-                              <p className="text-on-surface-variant">
-                                {t("dialog_variant")}
-                              </p>
+                              <p className="text-on-surface-variant">{t("dialog_variant")}</p>
                               <p className="font-medium text-on-surface">
                                 {selectedItem.variantTitle}
                               </p>
                             </div>
                             {selectedItem.sku ? (
                               <div>
-                                <p className="text-on-surface-variant">
-                                  {t("dialog_sku")}
-                                </p>
-                                <p className="font-medium text-on-surface">
-                                  {selectedItem.sku}
-                                </p>
+                                <p className="text-on-surface-variant">{t("dialog_sku")}</p>
+                                <p className="font-medium text-on-surface">{selectedItem.sku}</p>
                               </div>
                             ) : null}
                             <div>
-                              <p className="text-on-surface-variant">
-                                {t("dialog_quantity")}
-                              </p>
-                              <p className="font-medium text-on-surface">
-                                {selectedItem.quantity}
-                              </p>
+                              <p className="text-on-surface-variant">{t("dialog_quantity")}</p>
+                              <p className="font-medium text-on-surface">{selectedItem.quantity}</p>
                             </div>
                             <div>
-                              <p className="text-on-surface-variant">
-                                {t("dialog_line_total")}
-                              </p>
+                              <p className="text-on-surface-variant">{t("dialog_line_total")}</p>
                               <p className="font-medium text-primary">
-                                {formatCurrency(
-                                  selectedItem.lineSubtotalAmount,
-                                )}
+                                {formatCurrency(selectedItem.lineSubtotalAmount)}
                               </p>
                             </div>
                           </div>
 
-                          {getOrderItemPreviewCustomizationValues(
-                            selectedItem.customizationValues,
-                          ).length > 0 ? (
+                          {getOrderItemPreviewCustomizationValues(selectedItem.customizationValues)
+                            .length > 0 ? (
                             <div className="border-t border-outline pt-4">
                               <p className="mb-2 font-medium text-on-surface">
                                 {t("dialog_customization")}
@@ -462,7 +398,7 @@ export default function OrderLookupRoute() {
                           <DialogClose asChild>
                             <button
                               type="button"
-                              className="rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
+                              className="rounded-full bg-primary px-5 py-2.5 text-body-sm font-semibold text-white transition-colors hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
                             >
                               {t("dialog_close")}
                             </button>
@@ -484,7 +420,7 @@ export default function OrderLookupRoute() {
                 >
                   {t("empty_heading")}
                 </h2>
-                <p className="mt-2 max-w-md text-sm leading-relaxed text-on-surface-variant">
+                <p className="mt-2 max-w-md text-body-sm leading-relaxed text-on-surface-variant">
                   {t("empty_state")}
                 </p>
               </div>

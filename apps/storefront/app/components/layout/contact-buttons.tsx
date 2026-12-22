@@ -46,7 +46,7 @@ export function ContactButtons() {
                   key={phone.href}
                   href={phone.href}
                   aria-label={t("contact_call_number", { number: phone.display })}
-                  className="flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2.5 text-sm font-medium text-on-surface transition-colors hover:bg-surface-container-low"
+                  className="flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2.5 text-body-sm font-medium text-on-surface transition-colors hover:bg-surface-container-low"
                 >
                   <Phone className="size-4 shrink-0 text-brand-support" />
                   {phone.display}
@@ -78,7 +78,7 @@ export function ContactButtons() {
                   key={phone.href}
                   href={phone.href}
                   aria-label={t("contact_call_number", { number: phone.display })}
-                  className="flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2.5 text-sm font-medium text-on-surface transition-colors hover:bg-surface-container-low"
+                  className="flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2.5 text-body-sm font-medium text-on-surface transition-colors hover:bg-surface-container-low"
                 >
                   <Phone className="size-4 shrink-0 text-brand-support" />
                   {phone.display}
@@ -98,7 +98,7 @@ export function ContactButtons() {
               <Phone className="size-5 text-white" />
             )}
             {!desktopOpen && (
-              <span className="absolute -right-2 top-1/2 translate-x-full whitespace-nowrap rounded-md bg-foreground/90 px-3 py-1.5 text-xs font-medium text-background opacity-0 shadow-sm transition-opacity group-hover:opacity-100 pointer-events-none">
+              <span className="absolute -right-2 top-1/2 translate-x-full whitespace-nowrap rounded-md bg-foreground/90 px-3 py-1.5 text-label-md font-medium text-background opacity-0 shadow-sm transition-opacity group-hover:opacity-100 pointer-events-none">
                 {t("contact_call")}
               </span>
             )}

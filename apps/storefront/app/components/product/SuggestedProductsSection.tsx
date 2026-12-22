@@ -24,7 +24,7 @@ export function SuggestedProductsSection({
       getKey={(item) => item.id}
       className="py-10 md:py-12"
       headerClassName="mb-8"
-      titleClassName="text-[28px] md:text-[32px]"
+      titleClassName="text-headline-sm md:text-headline-md"
       renderItem={(item) => (
         <ProductCard
           handle={item.handle}

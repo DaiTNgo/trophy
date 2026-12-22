@@ -2,19 +2,18 @@ import type { DynamicFontFamily } from "@trophy/customization";
 import { ProductCustomizationPreview } from "@trophy/customization-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  ChevronUp,
-} from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react";
 import type { useProductDetailState } from "../../hooks/use-product-detail-state";
 import type { StorefrontProductItem } from "../../lib/api";
 import { backendFontUrl, backendStaticFontUrl } from "../../lib/api";
 import { getLocalized } from "../../lib/translation";
 import Container from "../container";
 import { QuantityInput } from "../ui/quantity-input";
-import { ProductBreadcrumbs, type ProductBreadcrumbItem, type ProductBreadcrumbParent } from "./ProductBreadcrumbs";
+import {
+  ProductBreadcrumbs,
+  type ProductBreadcrumbItem,
+  type ProductBreadcrumbParent,
+} from "./ProductBreadcrumbs";
 import { ProductCustomizationPurchase } from "./ProductCustomizationPurchase";
 import { ProductGallery, ProductGalleryThumbnails } from "./ProductGallery";
 import { ProductDetailSections, ProductInfo } from "./ProductInfo";
@@ -115,13 +114,10 @@ export function ProductDetailLayout({
     />
   ) : null;
   const isCustomizationMediaActive = Boolean(
-    customizationTemplate &&
-    selectedMedia?.id === selectedVariant?.customizationMedia?.id,
+    customizationTemplate && selectedMedia?.id === selectedVariant?.customizationMedia?.id,
   );
   const galleryImageNode = mainMedia?.contentUrl ? (
-    <div
-      className={`flex items-center justify-center bg-white p-6 ${galleryMediaFrameClassName}`}
-    >
+    <div className={`flex items-center justify-center bg-white p-6 ${galleryMediaFrameClassName}`}>
       <img
         className="h-full w-full object-contain transition-transform duration-700"
         src={mainMedia.contentUrl}
@@ -139,15 +135,11 @@ export function ProductDetailLayout({
   // mount effect measures and fits the canvas, so replacing it with an image
   // made the shared media frame repaint and jump on every media change.
   const selectedMediaStage = customizationTemplate ? (
-    <div
-      className={`relative isolate overflow-hidden ${galleryMediaFrameClassName}`}
-    >
+    <div className={`relative isolate overflow-hidden ${galleryMediaFrameClassName}`}>
       <div
         aria-hidden={!isCustomizationMediaActive || undefined}
         className={`absolute inset-0 ${
-          isCustomizationMediaActive
-            ? "z-10"
-            : "pointer-events-none invisible z-0"
+          isCustomizationMediaActive ? "z-10" : "pointer-events-none invisible z-0"
         }`}
       >
         {previewNode}
@@ -155,9 +147,7 @@ export function ProductDetailLayout({
       <div
         aria-hidden={isCustomizationMediaActive || undefined}
         className={`absolute inset-0 ${
-          isCustomizationMediaActive
-            ? "pointer-events-none invisible z-0"
-            : "z-10"
+          isCustomizationMediaActive ? "pointer-events-none invisible z-0" : "z-10"
         }`}
       >
         {galleryImageNode}
@@ -202,9 +192,7 @@ export function ProductDetailLayout({
       reviewsCount={0}
       description={shortDescription}
       variantSelector={
-        visibleOptions.length > 0 ? (
-          <div className="space-y-4">{optionGroups}</div>
-        ) : null
+        visibleOptions.length > 0 ? <div className="space-y-4">{optionGroups}</div> : null
       }
       customizationSection={customizationSection}
       isContactPrice={selectedVariant?.purchasable === false}
@@ -219,7 +207,7 @@ export function ProductDetailLayout({
   );
 
   return (
-    <div className="bg-white font-body-md text-on-surface">
+    <div className="bg-white text-on-surface">
       <ProductBreadcrumbs
         title={getLocalized(product.title, locale)}
         items={breadcrumbItems}
@@ -230,7 +218,7 @@ export function ProductDetailLayout({
       <Container className="py-8">
         {revisionNotice ? (
           <p
-            className="mb-5 border border-border-subtle bg-surface-subtle px-4 py-3 text-sm text-text-base"
+            className="mb-5 border border-border-subtle bg-surface-subtle px-4 py-3 text-body-sm text-text-base"
             role="status"
           >
             {revisionNotice}
@@ -240,11 +228,7 @@ export function ProductDetailLayout({
         {customizationTemplate ? (
           <>
             <div className="lg:hidden">
-              <div
-                ref={mobilePreviewSentinelRef}
-                className="h-px"
-                aria-hidden
-              />
+              <div ref={mobilePreviewSentinelRef} className="h-px" aria-hidden />
               <div
                 ref={mobilePreviewShellRef}
                 className="sticky top-0 z-[70]"
@@ -263,7 +247,7 @@ export function ProductDetailLayout({
                         setIsMobilePreviewAutoRestoreArmed(false);
                         setMobileHiddenShellHeight(null);
                       }}
-                      className="flex w-full items-center justify-center gap-2 text-sm font-bold uppercase tracking-[0.1em] text-brand-strong"
+                      className="flex w-full items-center justify-center gap-2 text-body-sm font-bold uppercase tracking-[0.1em] text-brand-strong"
                     >
                       <ChevronDown className="size-4" />
                       {t("preview_show")}
@@ -301,21 +285,18 @@ export function ProductDetailLayout({
                       ) : null}
                       {selectedMediaStage}
                     </div>
-                    <ProductGalleryThumbnails
-                      thumbnails={mobileGalleryThumbnails}
-                    />
+                    <ProductGalleryThumbnails thumbnails={mobileGalleryThumbnails} />
                     {isMobilePreviewSticky ? (
                       <button
                         type="button"
                         onClick={() => {
                           setMobileHiddenShellHeight(
-                            mobilePreviewShellRef.current?.getBoundingClientRect()
-                              .height ?? null,
+                            mobilePreviewShellRef.current?.getBoundingClientRect().height ?? null,
                           );
                           setIsMobilePreviewHidden(true);
                           setIsMobilePreviewAutoRestoreArmed(false);
                         }}
-                        className="flex w-full items-center justify-center gap-2 border-t border-border-subtle bg-white px-4 py-3 text-sm font-bold uppercase tracking-[0.1em] text-brand-strong"
+                        className="flex w-full items-center justify-center gap-2 border-t border-border-subtle bg-white px-4 py-3 text-body-sm font-bold uppercase tracking-[0.1em] text-brand-strong"
                       >
                         {t("preview_hide")}
                         <ChevronUp className="size-4" />
@@ -324,9 +305,7 @@ export function ProductDetailLayout({
                   </section>
                 )}
               </div>
-              <div className="mt-6">
-                {renderProductInfo(customizationPurchase, true)}
-              </div>
+              <div className="mt-6">{renderProductInfo(customizationPurchase, true)}</div>
             </div>
 
             <div className="hidden grid-cols-1 gap-8 lg:grid lg:grid-cols-[minmax(0,1fr)_480px] lg:items-start xl:grid-cols-[minmax(0,1fr)_520px]">
@@ -347,16 +326,8 @@ export function ProductDetailLayout({
         ) : (
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_480px] lg:items-start xl:grid-cols-[minmax(0,1fr)_520px]">
             <ProductGallery
-              onPrevious={
-                selectedVariantMedia.length > 1
-                  ? () => moveSelectedMedia(-1)
-                  : undefined
-              }
-              onNext={
-                selectedVariantMedia.length > 1
-                  ? () => moveSelectedMedia(1)
-                  : undefined
-              }
+              onPrevious={selectedVariantMedia.length > 1 ? () => moveSelectedMedia(-1) : undefined}
+              onNext={selectedVariantMedia.length > 1 ? () => moveSelectedMedia(1) : undefined}
               mainContent={galleryImageNode}
               thumbnails={galleryThumbnails}
             />

@@ -34,7 +34,9 @@ function PaidState({ orderNumber, totalAmount }: { orderNumber: string; totalAmo
   const { t } = useTranslation("checkout");
   return (
     <div className="mt-8 border-y border-[#DEDEDE] py-7" role="status">
-      <h2 className="font-heading text-2xl uppercase text-brand-strong">{t("payment.paid_title")}</h2>
+      <h2 className="font-heading text-title-lg uppercase text-brand-strong">
+        {t("payment.paid_title")}
+      </h2>
       <p className="mt-3 text-on-surface">
         <Trans
           t={t}
@@ -76,19 +78,31 @@ function UnavailableState({
   const waitSeconds = useRetryCountdown(retryAvailableAt);
   return (
     <div className="mt-8 border-y border-[#DEDEDE] py-7">
-      <h2 className="font-heading text-2xl uppercase text-brand-strong">{t("payment.transfer_title")}</h2>
+      <h2 className="font-heading text-title-lg uppercase text-brand-strong">
+        {t("payment.transfer_title")}
+      </h2>
       <p className="mt-3 text-on-surface-variant">{t("payment.unavailable")}</p>
-      <Button type="button" variant="outline" className="mt-5" onClick={onRetry} disabled={retrying || waitSeconds > 0}>
-        {retrying ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <RefreshCw className="size-4" aria-hidden="true" />}
+      <Button
+        type="button"
+        variant="outline"
+        className="mt-5"
+        onClick={onRetry}
+        disabled={retrying || waitSeconds > 0}
+      >
+        {retrying ? (
+          <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+        ) : (
+          <RefreshCw className="size-4" aria-hidden="true" />
+        )}
         {t("payment.retry")}
       </Button>
       {waitSeconds > 0 ? (
-        <p className="mt-3 text-sm text-on-surface-variant" role="status">
+        <p className="mt-3 text-body-sm text-on-surface-variant" role="status">
           {t("payment.retry_wait", { seconds: waitSeconds })}
         </p>
       ) : null}
       {retryError ? (
-        <p className="mt-3 text-sm text-error" role="alert">
+        <p className="mt-3 text-body-sm text-error" role="alert">
           {retryError}
         </p>
       ) : null}
@@ -137,13 +151,13 @@ export function PaymentInstructions({
       <Container className="max-w-3xl">
         <section className="border border-[#DEDEDE] bg-white px-5 py-8 sm:px-10 sm:py-12">
           <CheckCircle2 className="size-10 text-action-positive" aria-hidden="true" />
-          <p className="mt-5 text-sm font-semibold uppercase tracking-[0.08em] text-on-surface-variant">
+          <p className="mt-5 text-body-sm font-semibold uppercase tracking-[0.08em] text-on-surface-variant">
             {t("payment.recorded")}
           </p>
-          <h1 className="mt-2 font-heading text-[34px] uppercase leading-none tracking-[0.03em] text-brand-strong">
+          <h1 className="mt-2 font-heading text-headline-md uppercase leading-none tracking-[0.03em] text-brand-strong">
             {order.orderNumber}
           </h1>
-          <p className="mt-5 text-lg text-on-surface">
+          <p className="mt-5 text-body-lg text-on-surface">
             <Trans
               t={t}
               i18nKey="payment.total"
@@ -163,7 +177,9 @@ export function PaymentInstructions({
             />
           ) : (
             <div className="mt-8 border-y border-[#DEDEDE] py-7">
-              <h2 className="font-heading text-2xl uppercase text-brand-strong">{t("payment.transfer_title")}</h2>
+              <h2 className="font-heading text-title-lg uppercase text-brand-strong">
+                {t("payment.transfer_title")}
+              </h2>
               <div className="mt-6 grid gap-8 sm:grid-cols-[220px_1fr]">
                 {order.vietQrUrl ? (
                   <figure className="mx-auto w-full max-w-[260px] sm:mx-0">
@@ -172,67 +188,102 @@ export function PaymentInstructions({
                       alt={t("payment.qr_alt", { orderNumber: order.orderNumber })}
                       className="aspect-square w-full border border-[#DEDEDE] bg-white object-contain p-2"
                     />
-                    <figcaption className="mt-2 text-center text-sm text-on-surface-variant">
+                    <figcaption className="mt-2 text-center text-body-sm text-on-surface-variant">
                       {t("payment.qr_caption")}
                     </figcaption>
                   </figure>
                 ) : null}
                 <dl className="space-y-4 text-on-surface">
                   <div>
-                    <dt className="text-sm text-on-surface-variant">{t("payment.bank")}</dt>
+                    <dt className="text-body-sm text-on-surface-variant">{t("payment.bank")}</dt>
                     <dd className="mt-1 flex items-center gap-2 font-semibold">
                       {bank.bankLogoUrl ? (
-                        <img src={bank.bankLogoUrl} alt="" className="h-6 w-auto" aria-hidden="true" />
+                        <img
+                          src={bank.bankLogoUrl}
+                          alt=""
+                          className="h-6 w-auto"
+                          aria-hidden="true"
+                        />
                       ) : null}
                       {bank.bankName || bank.bankCode}
                       {bank.branchName ? (
-                        <span className="font-normal text-on-surface-variant">— {bank.branchName}</span>
+                        <span className="font-normal text-on-surface-variant">
+                          — {bank.branchName}
+                        </span>
                       ) : null}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-sm text-on-surface-variant">{t("payment.account_name")}</dt>
+                    <dt className="text-body-sm text-on-surface-variant">
+                      {t("payment.account_name")}
+                    </dt>
                     <dd className="mt-1 font-semibold">{bank.bankAccountName}</dd>
                   </div>
                   <div>
-                    <dt className="text-sm text-on-surface-variant">{t("payment.account_number")}</dt>
+                    <dt className="text-body-sm text-on-surface-variant">
+                      {t("payment.account_number")}
+                    </dt>
                     <dd className="mt-1 flex flex-wrap items-center gap-3 font-semibold">
                       {bank.bankAccountNumber}
-                      <CopyButton value={bank.bankAccountNumber} kind="account" copied={copied} onCopy={copy} />
+                      <CopyButton
+                        value={bank.bankAccountNumber}
+                        kind="account"
+                        copied={copied}
+                        onCopy={copy}
+                      />
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-sm text-on-surface-variant">{t("payment.amount")}</dt>
+                    <dt className="text-body-sm text-on-surface-variant">{t("payment.amount")}</dt>
                     <dd className="mt-1 font-semibold">{formatCurrency(outstanding)}</dd>
                   </div>
                   <div>
-                    <dt className="text-sm text-on-surface-variant">{t("payment.description")}</dt>
+                    <dt className="text-body-sm text-on-surface-variant">
+                      {t("payment.description")}
+                    </dt>
                     <dd className="mt-1 flex flex-wrap items-center gap-3 font-semibold">
                       {order.paymentDescription}
-                      <CopyButton value={order.paymentDescription!} kind="description" copied={copied} onCopy={copy} />
+                      <CopyButton
+                        value={order.paymentDescription!}
+                        kind="description"
+                        copied={copied}
+                        onCopy={copy}
+                      />
                     </dd>
                   </div>
                 </dl>
               </div>
 
               {payment.status.paidAmount > 0 ? (
-                <p className="mt-6 text-sm text-on-surface">
+                <p className="mt-6 text-body-sm text-on-surface">
                   <Trans
                     t={t}
                     i18nKey="payment.partial"
-                    values={{ paid: formatCurrency(payment.status.paidAmount), outstanding: formatCurrency(outstanding) }}
+                    values={{
+                      paid: formatCurrency(payment.status.paidAmount),
+                      outstanding: formatCurrency(outstanding),
+                    }}
                     components={{ strong: <strong /> }}
                   />
                 </p>
               ) : null}
-              <p className="mt-6 text-sm text-on-surface-variant">
+              <p className="mt-6 text-body-sm text-on-surface-variant">
                 {t("payment.keep_description")}
               </p>
-              <div className="mt-4 flex flex-wrap items-center gap-3 text-sm" aria-live="polite">
+              <div
+                className="mt-4 flex flex-wrap items-center gap-3 text-body-sm"
+                aria-live="polite"
+              >
                 {payment.expired ? (
                   <>
                     <span className="text-on-surface-variant">{t("payment.not_received")}</span>
-                    <Button type="button" variant="outline" size="sm" onClick={() => void payment.checkNow()} disabled={payment.checking}>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void payment.checkNow()}
+                      disabled={payment.checking}
+                    >
                       <RefreshCw className="size-4" aria-hidden="true" />
                       {t("payment.check_again")}
                     </Button>
@@ -247,7 +298,10 @@ export function PaymentInstructions({
             </div>
           )}
 
-          <Link className="mt-8 inline-flex text-sm font-semibold text-primary underline underline-offset-4" to="/products">
+          <Link
+            className="mt-8 inline-flex text-body-sm font-semibold text-primary underline underline-offset-4"
+            to="/products"
+          >
             {t("payment.continue_shopping")}
           </Link>
         </section>
