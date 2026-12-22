@@ -4,21 +4,18 @@
 
   "hero_slides": [
     {
-      "eyebrow": "Phùng Thị",
       "headlines": ["CÚP VINH DANH", "THEO DẤU ẤN RIÊNG"],
       "body": "Khắc tên, logo và thông điệp cho doanh nghiệp, giải đấu và sự kiện.",
       "cta": "Xem mẫu cúp",
       "cta2": "Nhận tư vấn"
     },
     {
-      "eyebrow": "Phùng Thị",
       "headlines": ["DUYỆT THIẾT KẾ", "TRƯỚC KHI SẢN XUẤT"],
       "body": "Bạn xem bản duyệt trước khi chúng tôi bắt đầu sản xuất.",
       "cta": "Xem mẫu cúp",
       "cta2": "Nhận tư vấn"
     },
     {
-      "eyebrow": "Phùng Thị",
       "headlines": ["GIAO HÀNG TOÀN QUỐC", "HỖ TRỢ ĐƠN LỚN"],
       "body": "Tư vấn mẫu, vật liệu và tiến độ phù hợp với chương trình của bạn.",
       "cta": "Xem mẫu cúp",
@@ -27,6 +24,8 @@
   ],
   "hero_aria_label": "Trình chiếu cúp và kỷ niệm chương",
   "hero_slide_aria_label": "Chuyển đến slide {{slide}}",
+  "hero_pause": "Tạm dừng trình chiếu",
+  "hero_play": "Phát trình chiếu",
 
   "quote_1": "Trao đi giá trị, nhận lại nụ cười",
   "quote_2": "Mỗi giải thưởng là một câu chuyện xứng đáng được khắc ghi",

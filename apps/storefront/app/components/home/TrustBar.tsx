@@ -15,7 +15,7 @@ export function TrustBar() {
   const claims = t("trust_claims", { returnObjects: true }) as string[];
 
   return (
-    <div className="bg-brand-support text-white">
+    <div className="bg-brand-strong text-white">
       <div className="hidden lg:flex items-center justify-center divide-x divide-white/10 max-w-container-max mx-auto">
         {claims.map((label, i) => {
           const Icon = TRUST_ICONS[i];

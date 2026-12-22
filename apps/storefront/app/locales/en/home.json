@@ -4,21 +4,18 @@
 
   "hero_slides": [
     {
-      "eyebrow": "Phùng Thị",
       "headlines": ["TROPHIES MADE", "FOR YOUR MILESTONE"],
       "body": "Engrave names, logos and messages for businesses, tournaments and events.",
       "cta": "Browse Trophies",
       "cta2": "Request a Quote"
     },
     {
-      "eyebrow": "Phùng Thị",
       "headlines": ["APPROVE THE DESIGN", "BEFORE WE PRODUCE"],
       "body": "Review your design proof before we begin production.",
       "cta": "Browse Trophies",
       "cta2": "Request a Quote"
     },
     {
-      "eyebrow": "Phùng Thị",
       "headlines": ["NATIONWIDE DELIVERY", "FOR LARGE ORDERS"],
       "body": "Get advice on materials, designs and timing for your event.",
       "cta": "Browse Trophies",
@@ -27,6 +24,8 @@
   ],
   "hero_aria_label": "Trophy and commemorative medal slideshow",
   "hero_slide_aria_label": "Go to slide {{slide}}",
+  "hero_pause": "Pause slideshow",
+  "hero_play": "Play slideshow",
 
   "quote_1": "Give value, receive smiles",
   "quote_2": "Every award is a story worth engraving",

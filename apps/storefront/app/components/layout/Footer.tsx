@@ -100,7 +100,7 @@ export function Footer() {
                   {t("footer_email")}
                   <a
                     href="mailto:Lienhe.phungthi@gmail.com"
-                    className="transition-colors hover:text-brand-accent"
+                    className="min-w-0 break-all transition-colors hover:text-brand-accent"
                   >
                     Lienhe.phungthi@gmail.com
                   </a>

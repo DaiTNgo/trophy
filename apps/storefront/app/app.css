@@ -26,6 +26,7 @@
   --color-brand-strong: var(--brand-strong);
   --color-brand-support: var(--brand-support);
   --color-brand-accent: var(--brand-accent);
+  --color-brand-accent-light: #4fd8bb; /* accent on dark photos (hero) */
 
   --color-text-strong: var(--text-strong);
   --color-text-base: var(--text-base);
@@ -129,7 +130,7 @@
   --input: #ffffff;
   --ring: #288ab6;
 
-  --brand-hero: #171740;
+  --brand-hero: #1a3146;
   --brand-strong: #244159;
   --brand-support: #288ab6;
   --brand-accent: #04a387;

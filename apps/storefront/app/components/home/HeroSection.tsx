@@ -9,6 +9,7 @@ import {
   type CarouselApi,
 } from "@/components/ui/carousel";
 import Autoplay from "embla-carousel-autoplay";
+import { Pause, Play } from "lucide-react";
 import { useState, useEffect } from "react";
 import Container from "../container";
 
@@ -21,7 +22,6 @@ const HERO_IMAGES = [
 export function HeroSection() {
   const { t } = useTranslation("home");
   const slides = t("hero_slides", { returnObjects: true }) as {
-    eyebrow: string;
     headlines: string[];
     body: string;
     cta: string;
@@ -29,6 +29,8 @@ export function HeroSection() {
   }[];
   const [api, setApi] = useState<CarouselApi>();
   const [current, setCurrent] = useState(0);
+  const [userPaused, setUserPaused] = useState(false);
+  const [hovered, setHovered] = useState(false);
 
   useEffect(() => {
     if (!api) return;
@@ -36,8 +38,30 @@ export function HeroSection() {
     api.on("select", () => setCurrent(api.selectedScrollSnap()));
   }, [api]);
 
+  // Start paused for people who prefer reduced motion.
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setUserPaused(true);
+    }
+  }, []);
+
+  // Autoplay runs only when the user has not paused it and nothing is hovered or focused.
+  useEffect(() => {
+    const autoplay = api?.plugins().autoplay;
+    if (!autoplay) return;
+    if (userPaused || hovered) autoplay.stop();
+    else autoplay.play();
+  }, [api, userPaused, hovered]);
+
   return (
-    <section className="relative" aria-label="Hero slideshow">
+    <section
+      className="relative"
+      aria-label="Hero slideshow"
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onFocus={() => setHovered(true)}
+      onBlur={() => setHovered(false)}
+    >
       <Carousel
         opts={{ loop: true, duration: 40 }}
         plugins={[Autoplay({ delay: 6000, stopOnInteraction: false })]}
@@ -61,16 +85,11 @@ export function HeroSection() {
                 <Container>
                   <div className="relative z-20">
                     <div className="max-w-2xl">
-                      <div className="mb-5">
-                        <span className="text-label-md uppercase tracking-[0.35em] text-brand-accent">
-                          {slide.eyebrow}
-                        </span>
-                      </div>
                       <h1 className="mb-6 font-heading font-semibold uppercase tracking-wide text-white">
                         {slide.headlines.map((line, j) => (
                           <span
                             key={line}
-                            className={`block text-headline-lg leading-tight sm:text-display-sm md:text-display-md lg:text-display-md ${j === slide.headlines.length - 1 ? "text-brand-accent" : ""}`}
+                            className={`block text-headline-lg leading-tight sm:text-display-sm md:text-display-md lg:text-display-md ${j === slide.headlines.length - 1 ? "text-brand-accent-light" : ""}`}
                           >
                             {line}
                           </span>
@@ -82,13 +101,13 @@ export function HeroSection() {
                       <div className="mb-10 flex flex-col items-start gap-3 sm:flex-row sm:gap-4">
                         <Link
                           to="/products"
-                          className="rounded-lg border-2 border-transparent bg-action-support px-5 py-3 text-center text-label-md uppercase tracking-widest text-white transition-all duration-300 hover:bg-action-support-hover active:translate-y-px md:px-8 md:py-4"
+                          className="inline-flex min-h-12 items-center justify-center rounded-lg border-2 border-transparent bg-action-support px-6 text-center text-label-lg font-semibold uppercase tracking-wider text-white transition-all duration-300 hover:bg-action-support-hover active:translate-y-px md:px-8"
                         >
                           {slide.cta}
                         </Link>
                         <Link
                           to="/contact"
-                          className="rounded-lg border-2 border-white/60 px-5 py-3 text-center text-label-md uppercase tracking-widest text-white transition-all duration-300 hover:border-brand-accent hover:bg-white/10 active:translate-y-px md:px-8 md:py-4"
+                          className="inline-flex min-h-12 items-center justify-center rounded-lg border-2 border-white/60 px-6 text-center text-label-lg font-semibold uppercase tracking-wider text-white transition-all duration-300 hover:border-brand-accent hover:bg-white/10 active:translate-y-px md:px-8"
                         >
                           {slide.cta2}
                         </Link>
@@ -101,17 +120,30 @@ export function HeroSection() {
           ))}
         </CarouselContent>
 
-        <div className="absolute bottom-6 left-1/2 z-30 flex -translate-x-1/2 gap-2">
+        <div className="absolute bottom-6 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2">
           {slides.map((_, i) => (
             <button
               key={i}
               onClick={() => api?.scrollTo(i)}
               className={`h-2 rounded-full transition-all duration-300 ${
-                i === current ? "w-8 bg-brand-accent" : "w-2 bg-white/50 hover:bg-white/80"
+                i === current ? "w-8 bg-brand-accent-light" : "w-2 bg-white/50 hover:bg-white/80"
               }`}
               aria-label={t("hero_slide_aria_label", { slide: i + 1 })}
             />
           ))}
+          <button
+            type="button"
+            onClick={() => setUserPaused((v) => !v)}
+            className="absolute left-full top-1/2 ml-4 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border border-white/70 text-white transition-colors hover:bg-white/20"
+            aria-label={userPaused ? t("hero_play") : t("hero_pause")}
+            aria-pressed={userPaused}
+          >
+            {userPaused ? (
+              <Play className="ml-px h-3 w-3 fill-current" />
+            ) : (
+              <Pause className="h-3 w-3 fill-current" />
+            )}
+          </button>
         </div>
 
         <CarouselPrevious
