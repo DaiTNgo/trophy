@@ -39,6 +39,7 @@
   "footer_featured_projects": "Dự án tiêu biểu",
   "footer_customer_support": "Hỗ Trợ Khách Hàng",
   "footer_warranty": "Chính sách bảo hành",
+  "footer_return_policy": "Chính sách đổi trả",
   "footer_order_guide": "Hướng dẫn đặt hàng",
   "footer_support_contact": "Liên hệ Phùng Thị",
   "footer_order_lookup": "Tra cứu đơn hàng",
@@ -53,9 +54,8 @@
   "footer_hotline": "Hotline:",
   "footer_hotline2": "Hotline 2:",
   "footer_email": "Email:",
-  "footer_copyright": "© 2024 PHÙNG THỊ. Đã đăng ký bản quyền.",
+  "footer_copyright": "© 2026 PHÙNG THỊ. Đã đăng ký bản quyền.",
   "footer_privacy": "Chính sách bảo mật",
-  "footer_terms": "Điều khoản sử dụng",
 
   "contact_call": "Gọi điện",
   "contact_call_number": "Gọi {{number}}",

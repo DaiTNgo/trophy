@@ -36,6 +36,9 @@
   "best_sellers_customizable_subtitle": "Personalize names, logos, and messages so every award tells the story of the person it celebrates.",
   "best_sellers_standard_title": "Our Most-Loved Recognition Pieces",
   "best_sellers_standard_subtitle": "Trophies and commemorative pieces chosen to celebrate effort, honor achievement, and make meaningful moments last.",
+  "award_moments_pause": "Pause photo strip",
+  "award_moments_play": "Play photo strip",
+  "award_moments_photo_label": "View ceremony photo {{number}}",
   "award_moments_eyebrow": "Honoring Excellence",
   "award_moments_title": "Real Moments From Ceremonies & Tournaments",
   "award_moments_subtitle": "Proudly accompanying thousands of memorable recognition moments at events, tournaments, and conferences nationwide.",
@@ -156,15 +159,19 @@
     }
   ],
 
+  "seo_cta": "Request a Quote",
   "seo_heading": "Vietnam's Premier Trophy and Commemorative Medal Manufacturer",
   "seo_para_1": "Phùng Thị specializes in custom honor trophies, commemorative medals, medallions, honor boards and award products. We serve corporations, educational institutions, sports federations and award events nationwide.",
   "seo_para_2": "Every product is made to order — engraved with names, logos, award categories and messages as requested. We provide design consultation and send proofs before production to ensure quality meets expectations.",
   "seo_para_3": "Diverse materials: crystal, metal, wood and premium alloy. Nationwide delivery, large volume orders delivered on schedule. Contact us for a free consultation.",
 
+  "partners_pause": "Pause partner logos",
+  "partners_play": "Play partner logos",
   "partners_eyebrow": "Our Partners",
   "partners_title": "Trusted by Leading Organizations",
   "partners_subtitle": "Partnering with businesses and organizations across industries",
 
+  "newsletter_submit": "Subscribe",
   "newsletter_title": "Subscribe to Our Newsletter",
   "newsletter_subtitle": "Get notified about new products, launches and promotions.",
   "newsletter_email_label": "Email address",

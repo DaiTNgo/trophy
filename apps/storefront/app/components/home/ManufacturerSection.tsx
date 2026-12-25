@@ -17,7 +17,7 @@ export function CustomizationFeatureSection() {
   return (
     <section className="py-12 md:py-16 bg-surface-container-low">
       <div className="mx-auto max-w-container-max px-margin-mobile md:px-margin-desktop">
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-12 xl:gap-16 items-center">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 xl:gap-16 items-center">
           <div className="reveal active">
             <div className="relative w-full aspect-[4/3] overflow-hidden rounded-xl bg-surface-base">
               <img
@@ -34,15 +34,15 @@ export function CustomizationFeatureSection() {
             <p className="mb-4 text-label-md uppercase tracking-[0.35em] text-brand-accent">
               {t("customization_eyebrow")}
             </p>
-            <h2 className="font-heading text-headline-md md:text-headline-lg uppercase leading-10 text-on-surface mb-4">
+            <h2 className="font-heading text-headline-md md:text-headline-lg uppercase text-brand-strong mb-4">
               {t("customization_title")}
             </h2>
             <div className="mb-6 h-[3px] w-16 bg-brand-support" />
-            <p className="text-body-lg text-on-surface-variant mb-10 leading-relaxed">
+            <p className="text-body-lg text-on-surface-variant mb-8 leading-relaxed">
               {t("customization_desc")}
             </p>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-10">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 xl:gap-4 mb-8">
               {features.map(({ title, desc }, i) => {
                 const Icon = FEATURE_ICONS[i];
                 return (
@@ -64,7 +64,7 @@ export function CustomizationFeatureSection() {
 
             <Link
               to={getCategoryPath("customization")}
-              className="inline-flex items-center gap-2 rounded-lg bg-action-support px-8 py-4 text-label-md uppercase tracking-widest text-white transition-all duration-300 hover:bg-action-support-hover"
+              className="inline-flex min-h-12 items-center gap-2 rounded-lg bg-action-support px-8 text-label-lg font-semibold uppercase tracking-wider text-white transition-all duration-300 hover:bg-action-support-hover"
             >
               {t("customization_cta")}
               <ArrowRight className="w-[18px] h-[18px]" />

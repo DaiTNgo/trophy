@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
 
 export function SeoIntroSection() {
   const { t } = useTranslation("home");
@@ -16,15 +17,21 @@ export function SeoIntroSection() {
       </div>
 
       <div className="relative z-10 mx-auto max-w-container-max px-margin-mobile md:px-margin-desktop">
-        <div className="max-w-3xl mx-auto text-center">
-          <h2 className="font-heading text-headline-sm md:text-headline-md uppercase leading-tight text-white mb-6">
+        <div className="max-w-[680px] mx-auto text-center">
+          <h2 className="font-heading text-headline-md md:text-headline-lg uppercase leading-tight text-white mb-6">
             {t("seo_heading")}
           </h2>
-          <div className="space-y-4 text-body-lg text-white/80 leading-relaxed">
+          <div className="space-y-4 text-body-md text-white/85 leading-relaxed">
             <p>{t("seo_para_1")}</p>
             <p>{t("seo_para_2")}</p>
             <p>{t("seo_para_3")}</p>
           </div>
+          <Link
+            to="/contact"
+            className="mt-8 inline-flex min-h-12 items-center justify-center rounded-lg bg-action-support px-8 text-label-lg font-semibold uppercase tracking-wider text-white transition-colors hover:bg-action-support-hover"
+          >
+            {t("seo_cta")}
+          </Link>
         </div>
       </div>
     </section>

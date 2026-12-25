@@ -35,20 +35,17 @@ export function ReviewsSection() {
           <p className="mb-3 text-label-md uppercase tracking-[0.35em] text-brand-accent">
             {t("reviews_eyebrow")}
           </p>
-          <h2 className="font-heading text-headline-md md:text-headline-lg uppercase leading-none text-on-surface">
+          <h2 className="font-heading text-headline-md md:text-headline-lg uppercase leading-tight text-brand-strong">
             {t("reviews_title")}
           </h2>
         </div>
 
-        <div
-          className="flex flex-col gap-5 md:flex-row md:items-stretch md:justify-center"
-          style={{ perspective: "1200px" }}
-        >
+        <div className="flex flex-col gap-5 md:flex-row md:items-stretch md:justify-center md:py-3">
           {guarantees.map((g, i) => {
             return (
-              <div key={g.role} className="gs-card group" data-index={i}>
+              <div key={g.role} className="gs-card group md:w-[280px]" data-index={i}>
                 <div
-                  className={`flex h-full w-full flex-col rounded-xl ${CARD_GRADIENTS[i]} border ${BORDER_COLORS[i]} ${HOVER_BORDER_COLORS[i]} ${SHADOW_COLORS[i]} px-6 py-7 transition-all duration-400 group-hover:-translate-y-1 md:w-[280px] md:min-h-[325px] md:px-8 md:py-8`}
+                  className={`flex h-full w-full flex-col rounded-xl ${CARD_GRADIENTS[i]} border ${BORDER_COLORS[i]} ${HOVER_BORDER_COLORS[i]} ${SHADOW_COLORS[i]} px-6 py-7 transition-all duration-400 md:min-h-[325px] md:px-8 md:py-8`}
                 >
                   <p className="font-bold text-label-lg uppercase tracking-[0.08em] text-on-surface mb-2">
                     {g.role}
@@ -64,35 +61,22 @@ export function ReviewsSection() {
       </Container>
       <style>{`
         .gs-card {
-          transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
-          transform-origin: bottom center;
+          transition: transform 0.3s ease;
         }
         @media (min-width: 768px) {
           .gs-card[data-index="0"] {
-            transform: translateY(-6px) rotate(-18deg);
-            z-index: 1;
-            margin-right: -160px;
-          }
-          .gs-card[data-index="1"] {
-            transform: rotate(0deg);
-            z-index: 3;
+            transform: translateY(8px) rotate(-3deg);
           }
           .gs-card[data-index="2"] {
-            transform: translateY(-6px) rotate(22deg);
-            z-index: 1;
-            margin-left: -160px;
+            transform: translateY(8px) rotate(3deg);
           }
-          .gs-card[data-index="0"]:hover {
-            transform: translateX(-80px) translateY(-6px) rotate(-16deg) scale(1.05) !important;
-            z-index: 10 !important;
+          .gs-card:hover {
+            transform: translateY(-6px);
           }
-          .gs-card[data-index="1"]:hover {
-            transform: translateY(-28px) scale(1.05) !important;
-            z-index: 10 !important;
-          }
-          .gs-card[data-index="2"]:hover {
-            transform: translateX(80px) translateY(-6px) rotate(20deg) scale(1.05) !important;
-            z-index: 10 !important;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .gs-card {
+            transition: none;
           }
         }
       `}</style>

@@ -39,6 +39,7 @@
   "footer_featured_projects": "Featured Projects",
   "footer_customer_support": "Customer Support",
   "footer_warranty": "Warranty Policy",
+  "footer_return_policy": "Return Policy",
   "footer_order_guide": "Order Guide",
   "footer_support_contact": "Contact Phùng Thị",
   "footer_order_lookup": "Order Lookup",
@@ -53,9 +54,8 @@
   "footer_hotline": "Hotline:",
   "footer_hotline2": "Hotline 2:",
   "footer_email": "Email:",
-  "footer_copyright": "© 2024 PHÙNG THỊ - Premium Trophy Manufacturing. All rights reserved.",
+  "footer_copyright": "© 2026 PHÙNG THỊ - Premium Trophy Manufacturing. All rights reserved.",
   "footer_privacy": "Privacy Policy",
-  "footer_terms": "Terms of Service",
 
   "contact_call": "Call us",
   "contact_call_number": "Call {{number}}",
