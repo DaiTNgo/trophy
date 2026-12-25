@@ -112,7 +112,7 @@ export default function AboutRoute() {
             <p className="mb-3 text-label-md uppercase tracking-[0.35em] text-brand-accent">
               {t("products_label")}
             </p>
-            <h2 className="mb-4 font-heading text-headline-md uppercase leading-10 text-on-surface md:text-headline-lg">
+            <h2 className="mb-4 font-heading text-headline-md uppercase leading-10 text-brand-strong md:text-headline-lg">
               {t("products_title")}
             </h2>
             <div className="mb-6 h-[3px] w-16 bg-brand-support" />
@@ -162,7 +162,7 @@ export default function AboutRoute() {
             <p className="mb-3 text-label-md uppercase tracking-[0.35em] text-brand-accent">
               {t("process_label")}
             </p>
-            <h2 className="mb-4 font-heading text-headline-md uppercase leading-snug text-on-surface md:text-headline-lg">
+            <h2 className="mb-4 font-heading text-headline-md uppercase leading-snug text-brand-strong md:text-headline-lg">
               {t("process_title")}
             </h2>
             <div className="mb-6 h-[3px] w-16 bg-brand-support" />
@@ -207,7 +207,7 @@ export default function AboutRoute() {
             <p className="mb-3 text-label-md uppercase tracking-[0.35em] text-brand-accent">
               {t("materials_label")}
             </p>
-            <h2 className="mb-14 font-heading text-headline-md uppercase leading-10 text-on-surface md:text-headline-lg">
+            <h2 className="mb-14 font-heading text-headline-md uppercase leading-10 text-brand-strong md:text-headline-lg">
               {t("materials_title")}
             </h2>
 
@@ -256,7 +256,7 @@ export default function AboutRoute() {
             <p className="mb-3 text-label-md uppercase tracking-[0.35em] text-brand-accent">
               {t("values_label")}
             </p>
-            <h2 className="mb-4 font-heading text-headline-md uppercase leading-10 text-on-surface md:text-headline-lg">
+            <h2 className="mb-4 font-heading text-headline-md uppercase leading-10 text-brand-strong md:text-headline-lg">
               {t("values_title")}
             </h2>
             <div className="mb-6 h-[3px] w-16 bg-brand-support" />
@@ -302,7 +302,7 @@ export default function AboutRoute() {
             <p className="mb-3 text-label-md uppercase tracking-[0.35em] text-brand-accent">
               {t("clients_label")}
             </p>
-            <h2 className="mb-4 font-heading text-headline-md uppercase leading-10 text-on-surface md:text-headline-lg">
+            <h2 className="mb-4 font-heading text-headline-md uppercase leading-10 text-brand-strong md:text-headline-lg">
               {t("clients_title")}
             </h2>
             <div className="mb-6 h-[3px] w-16 bg-brand-support" />
@@ -353,7 +353,7 @@ export default function AboutRoute() {
       </section>
 
       {/* ── G. Final CTA ─────────────────────────────────────── */}
-      <section className="bg-surface-dark px-margin-mobile py-24 md:px-margin-desktop">
+      <section className="bg-brand-hero px-margin-mobile py-24 md:px-margin-desktop">
         <div className="mx-auto max-w-container-max text-center reveal">
           <h2 className="font-heading text-headline-md uppercase leading-tight text-white md:text-headline-lg">
             {t("cta_title_1")}

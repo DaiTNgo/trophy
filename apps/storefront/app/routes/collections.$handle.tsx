@@ -8,36 +8,52 @@ import { getLocalized } from "../lib/translation";
 import type { Route } from "./+types/collections.$handle";
 
 export async function loader({ params, request, context }: Route.LoaderArgs) {
-  return withStorefrontLoaderLog("collection", request, async () => {
-    const locale = getLocale(context);
-    const backendFetch = getBackendServiceFetch();
-    const url = new URL(request.url);
-    const currentPage = Number(url.searchParams.get("page")) || 1;
-    const currentCategory = url.searchParams.get("category") || "";
+  return withStorefrontLoaderLog(
+    "collection",
+    request,
+    async () => {
+      const locale = getLocale(context);
+      const backendFetch = getBackendServiceFetch();
+      const url = new URL(request.url);
+      const currentPage = Number(url.searchParams.get("page")) || 1;
+      const currentCategory = url.searchParams.get("category") || "";
 
-    const [data, collections] = await Promise.all([
-      fetchStorefrontCollectionProducts(params.handle, {
-        page: currentPage,
-        limit: 24,
+      const [data, collections] = await Promise.all([
+        fetchStorefrontCollectionProducts(
+          params.handle,
+          {
+            page: currentPage,
+            limit: 24,
+            locale,
+            category: currentCategory || undefined,
+          },
+          backendFetch,
+        ),
+        fetchStorefrontCollections(locale, backendFetch).catch(() => []),
+      ]);
+      const collection = collections.find((item) => item.handle === params.handle) ?? null;
+
+      return {
+        collectionHandle: params.handle,
+        collection,
+        products: data.items,
+        availableCategories: data.availableCategories ?? [],
+        activeCategory: currentCategory,
+        currentPage: data.page,
+        totalPages: Math.max(1, Math.ceil(data.total / data.limit)),
+        totalItems: data.total,
         locale,
-        category: currentCategory || undefined,
-      }, backendFetch),
-      fetchStorefrontCollections(locale, backendFetch).catch(() => []),
-    ]);
-    const collection = collections.find((item) => item.handle === params.handle) ?? null;
+      };
+    },
+    { collectionHandle: params.handle },
+  );
+}
 
-    return {
-      collectionHandle: params.handle,
-      collection,
-      products: data.items,
-      availableCategories: data.availableCategories ?? [],
-      activeCategory: currentCategory,
-      currentPage: data.page,
-      totalPages: Math.max(1, Math.ceil(data.total / data.limit)),
-      totalItems: data.total,
-      locale,
-    };
-  }, { collectionHandle: params.handle });
+export function meta({ loaderData }: Route.MetaArgs) {
+  const title =
+    getLocalized(loaderData?.collection?.title, loaderData?.locale || "vi") ||
+    loaderData?.collectionHandle.replace(/-/g, " ");
+  return [{ title: title ? `${title} | Phùng Thị` : "Phùng Thị" }];
 }
 
 export default function CollectionPage({ loaderData }: Route.ComponentProps) {
@@ -83,10 +99,7 @@ export default function CollectionPage({ loaderData }: Route.ComponentProps) {
 
   const categoryOptions = [
     {
-      name:
-        locale === "en"
-          ? `All ${collectionTitle}`
-          : `Tất cả ${collectionTitle}`,
+      name: locale === "en" ? `All ${collectionTitle}` : `Tất cả ${collectionTitle}`,
       handle: "",
     },
     ...availableCategories.map((c) => ({

@@ -464,7 +464,9 @@ export function ProductListingShell({
             />
             <ListingTrustBar />
           </>
-        ) : null}
+        ) : (
+          <h1 className="sr-only">{title}</h1>
+        )}
         <ListingFilterSummary
           filters={filters}
           resultLabel={resultLabel}

@@ -39,9 +39,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
   const isEn = loaderData?.locale === "en";
   return [
     {
-      title: isEn
-        ? "Checkout | Phùng Thị - Crafting Glory"
-        : "Thanh Toán | Phùng Thị - Chế Tác Vinh Quang",
+      title: isEn ? "Checkout | Phùng Thị" : "Thanh Toán | Phùng Thị",
     },
     {
       name: "description",

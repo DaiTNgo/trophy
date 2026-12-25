@@ -70,7 +70,7 @@ export default function ContactRoute() {
           </span>
         </div>
 
-        <h1 className="mb-4 font-heading text-headline-md uppercase leading-10 text-on-surface md:text-headline-lg">
+        <h1 className="mb-4 font-heading text-headline-md uppercase leading-tight text-brand-strong md:text-headline-lg">
           {t("heading")}
         </h1>
 
@@ -96,10 +96,10 @@ export default function ContactRoute() {
                 href={href}
                 target={isExternal ? "_blank" : undefined}
                 rel={isExternal ? "noopener noreferrer" : undefined}
-                className="group rounded-xl border border-blue-200 bg-blue-50 p-5 transition-all duration-200 hover:shadow-md"
+                className="group rounded-xl border border-border-subtle bg-surface-base shadow-sm p-5 transition-all duration-200 hover:shadow-md"
               >
                 <div className="flex items-start gap-4">
-                  <div className="rounded-lg bg-blue-100 p-2.5 text-blue-500">
+                  <div className="rounded-lg bg-brand-support/10 p-2.5 text-brand-support">
                     <Icon className="size-5" />
                   </div>
                   <div className="min-w-0">
@@ -138,7 +138,7 @@ export default function ContactRoute() {
 
         <div className="grid gap-10 lg:grid-cols-[1fr_360px]">
           <section className="rounded-xl border border-gray-200 bg-white p-6 md:p-8">
-            <h2 className="font-heading text-title-lg uppercase text-on-surface">
+            <h2 className="font-heading text-title-lg uppercase text-brand-strong">
               {t("form_heading")}
             </h2>
             <div className="mt-2 h-[3px] w-10 bg-brand-support" />

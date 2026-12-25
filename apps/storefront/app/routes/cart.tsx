@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLoaderData, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
-import { Image, ShieldCheck, CheckCircle, Trash2Icon } from "lucide-react";
+import { Image, ShieldCheck, Trash2Icon } from "lucide-react";
 import type { Route } from "./+types/cart";
 import { resolveStorefrontCartLines, type StorefrontResolvedCartLine } from "../lib/api";
 import { useCart } from "../hooks/use-cart";
@@ -304,10 +304,6 @@ export default function Cart() {
                     {t("checkout")}
                   </Link>
                 </Button>
-                <div className="mt-5 flex items-center justify-center gap-2 text-body-sm text-brand-strong">
-                  <CheckCircle className="text-body-lg text-indicator-trust" />
-                  {t("free_shipping_notice")}
-                </div>
               </CardContent>
             </Card>
           </div>

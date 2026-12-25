@@ -1,9 +1,6 @@
 import { redirect } from "react-router";
 import { CategoryProductsPage as CategoryProductsPageView } from "@/components/categories/CategoryProductsPage";
-import {
-  fetchStorefrontCategories,
-  fetchStorefrontCategoryProducts,
-} from "../lib/api";
+import { fetchStorefrontCategories, fetchStorefrontCategoryProducts } from "../lib/api";
 import { getLocale } from "../i18n.server";
 import { withStorefrontLoaderLog } from "../lib/observability";
 import { getBackendServiceFetch } from "../lib/backend-fetch.server";
@@ -27,14 +24,10 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
       const currentPage = Number(url.searchParams.get("page")) || 1;
       const activeCollection = url.searchParams.get("collection") || "";
 
-      const apiCategories = await fetchStorefrontCategories(
-        locale,
-        backendFetch,
-      ).catch(() => []);
+      const apiCategories = await fetchStorefrontCategories(locale, backendFetch).catch(() => []);
 
       const selectedCategory =
-        apiCategories.find((category) => category.handle === activeCategory) ??
-        null;
+        apiCategories.find((category) => category.handle === activeCategory) ?? null;
 
       if (!selectedCategory) {
         throw new Response("Not Found", { status: 404 });
@@ -51,16 +44,12 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
         backendFetch,
       );
 
-      const categoryTitle =
-        getLocalized(selectedCategory.name, locale) || activeCategory;
+      const categoryTitle = getLocalized(selectedCategory.name, locale) || activeCategory;
 
       const availableCollections = data.availableCollections ?? [];
       const collectionFilters = [
         {
-          name:
-            locale === "en"
-              ? `All ${categoryTitle}`
-              : `Tất cả ${categoryTitle}`,
+          name: locale === "en" ? `All ${categoryTitle}` : `Tất cả ${categoryTitle}`,
           handle: "",
         },
         ...availableCollections.map((col) => ({
@@ -86,8 +75,10 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
   );
 }
 
-export default function CategoryProductsPage({
-  loaderData,
-}: Route.ComponentProps) {
+export function meta({ loaderData }: Route.MetaArgs) {
+  return [{ title: loaderData ? `${loaderData.categoryTitle} | Phùng Thị` : "Phùng Thị" }];
+}
+
+export default function CategoryProductsPage({ loaderData }: Route.ComponentProps) {
   return <CategoryProductsPageView loaderData={loaderData} />;
 }

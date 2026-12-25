@@ -41,13 +41,15 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   });
 }
 
-export function meta() {
+export function meta({ loaderData }: Route.MetaArgs) {
+  const isEn = loaderData?.locale === "en";
   return [
-    { title: "Tin tức & Bài viết | TROPHY PRESTIGE" },
+    { title: isEn ? "News & Articles | Phùng Thị" : "Tin tức & Bài viết | Phùng Thị" },
     {
       name: "description",
-      content:
-        "Cập nhật tin tức mới nhất, bài viết chuyên sâu về cúp, bảng vinh danh, huy chương và quà tặng Trophy Prestige.",
+      content: isEn
+        ? "The latest news and articles about trophies, award plaques, medals and gifts from Phùng Thị."
+        : "Cập nhật tin tức mới nhất, bài viết chuyên sâu về cúp, bảng vinh danh, huy chương và quà tặng Phùng Thị.",
     },
   ];
 }

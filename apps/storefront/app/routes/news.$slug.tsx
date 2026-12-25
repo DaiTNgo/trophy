@@ -37,7 +37,7 @@ export async function loader({ params, context, request }: Route.LoaderArgs) {
 export function meta({ loaderData }: Route.MetaArgs) {
   const { article } = loaderData ?? {};
   if (!article) {
-    return [{ title: "Article Not Found | TROPHY PRESTIGE" }];
+    return [{ title: "Article Not Found | Phùng Thị" }];
   }
 
   const title = article.metaTitle || article.title;
@@ -45,7 +45,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
   const ogImage = article.ogImageUrl || article.featuredImageUrl;
 
   return [
-    { title: `${title} | TROPHY PRESTIGE` },
+    { title: `${title} | Phùng Thị` },
     { name: "description", content: description },
     ogImage ? { property: "og:image", content: ogImage } : null,
     { property: "og:title", content: title },
@@ -57,7 +57,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
     article.updatedAt
       ? { property: "article:modified_time", content: new Date(article.updatedAt).toISOString() }
       : null,
-    { property: "article:author", content: article.authorName || "TROPHY PRESTIGE" },
+    { property: "article:author", content: article.authorName || "Phùng Thị" },
     { name: "twitter:card", content: "summary_large_image" },
     { name: "twitter:title", content: title },
     { name: "twitter:description", content: description },
@@ -93,7 +93,7 @@ export default function NewsDetailPage({ loaderData }: Route.ComponentProps) {
     image: article.featuredImageUrl || undefined,
     publisher: {
       "@type": "Organization",
-      name: "TROPHY PRESTIGE",
+      name: "Phùng Thị",
     },
     mainEntityOfPage: article.canonicalUrl || "/news/" + article.slug,
   };

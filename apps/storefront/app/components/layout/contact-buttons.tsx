@@ -37,7 +37,7 @@ export function ContactButtons() {
 
   return (
     <>
-      <div ref={mobileRef} className="fixed bottom-6 left-4 z-50 md:hidden">
+      <div ref={mobileRef} className="fixed bottom-4 left-3 z-50 md:hidden">
         <div className="relative">
           {mobileOpen && (
             <div className="absolute bottom-full left-0 mb-3 w-52 rounded-xl border border-gray-200 bg-white p-2 shadow-[0_12px_32px_rgba(0,0,0,0.18)]">
@@ -57,7 +57,7 @@ export function ContactButtons() {
           <button
             type="button"
             onClick={() => setMobileOpen(!mobileOpen)}
-            className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-support shadow-lg transition-transform active:scale-90"
+            className="flex h-11 w-11 items-center justify-center rounded-full bg-brand-support shadow-lg transition-transform active:scale-90"
             aria-label={mobileOpen ? t("contact_fab_close") : t("contact_fab_open")}
           >
             {mobileOpen ? (
@@ -89,7 +89,7 @@ export function ContactButtons() {
           <button
             type="button"
             onClick={() => setDesktopOpen(!desktopOpen)}
-            className="group relative flex h-12 w-12 items-center justify-center rounded-full bg-brand-support shadow-lg transition-transform hover:scale-110 active:scale-95"
+            className="group relative flex h-11 w-11 items-center justify-center rounded-full bg-brand-support shadow-lg transition-transform hover:scale-110 active:scale-95"
             aria-label={desktopOpen ? t("contact_fab_close") : t("contact_fab_open")}
           >
             {desktopOpen ? (

@@ -42,7 +42,7 @@ export function ProductMarqueeSection() {
   return (
     <section className="relative overflow-hidden bg-white" aria-label={t("products_label")}>
       <div
-        className="bg-surface-dark px-margin-mobile py-20 md:px-margin-desktop"
+        className="bg-brand-hero px-margin-mobile py-20 md:px-margin-desktop"
         style={{
           clipPath: "polygon(0 0, 100% 0, 100% calc(100% - tan(2deg) * 100vw), 0 100%)",
         }}

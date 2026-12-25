@@ -113,7 +113,7 @@ export function ProductInfo({
 
         {/* Feature badges */}
         {displayBadges.length > 0 ? (
-          <div className="mb-5 flex items-center justify-between gap-2 overflow-x-auto border-y border-border-subtle py-3 text-brand-strong [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-y border-border-subtle py-3 text-brand-strong">
             {displayBadges.map((badge, i) => (
               <div
                 key={i}

@@ -24,16 +24,17 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       throw redirect(`${redirectUrl.pathname}${redirectUrl.search}`);
     }
 
-    const apiCategories = await fetchStorefrontCategories(locale, backendFetch).catch(
-      () => [],
-    );
+    const apiCategories = await fetchStorefrontCategories(locale, backendFetch).catch(() => []);
 
-    const data = await fetchStorefrontProducts({
-      category: activeCategory || undefined,
-      page: currentPage,
-      limit: 24,
-      locale,
-    }, backendFetch);
+    const data = await fetchStorefrontProducts(
+      {
+        category: activeCategory || undefined,
+        page: currentPage,
+        limit: 24,
+        locale,
+      },
+      backendFetch,
+    );
 
     const allCategories = [
       { name: locale === "en" ? "All" : "Tất cả", handle: "" },
@@ -43,8 +44,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       })),
     ];
     const selectedCategory =
-      apiCategories.find((category) => category.handle === activeCategory) ??
-      null;
+      apiCategories.find((category) => category.handle === activeCategory) ?? null;
 
     return {
       categories: allCategories,
@@ -57,6 +57,11 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       locale,
     };
   });
+}
+
+export function meta({ loaderData }: Route.MetaArgs) {
+  const title = loaderData?.locale === "en" ? "Product Catalog" : "Danh mục sản phẩm";
+  return [{ title: `${title} | Phùng Thị` }];
 }
 
 export default function Products({ loaderData }: Route.ComponentProps) {
@@ -129,8 +134,7 @@ export default function Products({ loaderData }: Route.ComponentProps) {
         onSelect: handleCategorySelect,
       }}
       emptyState={{
-        title:
-          locale === "en" ? "No products found" : "Chưa có sản phẩm phù hợp",
+        title: locale === "en" ? "No products found" : "Chưa có sản phẩm phù hợp",
         description:
           locale === "en"
             ? "Try another product category or return to the full catalog."
