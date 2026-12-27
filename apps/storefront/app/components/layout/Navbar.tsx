@@ -155,7 +155,7 @@ export function Navbar({
                 <Link
                   to="/cart"
                   aria-label={t("navbar_cart", { count: itemCount })}
-                  className="relative flex h-10 min-w-10 items-center justify-center rounded-md border border-action-support bg-action-support px-[7px] text-white transition-colors duration-200 hover:border-action-support-hover hover:bg-action-support-hover active:translate-y-px lg:h-12 lg:w-[88px] lg:px-0 lg:rounded-xl"
+                  className="relative flex h-10 min-w-10 items-center justify-center rounded-md border border-action-positive bg-action-positive px-[7px] text-white transition-colors duration-200 hover:border-action-positive-hover hover:bg-action-positive-hover active:translate-y-px lg:h-12 lg:w-[88px] lg:px-0 lg:rounded-xl"
                 >
                   <ShoppingCart className="h-6 w-6 stroke-[2.25]" />
                   {itemCount > 0 ? (
