@@ -53,7 +53,7 @@ The irreversible removal of a Product from Product Trash, including its remainin
 _Avoid_: order-blocked product deletion, catalog archive
 
 **Product Trash MISA Retention**:
-The rule that soft-deleting a Product retains its MISA Product Records. MISA cleanup occurs only when an operator permanently deletes the Product from Product Trash.
+The rule that deleting a Product, softly or permanently, never touches MISA Product Records.
 _Avoid_: soft-delete MISA cleanup, restore-time MISA sync
 
 **Admin Product Detail**:
@@ -133,29 +133,12 @@ A purchasable product row representing one concrete option selection, with its o
 _Avoid_: generated option combination, Medusa variant model
 
 **MISA Product Record**:
-The external MISA product corresponding to exactly one Trophy Product Variant. Its stable `product_code` is the Trophy variant ID, while its `product_name` is the localized Vietnamese product title followed by the variant title, separated by ` - `. It always uses `usage_unit` "Cái", `product_properties` "Hàng hóa", and `form_layout` "Mẫu tiêu chuẩn". A Trophy SKU is operational catalog data and does not identify the MISA Product Record. MISA failure never prevents Trophy from saving or publishing its product; each Product Variant independently records whether its MISA Product Record has been created.
-_Avoid_: SKU-backed MISA product, product-level MISA record
+A product that already exists in MISA, where it is created and managed. Trophy only reads it and refers to it by `product_code`; it never creates, updates or deletes one. It stands for a cost level (for example `KYNC370_PT`), not for a particular Trophy Product Variant.
+_Avoid_: variant MISA link, MISA product sync
 
-**Variant MISA Sync Status**:
-The independently persisted MISA synchronization state of a Product Variant: `pending` means it has not yet been created in MISA or needs synchronization, `synced` means its MISA Product Record is known to exist, and `failed` means its most recent MISA operation failed. Each variant also stores its MISA product ID, last MISA error, and most recent successful synchronization time. It is distinct from product publication and order synchronization.
-_Avoid_: product MISA status, order MISA status, published status
-
-**MISA Product Sync Trigger**:
-Trophy attempts MISA product synchronization when an operator creates a product as published, changes a product from draft to published, adds a variant to an already published product, or changes a product or variant name on an already published product. Saving a draft does not call MISA. A MISA error does not reverse the local Trophy save or publish and is recorded per affected Product Variant.
-_Avoid_: draft MISA sync, MISA-gated publish
-
-**Variant MISA Name Update**:
-When a product title or variant title changes, Trophy updates the existing MISA Product Record with MISA `PUT /Products`, identified by the stable variant-ID `product_code`. It does not create a replacement record or use the Trophy SKU for this update.
-_Avoid_: delete-and-recreate MISA product, SKU-based MISA update
-
-**Variant MISA Deletion**:
-The local removal of a Product Variant or permanent removal of a Product is the authoritative catalog outcome. If it owns synchronized MISA Product Records, Trophy commits the local deletion and a durable MISA Deletion Job together; remote deletion is retried asynchronously and does not reverse or block the catalog outcome.
-_Avoid_: synchronous MISA-gated deletion, rollback catalog deletion for MISA
-
-**MISA Deletion Job**:
-Durable work to remove one MISA Product Record after its owning Trophy catalog record has been permanently removed. A job records retry state and the most recent error. It is distinct from MISA Synchronization State, which applies only to an extant Product Variant.
-_Avoid_: pending variant sync, remote-delete request
-_Avoid_: post-delete order check, local-first MISA deletion
+**MISA Product Code of an order line**:
+The code derived from what the shopper paid: 70% (`MISA_PRODUCT_COST_PERCENT`) of the unit price including VAT, in thousand đồng, rounded half up to a step of 10, written `KYNC<number>_PT`. 365 gives `KYNC370_PT`, 364 gives `KYNC360_PT`. If MISA has no such code, the order is kept in Trophy and its MISA synchronization fails naming the missing code, until an operator creates it in MISA.
+_Avoid_: variant ID as product code, SKU as product code, nearest existing code
 
 **Variant Management Action**:
 An explicit operator action that changes one part of variant-related data, such as option values, variant details, prices, or media, without replacing unrelated variant state.
@@ -180,8 +163,6 @@ _Avoid_: sub-category tree, nested collection, category hierarchy
 **Storefront Contextual Breadcrumb**:
 The shopper-facing breadcrumb trail on a Product Detail page that dynamically reflects the shopper's active browsing journey. When navigated from a category or collection listing, it captures context via URL query parameters (`?collection=<handle>` or `?category=<handle>`) and displays that category or collection as the intermediate parent crumb pointing back to the listing. When both parameters are present, collection takes precedence to reflect specific occasion-based intent. When accessed directly without browsing parameters, it falls back to the product's primary category (the first category in the product record) or general collections. The resolution is performed client/SSR-side on the storefront using layout taxonomy data without round-trip backend verification.
 _Avoid_: static breadcrumb, canonical-only trail, nested URL crumbs, backend-verified breadcrumb query
-
-
 
 **Admin Route Surface**:
 The operator-facing backend route surface used by the admin app for management workflows. It owns admin-only catalog, customization, asset, account, draft, and publish interactions.
@@ -232,7 +213,6 @@ _Avoid_: block delete icon, canvas block remover, delete popup modal
 **Vector Point Deletion Constraint**:
 The geometric rule governing the removal of vertices from closed vector shapes and polygons. To preserve a valid planar area for clipping and rendering, a closed vector path requires a minimum of 3 vertices; the deletion action (via the inspector card or canvas shortcut) is disabled or suppressed when the path reaches 3 points.
 _Avoid_: unbounded point deletion, empty polygon, 2-point polygon
-
 
 **Embedded Product Customization**:
 A customization template edited inside the product creation flow and saved through the product's lifecycle rather than through a separate template draft or publish workflow. It stores customization rules, not separate background assets.

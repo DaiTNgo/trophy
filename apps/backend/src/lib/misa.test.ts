@@ -6,46 +6,53 @@ vi.mock("../db/client", () => ({
 
 import { getDb } from "../db/client";
 import {
-  buildMisaCreateProductsPayload,
   buildMisaCustomerPayload,
   buildMisaContactPayload,
   buildMisaSaleOrderPayload,
-  createMisaProducts,
   deleteMisaSaleOrders,
   findMisaContactsByCodes,
+  findMisaProductsByCodes,
   isMisaConfigured,
   resetMisaTokenCache,
   resolveMisaPayStatus,
   updateMisaSaleOrderPayment,
   checkMisaSaleOrderById,
   syncMisaOrder,
-  updateMisaProducts,
   validateMisaCheckoutCustomer,
 } from "./misa";
+import { resetMisaRateLimits } from "./misa-rate-limit";
 
 const bindings = {
   MISA_CLIENT_ID: "client-id",
   MISA_CLIENT_SECRET: "client-secret",
-  DB: {},
   MISA_API_KEY: "api-key-value",
+  DB: {},
 } as never;
 
 // Legacy tests script one token response per call; the cache has its own suite below.
-beforeEach(() => resetMisaTokenCache({ enabled: false }));
+beforeEach(() => {
+  resetMisaTokenCache({ enabled: false });
+  resetMisaRateLimits();
+});
 afterEach(() => vi.restoreAllMocks());
+
+const productCodes = (...codes: string[]) =>
+  new Response(
+    JSON.stringify({
+      data: codes.map((code) => ({ id: 1, product_code: code, product_name: "Kỷ niệm chương" })),
+    }),
+    { status: 200 },
+  );
 
 describe("MISA client", () => {
   it("checks SaleOrder presence by the MISA ID returned by create", async () => {
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
       .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: "token" }), { status: 200 }),
-      )
-      .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({ data: [{ id: 9663, sale_order_no: "16" }] }),
-          { status: 200 },
-        ),
+        new Response(JSON.stringify({ data: [{ id: 9663, sale_order_no: "16" }] }), {
+          status: 200,
+        }),
       );
 
     await expect(checkMisaSaleOrderById(bindings, "9663")).resolves.toEqual({
@@ -64,14 +71,16 @@ describe("MISA client", () => {
       .mockResolvedValueOnce(
         new Response(
           JSON.stringify({
-            data: [{
-              id: 9874,
-              sale_order_no: "1001",
-              status: "Đã hủy bỏ",
-              revenue_status: "Đề nghị ghi",
-              pay_status: "Đã thanh toán một phần",
-              delivery_status: "Chưa giao hàng",
-            }],
+            data: [
+              {
+                id: 9874,
+                sale_order_no: "1001",
+                status: "Đã hủy bỏ",
+                revenue_status: "Đề nghị ghi",
+                pay_status: "Đã thanh toán một phần",
+                delivery_status: "Chưa giao hàng",
+              },
+            ],
           }),
           { status: 200 },
         ),
@@ -80,7 +89,11 @@ describe("MISA client", () => {
     await expect(checkMisaSaleOrderById(bindings, "9874")).resolves.toEqual({
       found: true,
       responseHadData: true,
-      snapshot: { orderStatus: "Đã hủy bỏ", revenueStatus: "Đề nghị ghi", payStatus: "Đã thanh toán một phần" },
+      snapshot: {
+        orderStatus: "Đã hủy bỏ",
+        revenueStatus: "Đề nghị ghi",
+        payStatus: "Đã thanh toán một phần",
+      },
     });
   });
 
@@ -99,12 +112,8 @@ describe("MISA client", () => {
   it("deletes MISA SaleOrders by numeric ID", async () => {
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: "token" }), { status: 200 }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ code: 0, data: [] }), { status: 200 }),
-      );
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ code: 0, data: [] }), { status: 200 }));
 
     await deleteMisaSaleOrders(bindings, [123]);
 
@@ -153,34 +162,19 @@ describe("MISA client", () => {
         ]).then(resolve),
     };
     vi.mocked(getDb).mockReturnValue({
-      select: vi
-        .fn()
-        .mockReturnValueOnce(orderQuery)
-        .mockReturnValueOnce(itemsQuery),
+      select: vi.fn().mockReturnValueOnce(orderQuery).mockReturnValueOnce(itemsQuery),
     } as never);
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: "token" }), { status: 200 }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: [] }), { status: 200 }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: "token" }), { status: 200 }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: [] }), { status: 200 }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: "token" }), { status: 200 }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: { id: 77 } }), { status: 200 }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: "token" }), { status: 200 }),
-      )
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: [] }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
+      .mockResolvedValueOnce(productCodes("KYNC10_PT"))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: [] }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { id: 77 } }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
       .mockResolvedValueOnce(
         new Response(
           JSON.stringify({
@@ -195,10 +189,10 @@ describe("MISA client", () => {
       saleOrderId: "9655",
     });
 
-    expect(fetchMock.mock.calls[3]?.[0]).toBe(
+    expect(fetchMock.mock.calls[5]?.[0]).toBe(
       "https://developer.misa.vn/apis/amiscrm/v1/Customers/code?code=KH-090123",
     );
-    const customerRequest = fetchMock.mock.calls[5]?.[1] as RequestInit;
+    const customerRequest = fetchMock.mock.calls[7]?.[1] as RequestInit;
     expect(JSON.parse(String(customerRequest.body))).toEqual([
       {
         form_layout: "Mẫu tiêu chuẩn",
@@ -208,16 +202,14 @@ describe("MISA client", () => {
         office_tel: "090123",
       },
     ]);
-    const saleOrderRequest = fetchMock.mock.calls[7]?.[1] as RequestInit;
+    const saleOrderRequest = fetchMock.mock.calls[9]?.[1] as RequestInit;
     expect(JSON.parse(String(saleOrderRequest.body))).toMatchObject([
       {
         account_name: "KH-090123",
         shipping_contact_name: "Jane",
       },
     ]);
-    expect(JSON.parse(String(saleOrderRequest.body))[0]).not.toHaveProperty(
-      "contact_name",
-    );
+    expect(JSON.parse(String(saleOrderRequest.body))[0]).not.toHaveProperty("contact_name");
   });
 
   it("checks each Customer account number before trying a suffix", async () => {
@@ -233,15 +225,9 @@ describe("MISA client", () => {
     } as never;
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: "token" }), { status: 200 }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: [] }), { status: 200 }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: "token" }), { status: 200 }),
-      )
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: [] }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
       .mockResolvedValueOnce(
         new Response(
           JSON.stringify({
@@ -251,15 +237,9 @@ describe("MISA client", () => {
           { status: 200 },
         ),
       )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: "token" }), { status: 200 }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: [] }), { status: 200 }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: "token" }), { status: 200 }),
-      )
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: [] }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
       .mockResolvedValueOnce(
         new Response(
           JSON.stringify({
@@ -269,22 +249,12 @@ describe("MISA client", () => {
           { status: 200 },
         ),
       )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: "token" }), { status: 200 }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: [] }), { status: 200 }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: "token" }), { status: 200 }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: { id: 77 } }), { status: 200 }),
-      );
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: [] }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { id: 77 } }), { status: 200 }));
 
-    await expect(
-      validateMisaCheckoutCustomer(bindings, source),
-    ).resolves.toEqual({
+    await expect(validateMisaCheckoutCustomer(bindings, source)).resolves.toEqual({
       customerCode: "KH-090123-2",
     });
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
@@ -312,60 +282,33 @@ describe("MISA client", () => {
     });
   });
 
-  it("sends token and api-key headers when creating a missing product", async () => {
+  it("looks up products by code with token and api-key headers", async () => {
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
       .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: "token" }), { status: 200 }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: [] }), { status: 200 }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: "token" }), { status: 200 }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ code: 0, data: [] }), { status: 200 }),
+        new Response(
+          JSON.stringify({ data: [{ id: 9, product_code: "CUP-A", product_name: "Cup" }] }),
+          { status: 200 },
+        ),
       );
-    await createMisaProducts(bindings, [
-      {
-        product_code: "1",
-        product_name: "Cup",
-        inactive: false,
-        usage_unit: "Cái",
-        product_properties: "Hàng hóa",
-        form_layout: "Mẫu tiêu chuẩn",
-      },
+
+    await expect(findMisaProductsByCodes(bindings, ["CUP-A", "CUP-B"])).resolves.toMatchObject([
+      { product_code: "CUP-A", product_name: "Cup" },
     ]);
 
-    expect(fetchMock).toHaveBeenCalledTimes(4);
-    expect(fetchMock.mock.calls[3]?.[0]).toBe(
-      "https://developer.misa.vn/apis/amiscrm/v1/Products",
+    expect(fetchMock.mock.calls[1]?.[0]).toBe(
+      "https://developer.misa.vn/apis/amiscrm/v1/Products/code?code=CUP-A&code=CUP-B",
     );
-    const init = fetchMock.mock.calls[3]?.[1] as RequestInit;
-    expect(init.method).toBe("POST");
+    const init = fetchMock.mock.calls[1]?.[1] as RequestInit;
     expect((init.headers as Headers).get("Authorization")).toBe("Bearer token");
     expect((init.headers as Headers).get("api-key")).toBe("api-key-value");
-    expect(init.body).toBe(
-      JSON.stringify([
-        {
-          product_code: "1",
-          product_name: "Cup",
-          inactive: false,
-          usage_unit: "Cái",
-          product_properties: "Hàng hóa",
-          form_layout: "Mẫu tiêu chuẩn",
-        },
-      ]),
-    );
   });
 
   it("looks up an existing MISA contact by contact code before creating an order", async () => {
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: "token" }), { status: 200 }),
-      )
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
       .mockResolvedValueOnce(
         new Response(
           JSON.stringify({
@@ -375,13 +318,12 @@ describe("MISA client", () => {
         ),
       );
 
-    await expect(
-      findMisaContactsByCodes(bindings, ["LH-090123"]),
-    ).resolves.toEqual([
+    await expect(findMisaContactsByCodes(bindings, ["LH-090123"])).resolves.toEqual([
       {
         contact_code: "LH-090123",
         contact_name: "Jane",
         account_name: null,
+        account_code: null,
         email: null,
         mobile: null,
       },
@@ -390,9 +332,7 @@ describe("MISA client", () => {
     expect(fetchMock.mock.calls[1]?.[0]).toBe(
       "https://developer.misa.vn/apis/amiscrm/v1/Contacts/code?code=LH-090123",
     );
-    expect(
-      (fetchMock.mock.calls[1]?.[1] as RequestInit).method,
-    ).toBeUndefined();
+    expect((fetchMock.mock.calls[1]?.[1] as RequestInit).method).toBeUndefined();
   });
 
   it("reuses existing MISA Customer and Contact records during order synchronization", async () => {
@@ -434,28 +374,19 @@ describe("MISA client", () => {
     const itemsQuery = {
       from: vi.fn().mockReturnThis(),
       where: vi.fn().mockReturnThis(),
-      then: (
-        resolve: (value: unknown) => unknown,
-        reject?: (reason: unknown) => unknown,
-      ) => Promise.resolve(items).then(resolve, reject),
+      then: (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) =>
+        Promise.resolve(items).then(resolve, reject),
     };
     vi.mocked(getDb).mockReturnValue({
-      select: vi
-        .fn()
-        .mockReturnValueOnce(orderQuery)
-        .mockReturnValueOnce(itemsQuery),
+      select: vi.fn().mockReturnValueOnce(orderQuery).mockReturnValueOnce(itemsQuery),
     } as never);
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: "token" }), { status: 200 }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: [] }), { status: 200 }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: "token" }), { status: 200 }),
-      )
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: [] }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
+      .mockResolvedValueOnce(productCodes("KYNC0_PT"))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
       .mockResolvedValueOnce(
         new Response(
           JSON.stringify({
@@ -470,29 +401,24 @@ describe("MISA client", () => {
           { status: 200 },
         ),
       )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: "token" }), { status: 200 }),
-      )
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
       .mockResolvedValueOnce(
         new Response(
           JSON.stringify({
-            data: [{ id: 99, contact_code: "LH-090123", contact_name: "Jane" }],
+            data: [
+              {
+                id: 99,
+                contact_code: "LH-090123",
+                contact_name: "Jane",
+                account_code: "KH-TAX-0314042508",
+              },
+            ],
           }),
           { status: 200 },
         ),
       )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: "token" }), { status: 200 }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: [] }), { status: 200 }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: "token" }), { status: 200 }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: { id: 123 } }), { status: 200 }),
-      );
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { id: 123 } }), { status: 200 }));
 
     await expect(syncMisaOrder(bindings, 5)).resolves.toEqual({
       saleOrderId: "123",
@@ -503,24 +429,15 @@ describe("MISA client", () => {
       "https://developer.misa.vn/apis/amiscrm/v1/Account",
       "https://developer.misa.vn/apis/amiscrm/v1/SaleOrders/code?code=DPTORD-5",
       "https://developer.misa.vn/apis/amiscrm/v1/Account",
+      "https://developer.misa.vn/apis/amiscrm/v1/Products/code?code=KYNC0_PT",
+      "https://developer.misa.vn/apis/amiscrm/v1/Account",
       "https://developer.misa.vn/apis/amiscrm/v1/Customers/code?code=KH-TAX-0314042508",
       "https://developer.misa.vn/apis/amiscrm/v1/Account",
       "https://developer.misa.vn/apis/amiscrm/v1/Contacts/code?code=LH-090123",
       "https://developer.misa.vn/apis/amiscrm/v1/Account",
-      "https://developer.misa.vn/apis/amiscrm/v1/Contacts",
-      "https://developer.misa.vn/apis/amiscrm/v1/Account",
       "https://developer.misa.vn/apis/amiscrm/v1/SaleOrders",
     ]);
 
-    const contactRequest = fetchMock.mock.calls[7]?.[1] as RequestInit;
-    expect(contactRequest.method).toBe("PUT");
-    expect(JSON.parse(String(contactRequest.body))).toEqual([
-      {
-        form_layout: "Mẫu tiêu chuẩn",
-        contact_code: "LH-090123",
-        account_name: "KH-TAX-0314042508",
-      },
-    ]);
     const saleOrderRequest = fetchMock.mock.calls[9]?.[1] as RequestInit;
     expect(JSON.parse(String(saleOrderRequest.body))).toMatchObject([
       {
@@ -551,25 +468,18 @@ describe("MISA client", () => {
     const itemsQuery = {
       from: vi.fn().mockReturnThis(),
       where: vi.fn().mockReturnThis(),
-      then: (resolve: (value: unknown) => unknown) =>
-        Promise.resolve([]).then(resolve),
+      then: (resolve: (value: unknown) => unknown) => Promise.resolve([]).then(resolve),
     };
     vi.mocked(getDb).mockReturnValue({
-      select: vi
-        .fn()
-        .mockReturnValueOnce(orderQuery)
-        .mockReturnValueOnce(itemsQuery),
+      select: vi.fn().mockReturnValueOnce(orderQuery).mockReturnValueOnce(itemsQuery),
     } as never);
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
       .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: "token" }), { status: 200 }),
-      )
-      .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({ data: [{ id: 555, sale_order_no: "DPT123" }] }),
-          { status: 200 },
-        ),
+        new Response(JSON.stringify({ data: [{ id: 555, sale_order_no: "DPT123" }] }), {
+          status: 200,
+        }),
       );
 
     await expect(syncMisaOrder(bindings, 7)).resolves.toEqual({
@@ -617,23 +527,16 @@ describe("MISA client", () => {
         ]).then(resolve),
     };
     vi.mocked(getDb).mockReturnValue({
-      select: vi
-        .fn()
-        .mockReturnValueOnce(orderQuery)
-        .mockReturnValueOnce(itemsQuery),
+      select: vi.fn().mockReturnValueOnce(orderQuery).mockReturnValueOnce(itemsQuery),
     } as never);
 
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: "token" }), { status: 200 }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: [] }), { status: 200 }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: "token" }), { status: 200 }),
-      )
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: [] }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
+      .mockResolvedValueOnce(productCodes("KYNC10_PT"))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
       .mockResolvedValueOnce(
         new Response(
           JSON.stringify({
@@ -647,9 +550,7 @@ describe("MISA client", () => {
           { status: 200 },
         ),
       )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: "token" }), { status: 200 }),
-      )
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
       .mockResolvedValueOnce(
         new Response(
           JSON.stringify({
@@ -657,16 +558,15 @@ describe("MISA client", () => {
               {
                 contact_code: "LH-090123",
                 contact_name: "Jane",
-                account_name: "KH-TAX-0314042508",
+                account_name: "Trophy Co.",
+                account_code: "KH-TAX-0314042508",
               },
             ],
           }),
           { status: 200 },
         ),
       )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: "token" }), { status: 200 }),
-      )
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
       .mockResolvedValueOnce(
         new Response(
           JSON.stringify({
@@ -676,24 +576,12 @@ describe("MISA client", () => {
           { status: 200 },
         ),
       )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: "token" }), { status: 200 }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: [] }), { status: 200 }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: "token" }), { status: 200 }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: { id: 88 } }), { status: 200 }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: "token" }), { status: 200 }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: { id: 555 } }), { status: 200 }),
-      );
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: [] }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { id: 88 } }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { id: 555 } }), { status: 200 }));
 
     await expect(syncMisaOrder(bindings, 8)).resolves.toEqual({
       saleOrderId: "555",
@@ -703,6 +591,8 @@ describe("MISA client", () => {
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
       "https://developer.misa.vn/apis/amiscrm/v1/Account",
       "https://developer.misa.vn/apis/amiscrm/v1/SaleOrders/code?code=DPT124",
+      "https://developer.misa.vn/apis/amiscrm/v1/Account",
+      "https://developer.misa.vn/apis/amiscrm/v1/Products/code?code=KYNC10_PT",
       "https://developer.misa.vn/apis/amiscrm/v1/Account",
       "https://developer.misa.vn/apis/amiscrm/v1/Customers/code?code=KH-TAX-0314042508",
       "https://developer.misa.vn/apis/amiscrm/v1/Account",
@@ -716,7 +606,7 @@ describe("MISA client", () => {
       "https://developer.misa.vn/apis/amiscrm/v1/Account",
       "https://developer.misa.vn/apis/amiscrm/v1/SaleOrders",
     ]);
-    const recreatedCustomer = fetchMock.mock.calls[11]?.[1] as RequestInit;
+    const recreatedCustomer = fetchMock.mock.calls[13]?.[1] as RequestInit;
     expect(JSON.parse(String(recreatedCustomer.body))).toMatchObject([
       {
         account_number: "KH-TAX-0314042508",
@@ -765,46 +655,25 @@ describe("MISA client", () => {
     const itemsQuery = {
       from: vi.fn().mockReturnThis(),
       where: vi.fn().mockReturnThis(),
-      then: (
-        resolve: (value: unknown) => unknown,
-        reject?: (reason: unknown) => unknown,
-      ) => Promise.resolve(items).then(resolve, reject),
+      then: (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) =>
+        Promise.resolve(items).then(resolve, reject),
     };
     vi.mocked(getDb).mockReturnValue({
-      select: vi
-        .fn()
-        .mockReturnValueOnce(orderQuery)
-        .mockReturnValueOnce(itemsQuery),
+      select: vi.fn().mockReturnValueOnce(orderQuery).mockReturnValueOnce(itemsQuery),
     } as never);
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: "token" }), { status: 200 }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: [] }), { status: 200 }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: "token" }), { status: 200 }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: [] }), { status: 200 }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: "token" }), { status: 200 }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: { id: 77 } }), { status: 200 }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: "token" }), { status: 200 }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: [] }), { status: 200 }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: "token" }), { status: 200 }),
-      )
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: [] }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
+      .mockResolvedValueOnce(productCodes("KYNC0_PT"))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: [] }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { id: 77 } }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: [] }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
       .mockResolvedValueOnce(
         new Response(
           JSON.stringify({
@@ -814,19 +683,15 @@ describe("MISA client", () => {
           { status: 200 },
         ),
       )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: "token" }), { status: 200 }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: { id: 124 } }), { status: 200 }),
-      );
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { id: 124 } }), { status: 200 }));
 
     await expect(syncMisaOrder(bindings, 6)).resolves.toEqual({
       saleOrderId: "124",
       saleOrderNumber: "DPTORD-6",
     });
 
-    const firstContactRequest = fetchMock.mock.calls[9]?.[1] as RequestInit;
+    const firstContactRequest = fetchMock.mock.calls[11]?.[1] as RequestInit;
     expect(JSON.parse(String(firstContactRequest.body))).toEqual([
       {
         form_layout: "Mẫu tiêu chuẩn",
@@ -837,22 +702,18 @@ describe("MISA client", () => {
         email: "jane@example.com",
       },
     ]);
-    const saleOrderRequest = fetchMock.mock.calls[11]?.[1] as RequestInit;
+    const saleOrderRequest = fetchMock.mock.calls[13]?.[1] as RequestInit;
     expect(JSON.parse(String(saleOrderRequest.body))).toMatchObject([
       {
         account_name: "KH-TAX-0314042508",
-        description: expect.stringContaining(
-          "Email jane@example.com da ton tai tren MISA",
-        ),
+        description: expect.stringContaining("Email jane@example.com da ton tai tren MISA"),
       },
     ]);
-    expect(JSON.parse(String(saleOrderRequest.body))[0]).not.toHaveProperty(
-      "contact_name",
-    );
-    expect(fetchMock.mock.calls[9]?.[0]).toBe(
+    expect(JSON.parse(String(saleOrderRequest.body))[0]).not.toHaveProperty("contact_name");
+    expect(fetchMock.mock.calls[11]?.[0]).toBe(
       "https://developer.misa.vn/apis/amiscrm/v1/Contacts",
     );
-    expect(fetchMock.mock.calls[11]?.[0]).toBe(
+    expect(fetchMock.mock.calls[13]?.[0]).toBe(
       "https://developer.misa.vn/apis/amiscrm/v1/SaleOrders",
     );
   });
@@ -892,10 +753,8 @@ describe("MISA client", () => {
     const itemsQuery = {
       from: vi.fn().mockReturnThis(),
       where: vi.fn().mockReturnThis(),
-      then: (
-        resolve: (value: unknown) => unknown,
-        reject?: (reason: unknown) => unknown,
-      ) => Promise.resolve(items).then(resolve, reject),
+      then: (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) =>
+        Promise.resolve(items).then(resolve, reject),
     };
     vi.mocked(getDb).mockReturnValue({
       select: vi.fn().mockReturnValueOnce(orderQuery).mockReturnValueOnce(itemsQuery),
@@ -905,6 +764,8 @@ describe("MISA client", () => {
       .spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(token())
       .mockResolvedValueOnce(new Response(JSON.stringify({ data: [] }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
+      .mockResolvedValueOnce(productCodes("KYNC0_PT"))
       .mockResolvedValueOnce(token())
       .mockResolvedValueOnce(new Response(JSON.stringify({ data: [] }), { status: 200 }))
       .mockResolvedValueOnce(token())
@@ -925,8 +786,10 @@ describe("MISA client", () => {
       saleOrderNumber: "DPTORD-9",
     });
 
-    expect(fetchMock.mock.calls[7]?.[0]).toBe("https://developer.misa.vn/apis/amiscrm/v1/SaleOrders");
-    const saleOrder = JSON.parse(String((fetchMock.mock.calls[7]?.[1] as RequestInit).body))[0];
+    expect(fetchMock.mock.calls[9]?.[0]).toBe(
+      "https://developer.misa.vn/apis/amiscrm/v1/SaleOrders",
+    );
+    const saleOrder = JSON.parse(String((fetchMock.mock.calls[9]?.[1] as RequestInit).body))[0];
     expect(saleOrder).not.toHaveProperty("account_name");
     expect(saleOrder).not.toHaveProperty("contact_name");
     expect(saleOrder.description).toContain("MST 0314042508 da ton tai tren MISA");
@@ -963,10 +826,8 @@ describe("MISA client", () => {
     const itemsQuery = {
       from: vi.fn().mockReturnThis(),
       where: vi.fn().mockReturnThis(),
-      then: (
-        resolve: (value: unknown) => unknown,
-        reject?: (reason: unknown) => unknown,
-      ) => Promise.resolve(items).then(resolve, reject),
+      then: (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) =>
+        Promise.resolve(items).then(resolve, reject),
     };
     vi.mocked(getDb).mockReturnValue({
       select: vi.fn().mockReturnValueOnce(orderQuery).mockReturnValueOnce(itemsQuery),
@@ -976,6 +837,8 @@ describe("MISA client", () => {
       .spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(token())
       .mockResolvedValueOnce(new Response(JSON.stringify({ data: [] }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
+      .mockResolvedValueOnce(productCodes("KYNC0_PT"))
       .mockResolvedValueOnce(token())
       .mockResolvedValueOnce(new Response(JSON.stringify({ data: [] }), { status: 200 }))
       .mockResolvedValueOnce(token())
@@ -993,7 +856,7 @@ describe("MISA client", () => {
       saleOrderNumber: "DPTORD-10",
     });
 
-    const saleOrder = JSON.parse(String((fetchMock.mock.calls[7]?.[1] as RequestInit).body))[0];
+    const saleOrder = JSON.parse(String((fetchMock.mock.calls[9]?.[1] as RequestInit).body))[0];
     expect(saleOrder).not.toHaveProperty("account_name");
     expect(saleOrder.description).toContain("office_email: Email không hợp lệ.");
     expect(saleOrder.description).toContain("Ten: Jane");
@@ -1003,15 +866,7 @@ describe("MISA client", () => {
 
   it("surfaces nested MISA validation failures", async () => {
     vi.spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: "token" }), { status: 200 }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: [] }), { status: 200 }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: "token" }), { status: 200 }),
-      )
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
       .mockResolvedValueOnce(
         new Response(
           JSON.stringify({
@@ -1019,7 +874,7 @@ describe("MISA client", () => {
             results: [
               {
                 success: false,
-                validate_infos: [{ error_message: "SKU already exists" }],
+                validate_infos: [{ error_message: "Order is locked" }],
               },
             ],
           }),
@@ -1027,81 +882,7 @@ describe("MISA client", () => {
         ),
       );
 
-    await expect(
-      createMisaProducts(bindings, [
-        {
-          product_code: "1",
-          product_name: "Cup",
-          inactive: false,
-          usage_unit: "Cái",
-          product_properties: "Hàng hóa",
-          form_layout: "Mẫu tiêu chuẩn",
-        },
-      ]),
-    ).rejects.toThrow("SKU already exists");
-  });
-
-  it("sends the agreed form when updating a MISA product", async () => {
-    const fetchMock = vi
-      .spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: "token" }), { status: 200 }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ code: 0, data: [] }), { status: 200 }),
-      );
-    const product = {
-      product_code: "42",
-      product_name: "Cup - Gold",
-      inactive: false,
-      usage_unit: "Cái" as const,
-      product_properties: "Hàng hóa" as const,
-      form_layout: "Mẫu tiêu chuẩn" as const,
-    };
-
-    await updateMisaProducts(bindings, [product]);
-
-    expect(fetchMock.mock.calls[1]?.[0]).toBe(
-      "https://developer.misa.vn/apis/amiscrm/v1/Products",
-    );
-    const init = fetchMock.mock.calls[1]?.[1] as RequestInit;
-    expect(init.method).toBe("PUT");
-    expect(init.body).toBe(JSON.stringify([product]));
-  });
-
-  it("builds the agreed variant-ID MISA product form", () => {
-    expect(
-      buildMisaCreateProductsPayload({
-        title: { vi: "Cup" },
-        variants: [{ id: 42, title: { vi: "Gold" } }],
-      }),
-    ).toEqual([
-      {
-        product_code: "42",
-        product_name: "Cup - Gold",
-        inactive: false,
-        usage_unit: "Cái",
-        product_properties: "Hàng hóa",
-        form_layout: "Mẫu tiêu chuẩn",
-      },
-    ]);
-  });
-
-  it("sends Thuế GTGT to the MISA product form only when the variant has one", () => {
-    expect(
-      buildMisaCreateProductsPayload({
-        title: { vi: "Cup" },
-        variants: [
-          { id: 1, title: { vi: "Gold" }, vatRate: "8%" },
-          { id: 2, title: { vi: "Silver" }, vatRate: "KCT" },
-          { id: 3, title: { vi: "Bronze" }, vatRate: null },
-        ],
-      }).map(({ product_code, tax }) => ({ product_code, tax })),
-    ).toEqual([
-      { product_code: "1", tax: "8%" },
-      { product_code: "2", tax: "KCT" },
-      { product_code: "3", tax: undefined },
-    ]);
+    await expect(deleteMisaSaleOrders(bindings, [1])).rejects.toThrow("Order is locked");
   });
 
   it("sends the checkout-computed unit price (420.000 ₫) and the ward address to the sale order", () => {
@@ -1132,14 +913,24 @@ describe("MISA client", () => {
           quantity: 5,
           unitPriceAmount: 420_000,
           lineSubtotalAmount: 2_100_000,
-          variantSnapshotJson: JSON.stringify({ id: 42, sku: "SKU-1", title: "Gold", priceAmount: 990_000 }),
+          variantSnapshotJson: JSON.stringify({
+            id: 42,
+            sku: "SKU-1",
+            title: "Gold",
+            priceAmount: 990_000,
+          }),
         },
       ],
     } as any;
 
     const payload = buildMisaSaleOrderPayload(source);
     expect(payload.sale_order_product_mappings).toEqual([
-      expect.objectContaining({ product_code: "42", amount: 5, price: "420000", to_currency: 2_100_000 }),
+      expect.objectContaining({
+        product_code: "KYNC290_PT",
+        amount: 5,
+        price: "420000",
+        to_currency: 2_100_000,
+      }),
     ]);
     expect(payload).toMatchObject({
       sale_order_amount: 2_268_000,
@@ -1147,7 +938,7 @@ describe("MISA client", () => {
     });
   });
 
-  it("maps contact and sale order data using Trophy phone and variant ID", () => {
+  it("maps contact and sale order data using the Trophy phone and the price-based product code", () => {
     const source = {
       order: {
         orderNumber: "ORD-1",
@@ -1216,7 +1007,7 @@ describe("MISA client", () => {
       shipping_address: "1 Main, HCM, VN",
       sale_order_product_mappings: [
         {
-          product_code: "42",
+          product_code: "KYNC0_PT",
           amount: 2,
           shipping_amount: 2,
           price: "5000",
@@ -1258,15 +1049,42 @@ describe("MISA client", () => {
         vatDetailsJson: null,
         quoteSnapshotJson: JSON.stringify({
           lines: [
-            { variantId: 42, quantity: 2, unitPriceAmount: 100000, lineSubtotalAmount: 200000, vatRate: "8%", vatAmount: 16000 },
-            { variantId: 7, quantity: 1, unitPriceAmount: 100000, lineSubtotalAmount: 100000, vatRate: "KCT", vatAmount: 0 },
+            {
+              variantId: 42,
+              quantity: 2,
+              unitPriceAmount: 100000,
+              lineSubtotalAmount: 200000,
+              vatRate: "8%",
+              vatAmount: 16000,
+            },
+            {
+              variantId: 7,
+              quantity: 1,
+              unitPriceAmount: 100000,
+              lineSubtotalAmount: 100000,
+              vatRate: "KCT",
+              vatAmount: 0,
+            },
           ],
         }),
       },
       // Read back in any order: the quote lines follow the item ids.
       items: [
-        { id: 12, quantity: 1, unitPriceAmount: 100000, lineSubtotalAmount: 100000, variantSnapshotJson: JSON.stringify({ id: 7, title: "Silver" }) },
-        { id: 11, quantity: 2, unitPriceAmount: 100000, lineSubtotalAmount: 200000, variantSnapshotJson: JSON.stringify({ id: 42, title: "Gold" }) },
+        {
+          id: 12,
+          quantity: 1,
+          unitPriceAmount: 100000,
+          lineSubtotalAmount: 100000,
+          variantSnapshotJson: JSON.stringify({ id: 7, title: "Silver" }),
+        },
+        {
+          id: 11,
+          quantity: 2,
+          unitPriceAmount: 100000,
+          lineSubtotalAmount: 200000,
+          variantSnapshotJson: JSON.stringify({ id: 42, title: "Gold" }),
+          productSnapshotJson: JSON.stringify({ title: "Champion Cup" }),
+        },
       ],
     } as any;
 
@@ -1279,8 +1097,28 @@ describe("MISA client", () => {
       total_summary: "316000",
     });
     expect(payload.sale_order_product_mappings).toEqual([
-      { product_code: "42", amount: 2, shipping_amount: 2, price: "100000", to_currency: 200000, tax_percent: "8%", tax: 16000, total: 216000, description: "Gold" },
-      { product_code: "7", amount: 1, shipping_amount: 1, price: "100000", to_currency: 100000, tax_percent: "KCT", tax: 0, total: 100000, description: "Silver" },
+      {
+        product_code: "KYNC80_PT",
+        amount: 2,
+        shipping_amount: 2,
+        price: "100000",
+        to_currency: 200000,
+        tax_percent: "8%",
+        tax: 16000,
+        total: 216000,
+        description: "Champion Cup - Gold",
+      },
+      {
+        product_code: "KYNC70_PT",
+        amount: 1,
+        shipping_amount: 1,
+        price: "100000",
+        to_currency: 100000,
+        tax_percent: "KCT",
+        tax: 0,
+        total: 100000,
+        description: "Silver",
+      },
     ]);
   });
 
@@ -1299,9 +1137,19 @@ describe("MISA client", () => {
         totalAmount: 10800,
         notes: null,
         vatDetailsJson: null,
-        quoteSnapshotJson: JSON.stringify({ lines: [{ variantId: 99, lineSubtotalAmount: 10000, vatRate: "8%", vatAmount: 800 }] }),
+        quoteSnapshotJson: JSON.stringify({
+          lines: [{ variantId: 99, lineSubtotalAmount: 10000, vatRate: "8%", vatAmount: 800 }],
+        }),
       },
-      items: [{ id: 1, quantity: 1, unitPriceAmount: 10000, lineSubtotalAmount: 10000, variantSnapshotJson: JSON.stringify({ id: 42, title: "Gold" }) }],
+      items: [
+        {
+          id: 1,
+          quantity: 1,
+          unitPriceAmount: 10000,
+          lineSubtotalAmount: 10000,
+          variantSnapshotJson: JSON.stringify({ id: 42, title: "Gold" }),
+        },
+      ],
     } as any;
 
     const [line] = buildMisaSaleOrderPayload(source).sale_order_product_mappings;
@@ -1543,18 +1391,22 @@ describe("MISA client", () => {
     } as any;
 
     expect(
-      buildMisaSaleOrderPayload(source, undefined, undefined, undefined, { kind: "duplicate_tax_code" }),
+      buildMisaSaleOrderPayload(source, undefined, undefined, undefined, {
+        kind: "duplicate_tax_code",
+      }),
     ).toMatchObject({
       sale_order_no: "DPTORD-VAT-DUPLICATE",
-      description: expect.stringContaining(
-        "MST 0314042508 da ton tai tren MISA",
-      ),
+      description: expect.stringContaining("MST 0314042508 da ton tai tren MISA"),
     });
     expect(
-      buildMisaSaleOrderPayload(source, undefined, undefined, undefined, { kind: "duplicate_tax_code" }),
+      buildMisaSaleOrderPayload(source, undefined, undefined, undefined, {
+        kind: "duplicate_tax_code",
+      }),
     ).not.toHaveProperty("account_name");
     expect(
-      buildMisaSaleOrderPayload(source, undefined, undefined, undefined, { kind: "duplicate_tax_code" }),
+      buildMisaSaleOrderPayload(source, undefined, undefined, undefined, {
+        kind: "duplicate_tax_code",
+      }),
     ).not.toHaveProperty("contact_name");
   });
 
@@ -1611,7 +1463,8 @@ describe("MISA token cache", () => {
     let tokenCount = 0;
     let dataCount = 0;
     const fetchMock = vi.fn(async (url: string) => {
-      if (String(url).endsWith("/Account")) return json({ success: true, data: `tok${++tokenCount}` });
+      if (String(url).endsWith("/Account"))
+        return json({ success: true, data: `tok${++tokenCount}` });
       return ++dataCount === 1 ? json({ success: false }, 401) : json({ success: true, data: [] });
     });
     vi.stubGlobal("fetch", fetchMock);
@@ -1643,7 +1496,9 @@ describe("MISA payment status", () => {
       paidAt: new Date("2026-07-05T03:00:00.000Z"),
     });
 
-    expect(fetchMock.mock.calls[1]?.[0]).toBe("https://developer.misa.vn/apis/amiscrm/v1/SaleOrders");
+    expect(fetchMock.mock.calls[1]?.[0]).toBe(
+      "https://developer.misa.vn/apis/amiscrm/v1/SaleOrders",
+    );
     const init = fetchMock.mock.calls[1]?.[1] as RequestInit;
     expect(init.method).toBe("PUT");
     const [body] = JSON.parse(String(init.body));
@@ -1662,7 +1517,12 @@ describe("MISA payment status", () => {
       .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ success: true }), { status: 200 }));
 
-    await updateMisaSaleOrderPayment(bindings, { saleOrderId: "555", paidAmount: 100, totalAmount: 1000, paidAt: null });
+    await updateMisaSaleOrderPayment(bindings, {
+      saleOrderId: "555",
+      paidAmount: 100,
+      totalAmount: 1000,
+      paidAt: null,
+    });
 
     const [body] = JSON.parse(String((fetchMock.mock.calls[1]?.[1] as RequestInit).body));
     expect(body).toEqual({

@@ -2,6 +2,8 @@
 
 ## Current state
 
+2026-12-27: MISA owns products; Trophy never writes them. Order lines use a price-based `KYNC<n>_PT` code. Next: place one test order end to end against MISA. See `progress.md`.
+
 Normal MISA Customer synchronization must always query `GET /Customers/code?code=<account_number>` before calling `POST /Customers`. Reuse only an exact returned `account_number`; if missing, create it. Apply the same rule to every deterministic suffix (`KH-...-1` through `-99`) before its own POST. This also applies to deleted-Customer recovery after a failed SaleOrder. Regression coverage is in `apps/backend/src/lib/misa.test.ts`; full `./init.sh` passes with 244 backend tests.
 
 Every newly created MISA SaleOrder now includes a direct Trophy Admin order URL in `description`: `TROPHY ADMIN` followed by `<ADMIN_APP_ORIGIN>/orders/<local order id>`. The URL is generated only for a valid configured HTTP(S) `ADMIN_APP_ORIGIN` and normalizes trailing slashes. The mapping and regression test live in `apps/backend/src/lib/misa.ts` and `apps/backend/src/lib/misa.test.ts`; full `./init.sh` passes with 244 backend tests.

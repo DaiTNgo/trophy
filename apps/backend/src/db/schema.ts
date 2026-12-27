@@ -16,9 +16,7 @@ export const brandColors = pgTable("brand_color", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
   hexCode: text("hex_code").notNull(),
-  createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
-    .defaultNow()
-    .notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).defaultNow().notNull(),
 });
 
 export const fontFamilies = pgTable("font_family", {
@@ -28,9 +26,7 @@ export const fontFamilies = pgTable("font_family", {
   boldAssetId: text("bold_asset_id"),
   italicAssetId: text("italic_asset_id"),
   boldItalicAssetId: text("bold_italic_asset_id"),
-  createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
-    .defaultNow()
-    .notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).defaultNow().notNull(),
 });
 
 export const users = pgTable("user", {
@@ -41,9 +37,7 @@ export const users = pgTable("user", {
   email: text("email").notNull().unique(),
   emailVerified: boolean("email_verified").default(false).notNull(),
   image: text("image"),
-  createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
-    .defaultNow()
-    .notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
     .defaultNow()
     .$onUpdate(() => new Date())
@@ -60,9 +54,7 @@ export const sessions = pgTable(
     id: text("id").primaryKey(),
     expiresAt: timestamp("expires_at", { withTimezone: true, mode: "date" }).notNull(),
     token: text("token").notNull().unique(),
-    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
-      .defaultNow()
-      .notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
       .$onUpdate(() => new Date())
       .notNull(),
@@ -98,9 +90,7 @@ export const accounts = pgTable(
     }),
     scope: text("scope"),
     password: text("password"),
-    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
-      .defaultNow()
-      .notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
       .$onUpdate(() => new Date())
       .notNull(),
@@ -115,9 +105,7 @@ export const verifications = pgTable(
     identifier: text("identifier").notNull(),
     value: text("value").notNull(),
     expiresAt: timestamp("expires_at", { withTimezone: true, mode: "date" }).notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
-      .defaultNow()
-      .notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
       .defaultNow()
       .$onUpdate(() => new Date())
@@ -217,22 +205,30 @@ export const productCategoryLinks = pgTable(
   ],
 );
 
-export const productOptions = pgTable("product_options", {
-  id: serial("id").primaryKey(),
-  productId: integer("product_id").notNull(),
-  title: text("title").notNull(),
-  displayType: text("display_type").notNull().default("text"),
-  position: integer("position").notNull(),
-}, (table) => [index("product_options_product_idx").on(table.productId)]);
+export const productOptions = pgTable(
+  "product_options",
+  {
+    id: serial("id").primaryKey(),
+    productId: integer("product_id").notNull(),
+    title: text("title").notNull(),
+    displayType: text("display_type").notNull().default("text"),
+    position: integer("position").notNull(),
+  },
+  (table) => [index("product_options_product_idx").on(table.productId)],
+);
 
-export const productOptionValues = pgTable("product_option_values", {
-  id: serial("id").primaryKey(),
-  optionId: integer("option_id").notNull(),
-  value: text("value").notNull(),
-  colorHex: text("color_hex"),
-  swatchAssetId: text("swatch_asset_id"),
-  position: integer("position").notNull(),
-}, (table) => [index("product_option_values_option_idx").on(table.optionId)]);
+export const productOptionValues = pgTable(
+  "product_option_values",
+  {
+    id: serial("id").primaryKey(),
+    optionId: integer("option_id").notNull(),
+    value: text("value").notNull(),
+    colorHex: text("color_hex"),
+    swatchAssetId: text("swatch_asset_id"),
+    position: integer("position").notNull(),
+  },
+  (table) => [index("product_option_values_option_idx").on(table.optionId)],
+);
 
 export const productVariants = pgTable(
   "product_variants",
@@ -250,9 +246,7 @@ export const productVariants = pgTable(
     priceAmount: integer("price_amount"),
     referencePriceAmount: integer("reference_price_amount"),
     vatRate: text("vat_rate"),
-    isDefault: boolean("is_default")
-      .notNull()
-      .default(false),
+    isDefault: boolean("is_default").notNull().default(false),
     position: integer("position").notNull(),
     createdAt: text("created_at")
       .notNull()
@@ -279,26 +273,20 @@ export const productVariantMedia = pgTable(
   },
   (table) => [
     primaryKey({ columns: [table.variantId, table.assetId] }),
-    uniqueIndex("product_variant_media_variant_position_idx").on(
-      table.variantId,
-      table.position,
-    ),
+    uniqueIndex("product_variant_media_variant_position_idx").on(table.variantId, table.position),
   ],
 );
 
-export const productVariantCustomizationMedia = pgTable(
-  "product_variant_customization_media",
-  {
-    variantId: integer("variant_id").primaryKey(),
-    assetId: text("asset_id").notNull().unique(),
-    createdAt: text("created_at")
-      .notNull()
-      .default(sql`CURRENT_TIMESTAMP`),
-    updatedAt: text("updated_at")
-      .notNull()
-      .default(sql`CURRENT_TIMESTAMP`),
-  },
-);
+export const productVariantCustomizationMedia = pgTable("product_variant_customization_media", {
+  variantId: integer("variant_id").primaryKey(),
+  assetId: text("asset_id").notNull().unique(),
+  createdAt: text("created_at")
+    .notNull()
+    .default(sql`CURRENT_TIMESTAMP`),
+  updatedAt: text("updated_at")
+    .notNull()
+    .default(sql`CURRENT_TIMESTAMP`),
+});
 
 export const productCustomizations = pgTable(
   "product_customizations",
@@ -316,9 +304,7 @@ export const productCustomizations = pgTable(
       .notNull()
       .default(sql`CURRENT_TIMESTAMP`),
   },
-  (table) => [
-    uniqueIndex("product_customizations_product_idx").on(table.productId),
-  ],
+  (table) => [uniqueIndex("product_customizations_product_idx").on(table.productId)],
 );
 
 export const productVariantOptionValues = pgTable(
@@ -350,23 +336,29 @@ export const productVariantAttributes = pgTable(
   ],
 );
 
-export const productAttributes = pgTable("product_attributes", {
-  id: serial("id").primaryKey(),
-  productId: integer("product_id").notNull(),
-  name: text("name").notNull(),
-  value: text("value").notNull(),
-  unit: text("unit"),
-  position: integer("position").notNull(),
-}, (table) => [index("product_attributes_product_idx").on(table.productId)]);
+export const productAttributes = pgTable(
+  "product_attributes",
+  {
+    id: serial("id").primaryKey(),
+    productId: integer("product_id").notNull(),
+    name: text("name").notNull(),
+    value: text("value").notNull(),
+    unit: text("unit"),
+    position: integer("position").notNull(),
+  },
+  (table) => [index("product_attributes_product_idx").on(table.productId)],
+);
 
-export const productMedia = pgTable("product_media", {
-  id: serial("id").primaryKey(),
-  productId: integer("product_id").notNull(),
-  assetId: text("asset_id").notNull(),
-  position: integer("position").notNull(),
-}, (table) => [
-  uniqueIndex("product_media_product_asset_idx").on(table.productId, table.assetId),
-]);
+export const productMedia = pgTable(
+  "product_media",
+  {
+    id: serial("id").primaryKey(),
+    productId: integer("product_id").notNull(),
+    assetId: text("asset_id").notNull(),
+    position: integer("position").notNull(),
+  },
+  (table) => [uniqueIndex("product_media_product_asset_idx").on(table.productId, table.assetId)],
+);
 
 export const productAssets = pgTable(
   "product_assets",
@@ -430,6 +422,73 @@ export const misaDeletionJobs = pgTable(
   ],
 );
 
+/** Local copy of MISA Customers: MISA cannot look one up by tax code, phone or email. */
+export const misaCustomers = pgTable(
+  "misa_customers",
+  {
+    misaId: text("misa_id").primaryKey(),
+    accountNumber: text("account_number").notNull(),
+    accountName: text("account_name").notNull(),
+    /** Tax code as `normalizeVietnamTaxId` returns it, "" when MISA has none. */
+    taxCode: text("tax_code").notNull().default(""),
+    /** Normalized phone as `mirrorPhoneKey` returns it, "" when MISA has none. */
+    phone: text("phone").notNull().default(""),
+    /** Trimmed, lower-cased email, "" when MISA has none. */
+    email: text("email").notNull().default(""),
+    /** An individual, not a company: only these may be matched by phone. */
+    isPersonal: boolean("is_personal").notNull().default(false),
+    misaModifiedAt: timestamp("misa_modified_at", { withTimezone: true, mode: "date" }),
+    removedAt: timestamp("removed_at", { withTimezone: true, mode: "date" }),
+    syncedAt: timestamp("synced_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("misa_customers_account_number_idx").on(table.accountNumber),
+    index("misa_customers_tax_code_idx").on(table.taxCode),
+    index("misa_customers_phone_idx").on(table.phone),
+    index("misa_customers_email_idx").on(table.email),
+  ],
+);
+
+/** Where each MISA sync stopped: row 1 is Customers, row 2 is Contacts. */
+export const misaCustomerSyncState = pgTable("misa_customer_sync_state", {
+  id: integer("id").primaryKey(),
+  /** Newest MISA `modified_date` already mirrored. */
+  watermark: timestamp("watermark", { withTimezone: true, mode: "date" }),
+  /** Set once a full backfill finished; the mirror is only trusted after this. */
+  backfilledAt: timestamp("backfilled_at", { withTimezone: true, mode: "date" }),
+  /** Next page the backfill must read (MISA counts from 0). */
+  backfillNextPage: integer("backfill_next_page").notNull().default(0),
+  /** Last time MISA was successfully asked for changes; the daily sync counts from here. */
+  lastSyncedAt: timestamp("last_synced_at", { withTimezone: true, mode: "date" }),
+});
+
+/** Local copy of MISA Contacts (people attached to a MISA Customer), looked up by phone or email. */
+export const misaContacts = pgTable(
+  "misa_contacts",
+  {
+    misaId: text("misa_id").primaryKey(),
+    contactCode: text("contact_code").notNull(),
+    contactName: text("contact_name").notNull().default(""),
+    /** `account_number` of the Customer this Contact belongs to, "" when MISA has none. */
+    accountCode: text("account_code").notNull().default(""),
+    /** Name of that Customer. */
+    accountName: text("account_name").notNull().default(""),
+    /** Normalized phone as `mirrorPhoneKey` returns it, "" when MISA has none. */
+    phone: text("phone").notNull().default(""),
+    /** Trimmed, lower-cased email, "" when MISA has none. */
+    email: text("email").notNull().default(""),
+    misaModifiedAt: timestamp("misa_modified_at", { withTimezone: true, mode: "date" }),
+    removedAt: timestamp("removed_at", { withTimezone: true, mode: "date" }),
+    syncedAt: timestamp("synced_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("misa_contacts_contact_code_idx").on(table.contactCode),
+    index("misa_contacts_account_name_idx").on(table.accountName),
+    index("misa_contacts_phone_idx").on(table.phone),
+    index("misa_contacts_email_idx").on(table.email),
+  ],
+);
+
 export const customizationTemplates = pgTable(
   "customization_templates",
   {
@@ -445,9 +504,7 @@ export const customizationTemplates = pgTable(
       .notNull()
       .default(sql`CURRENT_TIMESTAMP`),
   },
-  (table) => [
-    uniqueIndex("customization_templates_product_idx").on(table.productId),
-  ],
+  (table) => [uniqueIndex("customization_templates_product_idx").on(table.productId)],
 );
 
 export const customizationTemplateRevisions = pgTable(
@@ -468,10 +525,7 @@ export const customizationTemplateRevisions = pgTable(
     publishedAt: text("published_at"),
   },
   (table) => [
-    uniqueIndex("customization_template_revision_idx").on(
-      table.templateId,
-      table.revision,
-    ),
+    uniqueIndex("customization_template_revision_idx").on(table.templateId, table.revision),
   ],
 );
 
@@ -503,12 +557,7 @@ export const customizationDesignRevisions = pgTable(
       .default(sql`CURRENT_TIMESTAMP`),
     frozenAt: text("frozen_at"),
   },
-  (table) => [
-    uniqueIndex("customization_design_revision_idx").on(
-      table.designId,
-      table.revision,
-    ),
-  ],
+  (table) => [uniqueIndex("customization_design_revision_idx").on(table.designId, table.revision)],
 );
 
 export const customizationAssets = pgTable(
@@ -521,9 +570,7 @@ export const customizationAssets = pgTable(
     shopperDraftId: text("shopper_draft_id"),
     shopperFieldId: text("shopper_field_id"),
     expiresAt: timestamp("expires_at", { withTimezone: true, mode: "date" }),
-    expiryProtected: boolean("expiry_protected")
-      .notNull()
-      .default(false),
+    expiryProtected: boolean("expiry_protected").notNull().default(false),
     cleanupLastError: text("cleanup_last_error"),
     objectKey: text("object_key").notNull(),
     previewObjectKey: text("preview_object_key"),
@@ -547,22 +594,17 @@ export const customizationAssets = pgTable(
   ],
 );
 
-export const customizationClipartCategories = pgTable(
-  "customization_clipart_categories",
-  {
-    id: text("id").primaryKey(),
-    name: text("name").notNull(),
-    active: boolean("active").notNull().default(true),
-    sortOrder: integer("sort_order").notNull().default(0),
-    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
-      .defaultNow()
-      .notNull(),
-    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
-      .defaultNow()
-      .$onUpdate(() => new Date())
-      .notNull(),
-  },
-);
+export const customizationClipartCategories = pgTable("customization_clipart_categories", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  active: boolean("active").notNull().default(true),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
+    .defaultNow()
+    .$onUpdate(() => new Date())
+    .notNull(),
+});
 
 export const customizationClipartAssets = pgTable(
   "customization_clipart_assets",
@@ -577,9 +619,7 @@ export const customizationClipartAssets = pgTable(
     sourceWidthPx: integer("source_width_px"),
     sourceHeightPx: integer("source_height_px"),
     active: boolean("active").notNull().default(true),
-    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
-      .defaultNow()
-      .notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
       .defaultNow()
       .$onUpdate(() => new Date())
@@ -590,84 +630,90 @@ export const customizationClipartAssets = pgTable(
 
 // ─── Orders ────────────────────────────────────────────────────────────────────
 
-export const orders = pgTable("orders", {
-  id: serial("id").primaryKey(),
-  orderNumber: text("order_number").notNull(),
-  // Client-supplied key that makes order creation idempotent (nullable: older/admin orders have none).
-  idempotencyKey: text("idempotency_key"),
-  // statuses: narrow string unions enforced at application layer
-  // Trophy only tracks payment; the order lifecycle is owned by MISA (see misa* snapshot below).
-  paymentStatus: text("payment_status").notNull().default("pending"), // 'pending' | 'paid' (derived from paidAmount)
-  paymentMethod: text("payment_method").notNull(), // 'bank_transfer'
-  // customer details
-  customerName: text("customer_name").notNull(),
-  customerPhone: text("customer_phone").notNull(),
-  customerEmail: text("customer_email"),
-  // shopper-entered order note and optional VAT invoice details
-  notes: text("notes"),
-  vatDetailsJson: text("vat_details_json"),
-  // primary address snapshot (JSON)
-  primaryAddressJson: text("primary_address_json").notNull(),
-  // optional different shipping address snapshot (JSON)
-  shippingAddressJson: text("shipping_address_json"),
-  shipToDifferentAddress: boolean("ship_to_different_address")
-    .notNull()
-    .default(false),
-  // delivery ward (GSO code) chosen at checkout; drives the pricing region
-  wardCode: text("ward_code"),
-  // order totals (stored in smallest currency unit, e.g. VND đồng); total = subtotal + VAT
-  subtotalAmount: integer("subtotal_amount").notNull(),
-  vatAmount: integer("vat_amount").notNull().default(0),
-  totalAmount: integer("total_amount").notNull(),
-  // server-side checkout quote used to price this order (JSON, see lib/pricing/quote.ts)
-  quoteSnapshotJson: text("quote_snapshot_json"),
-  currencyCode: text("currency_code").notNull().default("VND"),
-  itemCount: integer("item_count").notNull(),
-  misaSyncStatus: text("misa_sync_status").notNull().default("pending"),
-  misaSaleOrderId: text("misa_sale_order_id"),
-  misaSaleOrderNo: text("misa_sale_order_no"),
-  misaLastError: text("misa_last_error"),
-  misaAttemptCount: integer("misa_attempt_count").notNull().default(0),
-  misaSyncedAt: timestamp("misa_synced_at", { withTimezone: true, mode: "date" }),
-  // Background retry schedule for failed MISA syncs (null = not scheduled).
-  misaNextAttemptAt: timestamp("misa_next_attempt_at", { withTimezone: true, mode: "date" }),
-  // Payment push to MISA (pay_status / total_receipted_amount): amount already reported, retry schedule.
-  misaPaymentSyncedAmount: integer("misa_payment_synced_amount").notNull().default(0),
-  misaPaymentAttemptCount: integer("misa_payment_attempt_count").notNull().default(0),
-  misaPaymentNextAttemptAt: timestamp("misa_payment_next_attempt_at", { withTimezone: true, mode: "date" }),
-  misaPaymentLastError: text("misa_payment_last_error"),
-  // Snapshot of the MISA SaleOrder states (verbatim Vietnamese labels), refreshed by admin misa/check.
-  misaOrderStatus: text("misa_order_status"),
-  misaRevenueStatus: text("misa_revenue_status"),
-  misaPayStatus: text("misa_pay_status"),
-  misaStatusCheckedAt: timestamp("misa_status_checked_at", { withTimezone: true, mode: "date" }),
-  // JETPAY BankHub transfer initialization: 'pending' | 'initialized' | 'failed' | 'not_configured'
-  bankhubStatus: text("bankhub_status").notNull().default("pending"),
-  bankhubLastError: text("bankhub_last_error"),
-  bankhubInitializedAt: timestamp("bankhub_initialized_at", { withTimezone: true, mode: "date" }),
-  // Earliest time a shopper may ask to re-run a failed BankHub init (also the claim against parallel retries).
-  bankhubNextAttemptAt: timestamp("bankhub_next_attempt_at", { withTimezone: true, mode: "date" }),
-  // transfer description (syntax) and VietQR returned by BankHub
-  paymentDescription: text("payment_description"),
-  vietQrUrl: text("viet_qr_url"),
-  // beneficiary bank snapshot returned by BankHub (JSON)
-  bankhubBankJson: text("bankhub_bank_json"),
-  // sum of matched incoming transfers (smallest currency unit)
-  paidAmount: integer("paid_amount").notNull().default(0),
-  paidAt: timestamp("paid_at", { withTimezone: true, mode: "date" }),
-  createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
-    .defaultNow()
-    .notNull(),
-  updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
-    .defaultNow()
-    .$onUpdate(() => new Date())
-    .notNull(),
-}, (table) => [
-  uniqueIndex("orders_order_number_idx").on(table.orderNumber),
-  uniqueIndex("orders_idempotency_key_idx").on(table.idempotencyKey),
-  index("orders_misa_retry_idx").on(table.misaSyncStatus, table.misaNextAttemptAt),
-  index("orders_created_at_idx").on(table.createdAt.desc()),
-]);
+export const orders = pgTable(
+  "orders",
+  {
+    id: serial("id").primaryKey(),
+    orderNumber: text("order_number").notNull(),
+    // Client-supplied key that makes order creation idempotent (nullable: older/admin orders have none).
+    idempotencyKey: text("idempotency_key"),
+    // statuses: narrow string unions enforced at application layer
+    // Trophy only tracks payment; the order lifecycle is owned by MISA (see misa* snapshot below).
+    paymentStatus: text("payment_status").notNull().default("pending"), // 'pending' | 'paid' (derived from paidAmount)
+    paymentMethod: text("payment_method").notNull(), // 'bank_transfer'
+    // customer details
+    customerName: text("customer_name").notNull(),
+    customerPhone: text("customer_phone").notNull(),
+    customerEmail: text("customer_email"),
+    // shopper-entered order note and optional VAT invoice details
+    notes: text("notes"),
+    vatDetailsJson: text("vat_details_json"),
+    // primary address snapshot (JSON)
+    primaryAddressJson: text("primary_address_json").notNull(),
+    // optional different shipping address snapshot (JSON)
+    shippingAddressJson: text("shipping_address_json"),
+    shipToDifferentAddress: boolean("ship_to_different_address").notNull().default(false),
+    // delivery ward (GSO code) chosen at checkout; drives the pricing region
+    wardCode: text("ward_code"),
+    // order totals (stored in smallest currency unit, e.g. VND đồng); total = subtotal + VAT
+    subtotalAmount: integer("subtotal_amount").notNull(),
+    vatAmount: integer("vat_amount").notNull().default(0),
+    totalAmount: integer("total_amount").notNull(),
+    // server-side checkout quote used to price this order (JSON, see lib/pricing/quote.ts)
+    quoteSnapshotJson: text("quote_snapshot_json"),
+    currencyCode: text("currency_code").notNull().default("VND"),
+    itemCount: integer("item_count").notNull(),
+    misaSyncStatus: text("misa_sync_status").notNull().default("pending"),
+    misaSaleOrderId: text("misa_sale_order_id"),
+    misaSaleOrderNo: text("misa_sale_order_no"),
+    misaLastError: text("misa_last_error"),
+    misaAttemptCount: integer("misa_attempt_count").notNull().default(0),
+    misaSyncedAt: timestamp("misa_synced_at", { withTimezone: true, mode: "date" }),
+    // Background retry schedule for failed MISA syncs (null = not scheduled).
+    misaNextAttemptAt: timestamp("misa_next_attempt_at", { withTimezone: true, mode: "date" }),
+    // Payment push to MISA (pay_status / total_receipted_amount): amount already reported, retry schedule.
+    misaPaymentSyncedAmount: integer("misa_payment_synced_amount").notNull().default(0),
+    misaPaymentAttemptCount: integer("misa_payment_attempt_count").notNull().default(0),
+    misaPaymentNextAttemptAt: timestamp("misa_payment_next_attempt_at", {
+      withTimezone: true,
+      mode: "date",
+    }),
+    misaPaymentLastError: text("misa_payment_last_error"),
+    // Snapshot of the MISA SaleOrder states (verbatim Vietnamese labels), refreshed by admin misa/check.
+    misaOrderStatus: text("misa_order_status"),
+    misaRevenueStatus: text("misa_revenue_status"),
+    misaPayStatus: text("misa_pay_status"),
+    misaStatusCheckedAt: timestamp("misa_status_checked_at", { withTimezone: true, mode: "date" }),
+    // JETPAY BankHub transfer initialization: 'pending' | 'initialized' | 'failed' | 'not_configured'
+    bankhubStatus: text("bankhub_status").notNull().default("pending"),
+    bankhubLastError: text("bankhub_last_error"),
+    bankhubInitializedAt: timestamp("bankhub_initialized_at", { withTimezone: true, mode: "date" }),
+    // Earliest time a shopper may ask to re-run a failed BankHub init (also the claim against parallel retries).
+    bankhubNextAttemptAt: timestamp("bankhub_next_attempt_at", {
+      withTimezone: true,
+      mode: "date",
+    }),
+    // transfer description (syntax) and VietQR returned by BankHub
+    paymentDescription: text("payment_description"),
+    vietQrUrl: text("viet_qr_url"),
+    // beneficiary bank snapshot returned by BankHub (JSON)
+    bankhubBankJson: text("bankhub_bank_json"),
+    // sum of matched incoming transfers (smallest currency unit)
+    paidAmount: integer("paid_amount").notNull().default(0),
+    paidAt: timestamp("paid_at", { withTimezone: true, mode: "date" }),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("orders_order_number_idx").on(table.orderNumber),
+    uniqueIndex("orders_idempotency_key_idx").on(table.idempotencyKey),
+    index("orders_misa_retry_idx").on(table.misaSyncStatus, table.misaNextAttemptAt),
+    index("orders_created_at_idx").on(table.createdAt.desc()),
+  ],
+);
 
 // ─── Pricing configuration (pricing table / ward zoning) ──────────────────────
 
@@ -705,31 +751,33 @@ export const pricingConfigVersions = pgTable(
 // ─── Payments (JETPAY BankHub) ─────────────────────────────────────────────────
 
 // Every incoming bank transaction pushed by the JETPAY webhook, keyed by transId for idempotency.
-export const paymentTransactions = pgTable("payment_transactions", {
-  id: serial("id").primaryKey(),
-  provider: text("provider").notNull().default("jetpay_bankhub"),
-  transId: text("trans_id").notNull(),
-  bankTransId: text("bank_trans_id"),
-  orderId: integer("order_id"),
-  // raw orderId sent by JETPAY (our orderNumber)
-  orderRef: text("order_ref"),
-  amount: integer("amount").notNull(),
-  description: text("description"),
-  transTime: timestamp("trans_time", { withTimezone: true, mode: "date" }),
-  confirmType: integer("confirm_type"),
-  // 'matched' | 'unmatched'
-  matchStatus: text("match_status").notNull(),
-  webhookMsgId: text("webhook_msg_id"),
-  // record-level response returned to JETPAY (replayed on duplicate delivery)
-  responseJson: text("response_json").notNull(),
-  rawRecordJson: text("raw_record_json").notNull(),
-  createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
-    .defaultNow()
-    .notNull(),
-}, (table) => [
-  uniqueIndex("payment_transactions_trans_id_idx").on(table.transId),
-  index("payment_transactions_order_idx").on(table.orderId),
-]);
+export const paymentTransactions = pgTable(
+  "payment_transactions",
+  {
+    id: serial("id").primaryKey(),
+    provider: text("provider").notNull().default("jetpay_bankhub"),
+    transId: text("trans_id").notNull(),
+    bankTransId: text("bank_trans_id"),
+    orderId: integer("order_id"),
+    // raw orderId sent by JETPAY (our orderNumber)
+    orderRef: text("order_ref"),
+    amount: integer("amount").notNull(),
+    description: text("description"),
+    transTime: timestamp("trans_time", { withTimezone: true, mode: "date" }),
+    confirmType: integer("confirm_type"),
+    // 'matched' | 'unmatched'
+    matchStatus: text("match_status").notNull(),
+    webhookMsgId: text("webhook_msg_id"),
+    // record-level response returned to JETPAY (replayed on duplicate delivery)
+    responseJson: text("response_json").notNull(),
+    rawRecordJson: text("raw_record_json").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("payment_transactions_trans_id_idx").on(table.transId),
+    index("payment_transactions_order_idx").on(table.orderId),
+  ],
+);
 
 // Singleton (id = 1) BankHub business settings edited by super-admin. Domains/secrets stay in env.
 export const bankhubSettings = pgTable("bankhub_settings", {
@@ -746,33 +794,35 @@ export const bankhubSettings = pgTable("bankhub_settings", {
     .notNull(),
 });
 
-export const orderItems = pgTable("order_items", {
-  id: serial("id").primaryKey(),
-  orderId: integer("order_id").notNull(),
-  // shopper selection
-  productId: integer("product_id").notNull(),
-  variantId: integer("variant_id").notNull(),
-  quantity: integer("quantity").notNull(),
-  // price snapshot
-  unitPriceAmount: integer("unit_price_amount").notNull(),
-  lineSubtotalAmount: integer("line_subtotal_amount").notNull(),
-  // product snapshot (JSON)
-  productSnapshotJson: text("product_snapshot_json").notNull(),
-  // variant snapshot (JSON)
-  variantSnapshotJson: text("variant_snapshot_json").notNull(),
-  // selected variant background snapshot (JSON, nullable)
-  backgroundSnapshotJson: text("background_snapshot_json"),
-  // customization snapshot (JSON, nullable for non-customizable products)
-  customizationSnapshotJson: text("customization_snapshot_json"),
-  // production status: 'not_required' for plain items, 'pending_review' for customized, 'ready' after operator review
-  productionStatus: text("production_status").notNull().default("not_required"),
-  createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
-    .defaultNow()
-    .notNull(),
-}, (table) => [
-  index("order_items_order_idx").on(table.orderId),
-  index("order_items_product_idx").on(table.productId, table.quantity),
-]);
+export const orderItems = pgTable(
+  "order_items",
+  {
+    id: serial("id").primaryKey(),
+    orderId: integer("order_id").notNull(),
+    // shopper selection
+    productId: integer("product_id").notNull(),
+    variantId: integer("variant_id").notNull(),
+    quantity: integer("quantity").notNull(),
+    // price snapshot
+    unitPriceAmount: integer("unit_price_amount").notNull(),
+    lineSubtotalAmount: integer("line_subtotal_amount").notNull(),
+    // product snapshot (JSON)
+    productSnapshotJson: text("product_snapshot_json").notNull(),
+    // variant snapshot (JSON)
+    variantSnapshotJson: text("variant_snapshot_json").notNull(),
+    // selected variant background snapshot (JSON, nullable)
+    backgroundSnapshotJson: text("background_snapshot_json"),
+    // customization snapshot (JSON, nullable for non-customizable products)
+    customizationSnapshotJson: text("customization_snapshot_json"),
+    // production status: 'not_required' for plain items, 'pending_review' for customized, 'ready' after operator review
+    productionStatus: text("production_status").notNull().default("not_required"),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("order_items_order_idx").on(table.orderId),
+    index("order_items_product_idx").on(table.productId, table.quantity),
+  ],
+);
 
 export const orderItemMediaTransfers = pgTable(
   "order_item_media_transfers",
@@ -782,9 +832,7 @@ export const orderItemMediaTransfers = pgTable(
     status: text("status").notNull().default("pending"),
     lastError: text("last_error"),
     attemptCount: integer("attempt_count").notNull().default(0),
-    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
-      .defaultNow()
-      .notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
       .defaultNow()
       .$onUpdate(() => new Date())
@@ -807,9 +855,7 @@ export const orderItemMediaTransferAssets = pgTable(
     targetPreviewObjectKey: text("target_preview_object_key"),
     status: text("status").notNull().default("pending"),
     lastError: text("last_error"),
-    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
-      .defaultNow()
-      .notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
       .defaultNow()
       .$onUpdate(() => new Date())
@@ -886,9 +932,7 @@ export const articleCategories = pgTable(
     slug: text("slug").notNull(),
     description: text("description"),
     displayOrder: integer("display_order").notNull().default(0),
-    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
-      .defaultNow()
-      .notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).defaultNow().notNull(),
   },
   (table) => [uniqueIndex("article_categories_slug_idx").on(table.slug)],
 );
@@ -917,9 +961,7 @@ export const articles = pgTable(
     ogImageUrl: text("og_image_url"),
     canonicalUrl: text("canonical_url"),
     viewCount: integer("view_count").notNull().default(0),
-    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
-      .defaultNow()
-      .notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
       .defaultNow()
       .$onUpdate(() => new Date())

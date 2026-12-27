@@ -5,16 +5,14 @@ vi.mock("../../db/client", () => ({
 }));
 
 vi.mock("../../lib/misa", () => ({
-  buildMisaCreateProductsPayload: vi.fn(() => [{ product_code: "20", product_name: "Product", inactive: false, usage_unit: "Cái", product_properties: "Hàng hóa", form_layout: "Mẫu tiêu chuẩn" }]),
-  createMisaProducts: vi.fn(async () => ({ created: [], existing: [] })),
-  findMisaProductsByCodes: vi.fn(async () => [{ id: "101", product_code: "20", product_name: "Product" }]),
-  deleteMisaProducts: vi.fn(async () => undefined),
-  deleteMisaProductsByCodes: vi.fn(async () => ({ deleted: [] })),
+  findMisaProductsByCodes: vi.fn(async () => [
+    { id: "101", product_code: "20", product_name: "Product" },
+  ]),
   isMisaConfigured: vi.fn(() => true),
 }));
 
 import { getDb } from "../../db/client";
-import { createMisaProducts, deleteMisaProducts, findMisaProductsByCodes } from "../../lib/misa";
+import { findMisaProductsByCodes } from "../../lib/misa";
 import { adminRoute } from "./index";
 import { productsRoute } from "./products";
 
@@ -49,7 +47,10 @@ function createQueryChain({
     // A single-row lookup (`.limit(1)`) resolves from getQueue; other limits are list reads.
     limit: vi.fn((count?: number) =>
       count === 1
-        ? { then: (resolve: (value: unknown) => unknown, reject?: (error: unknown) => unknown) => Promise.resolve(takeRow()).then(resolve, reject) }
+        ? {
+            then: (resolve: (value: unknown) => unknown, reject?: (error: unknown) => unknown) =>
+              Promise.resolve(takeRow()).then(resolve, reject),
+          }
         : chain,
     ),
     offset: vi.fn(() => chain),
@@ -71,7 +72,7 @@ function createQueryChain({
       return chain;
     }),
     then: (resolve: (value: unknown) => unknown, reject?: (error: unknown) => unknown) =>
-      Promise.resolve(returned ? takeRow() : selectQueue.shift() ?? []).then(resolve, reject),
+      Promise.resolve(returned ? takeRow() : (selectQueue.shift() ?? [])).then(resolve, reject),
   };
 
   return chain;
@@ -221,6 +222,11 @@ function queueReadProduct(
   db.selectQueue.push([]);
 }
 
+function expectMisaUntouched(db: ReturnType<typeof createMockDb>) {
+  expect(findMisaProductsByCodes).not.toHaveBeenCalled();
+  expect(JSON.stringify(db.mutations)).not.toMatch(/misa/i);
+}
+
 describe("admin products operation-specific routes", () => {
   let db: ReturnType<typeof createMockDb>;
 
@@ -237,7 +243,7 @@ describe("admin products operation-specific routes", () => {
     expect(response.status).toBe(401);
   });
 
-  it("synchronizes MISA IDs before marking a product published", async () => {
+  it("publishes a product without sending it to MISA", async () => {
     const variant = {
       id: 20,
       productId: 1,
@@ -249,8 +255,16 @@ describe("admin products operation-specific routes", () => {
       createdAt: "2026-07-04T00:00:00.000Z",
       updatedAt: "2026-07-04T00:00:00.000Z",
     };
-    queueReadProduct(db, { id: 1, title: "Champion Cup", status: "draft" }, { variantRows: [variant] });
-    queueReadProduct(db, { id: 1, title: "Champion Cup", status: "published" }, { variantRows: [variant] });
+    queueReadProduct(
+      db,
+      { id: 1, title: "Champion Cup", status: "draft" },
+      { variantRows: [variant] },
+    );
+    queueReadProduct(
+      db,
+      { id: 1, title: "Champion Cup", status: "published" },
+      { variantRows: [variant] },
+    );
 
     const response = await productsRoute.request("/1/publish", { method: "POST" }, {
       MISA_CLIENT_ID: "client",
@@ -258,36 +272,11 @@ describe("admin products operation-specific routes", () => {
     } as never);
 
     expect(response.status).toBe(200);
-    expect(createMisaProducts).toHaveBeenCalled();
-    expect(findMisaProductsByCodes).toHaveBeenCalledWith(expect.anything(), ["20"]);
-    expect(db.mutations).toContainEqual({ kind: "update", set: expect.objectContaining({ misaProductId: 101, misaSyncStatus: "synced" }) });
-    expect(db.mutations).toContainEqual({ kind: "update", set: expect.objectContaining({ status: "published" }) });
-  });
-
-  it("publishes locally and records a variant MISA failure", async () => {
-    const variant = {
-      id: 20,
-      productId: 1,
-      title: "Gold",
-      sku: null,
-      priceAmount: 5000,
-      isDefault: true,
-      position: 0,
-      createdAt: "2026-07-04T00:00:00.000Z",
-      updatedAt: "2026-07-04T00:00:00.000Z",
-    };
-    queueReadProduct(db, { id: 1, title: "Champion Cup", status: "draft" }, { variantRows: [variant] });
-    queueReadProduct(db, { id: 1, title: "Champion Cup", status: "published" }, { variantRows: [variant] });
-    vi.mocked(createMisaProducts).mockRejectedValueOnce(new Error("MISA rejected product"));
-
-    const response = await productsRoute.request("/1/publish", { method: "POST" }, {
-      MISA_CLIENT_ID: "client",
-      MISA_CLIENT_SECRET: "secret",
-    } as never);
-
-    expect(response.status).toBe(200);
-    expect(db.mutations).toContainEqual({ kind: "update", set: expect.objectContaining({ status: "published" }) });
-    expect(db.mutations).toContainEqual({ kind: "update", set: expect.objectContaining({ misaSyncStatus: "failed", misaLastError: "MISA rejected product" }) });
+    expect(db.mutations).toContainEqual({
+      kind: "update",
+      set: expect.objectContaining({ status: "published" }),
+    });
+    expectMisaUntouched(db);
   });
 
   it("synchronizes customization canvas dimensions from variant media at publish", async () => {
@@ -348,7 +337,10 @@ describe("admin products operation-specific routes", () => {
     } as never);
 
     expect(response.status).toBe(200);
-    expect(db.mutations).toContainEqual({ kind: "update", set: expect.objectContaining({ status: "published" }) });
+    expect(db.mutations).toContainEqual({
+      kind: "update",
+      set: expect.objectContaining({ status: "published" }),
+    });
     expect(db.mutations).toContainEqual({
       kind: "update",
       set: expect.objectContaining({
@@ -358,60 +350,60 @@ describe("admin products operation-specific routes", () => {
     });
   });
 
-  it("returns product overview save without waiting for a stalled MISA name update", async () => {
-    const variant = {
-      id: 20,
-      productId: 1,
-      title: "Gold",
-      sku: null,
-      misaProductId: 101,
-      misaSyncStatus: "synced",
-      misaLastError: null,
-      misaSyncedAt: null,
-      priceAmount: 5000,
-      isDefault: true,
-      position: 0,
-      createdAt: "2026-07-04T00:00:00.000Z",
-      updatedAt: "2026-07-04T00:00:00.000Z",
-    };
-    db.getQueue.push({ id: 1, title: "Champion Cup", handle: "champion-cup", status: "published", subtitle: null, description: null });
-    db.selectQueue.push([]); // Product-title translation upsert.
-    queueReadProduct(db, { id: 1, title: "Renamed Cup", status: "published" }, { variantRows: [variant] });
-    queueReadProduct(db, { id: 1, title: "Renamed Cup", status: "published" }, { variantRows: [variant] });
-    let backgroundTask: Promise<unknown> | undefined;
-    const request = productsRoute.fetch(new Request("http://localhost/1", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title: { vi: "Renamed Cup" } }),
-    }), { MISA_CLIENT_ID: "client", MISA_CLIENT_SECRET: "secret" } as never, {
-      waitUntil: (task) => { backgroundTask = task; },
-      passThroughOnException: () => undefined,
-      props: {},
+  it("renames a published product without sending it to MISA", async () => {
+    db.getQueue.push({
+      id: 1,
+      title: "Champion Cup",
+      handle: "champion-cup",
+      status: "published",
+      subtitle: null,
+      description: null,
     });
+    db.selectQueue.push([]); // Product-title translation upsert.
+    queueReadProduct(db, { id: 1, title: "Renamed Cup", status: "published" }, { variantRows: [] });
 
-    const result = await Promise.race<Response | "timeout">([
-      request,
-      new Promise((resolve) => setTimeout(() => resolve("timeout"), 25)),
-    ]);
-    expect(result).not.toBe("timeout");
-    expect((result as Response).status).toBe(200);
-    expect(db.mutations).toContainEqual({ kind: "update", set: expect.objectContaining({ title: "Renamed Cup" }) });
-    expect(backgroundTask).toBeDefined();
+    const response = await productsRoute.request(
+      "/1",
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: { vi: "Renamed Cup" } }),
+      },
+      { MISA_CLIENT_ID: "client", MISA_CLIENT_SECRET: "secret" } as never,
+    );
+
+    expect(response.status).toBe(200);
+    expect(db.mutations).toContainEqual({
+      kind: "update",
+      set: expect.objectContaining({ title: "Renamed Cup" }),
+    });
+    expectMisaUntouched(db);
   });
 
   it("persists admin-authored product section HTML when saving product overview", async () => {
-    db.getQueue.push({ id: 1, title: "Champion Cup", handle: "champion-cup", status: "draft", subtitle: null, description: null });
+    db.getQueue.push({
+      id: 1,
+      title: "Champion Cup",
+      handle: "champion-cup",
+      status: "draft",
+      subtitle: null,
+      description: null,
+    });
     queueReadProduct(db, { id: 1, title: "Champion Cup", status: "draft" }, { variantRows: [] });
 
-    const response = await productsRoute.request("/1", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        whyThisProductHtml: { vi: "<p>Cốc in ấn hàng đầu</p>", en: "<p>Top printed cup</p>" },
-        specificationsHtml: { vi: "<p>Thông số kỹ thuật</p>" },
-        shippingHtml: { vi: "<p>Giao nhanh</p>" },
-      }),
-    }, { MISA_CLIENT_ID: "client", MISA_CLIENT_SECRET: "secret" } as never);
+    const response = await productsRoute.request(
+      "/1",
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          whyThisProductHtml: { vi: "<p>Cốc in ấn hàng đầu</p>", en: "<p>Top printed cup</p>" },
+          specificationsHtml: { vi: "<p>Thông số kỹ thuật</p>" },
+          shippingHtml: { vi: "<p>Giao nhanh</p>" },
+        }),
+      },
+      { MISA_CLIENT_ID: "client", MISA_CLIENT_SECRET: "secret" } as never,
+    );
 
     expect(response.status).toBe(200);
     expect(db.mutations).toContainEqual({
@@ -435,71 +427,53 @@ describe("admin products operation-specific routes", () => {
 
   it("rejects oversized product section rich-text content", async () => {
     const oversized = "x".repeat(300_001);
-    const response = await productsRoute.request("/1", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ whyThisProductHtml: { vi: oversized } }),
-    }, { MISA_CLIENT_ID: "client", MISA_CLIENT_SECRET: "secret" } as never);
+    const response = await productsRoute.request(
+      "/1",
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ whyThisProductHtml: { vi: oversized } }),
+      },
+      { MISA_CLIENT_ID: "client", MISA_CLIENT_SECRET: "secret" } as never,
+    );
 
     expect(response.status).toBe(400);
   });
 
-  it("manually synchronizes one published variant with MISA", async () => {
-    const variant = {
-      id: 20,
-      productId: 1,
-      title: "Gold",
-      sku: null,
-      priceAmount: 5000,
-      isDefault: true,
-      position: 0,
-      createdAt: "2026-07-04T00:00:00.000Z",
-      updatedAt: "2026-07-04T00:00:00.000Z",
-    };
-    queueReadProduct(db, { id: 1, title: "Champion Cup", status: "published" }, { variantRows: [variant] });
-    queueReadProduct(db, { id: 1, title: "Champion Cup", status: "published" }, { variantRows: [variant] });
-
+  it("has no route that pushes a variant to MISA", async () => {
     const response = await productsRoute.request("/1/variants/20/misa-sync", { method: "POST" }, {
       MISA_CLIENT_ID: "client",
       MISA_CLIENT_SECRET: "secret",
     } as never);
 
-    expect(response.status).toBe(200);
-    expect(createMisaProducts).toHaveBeenCalledWith(expect.anything(), [expect.objectContaining({ product_code: "20" })]);
-    await expect(response.json()).resolves.toMatchObject({ sync: { variantId: 20, status: "synced", error: null } });
-  });
-
-  it("rejects manual MISA synchronization for a draft product", async () => {
-    queueReadProduct(db, { id: 1, title: "Champion Cup", status: "draft" }, { variantRows: [] });
-
-    const response = await productsRoute.request("/1/variants/20/misa-sync", { method: "POST" }, {
-      MISA_CLIENT_ID: "client",
-      MISA_CLIENT_SECRET: "secret",
-    } as never);
-
-    expect(response.status).toBe(409);
+    expect(response.status).toBe(404);
   });
 
   it("soft-deletes a product referenced by an order without removing MISA records", async () => {
     db.getQueue.push({ id: 1, status: "published" });
-    const response = await productsRoute.request("/1", { method: "DELETE" }, { MISA_CLIENT_ID: "client", MISA_CLIENT_SECRET: "secret" } as never);
+    const response = await productsRoute.request("/1", { method: "DELETE" }, {
+      MISA_CLIENT_ID: "client",
+      MISA_CLIENT_SECRET: "secret",
+    } as never);
     expect(response.status).toBe(200);
     expect(db.mutations).toContainEqual({
       kind: "update",
       set: expect.objectContaining({ deletedAt: expect.any(String) }),
     });
-    expect(vi.mocked(deleteMisaProducts)).not.toHaveBeenCalled();
+    expectMisaUntouched(db);
   });
 
   it("lists only products in trash", async () => {
-    db.selectQueue.push([{
-      id: 1,
-      title: "Champion Cup",
-      handle: "champion-cup",
-      status: "published",
-      deletedAt: "2026-08-07T00:00:00.000Z",
-      updatedAt: "2026-08-07T00:00:00.000Z",
-    }]);
+    db.selectQueue.push([
+      {
+        id: 1,
+        title: "Champion Cup",
+        handle: "champion-cup",
+        status: "published",
+        deletedAt: "2026-08-07T00:00:00.000Z",
+        updatedAt: "2026-08-07T00:00:00.000Z",
+      },
+    ]);
 
     const response = await productsRoute.request("/trash");
 
@@ -519,7 +493,7 @@ describe("admin products operation-specific routes", () => {
       kind: "update",
       set: expect.objectContaining({ deletedAt: null, status: "draft" }),
     });
-    expect(createMisaProducts).not.toHaveBeenCalled();
+    expectMisaUntouched(db);
   });
 
   it("rejects permanent deletion outside product trash", async () => {
@@ -531,44 +505,44 @@ describe("admin products operation-specific routes", () => {
     expect(db.mutations).toEqual([]);
   });
 
-  it("permanently deletes the catalog and queues MISA cleanup", async () => {
+  it("permanently deletes a product linked to MISA without deleting its MISA product", async () => {
     db.getQueue.push({ id: 1, status: "published", deletedAt: "2026-08-07T00:00:00.000Z" });
-    queueReadProduct(db, { id: 1, status: "published" }, {
-      variantRows: [{
-        id: 20,
-        productId: 1,
-        title: "Gold",
-        sku: "SKU-1",
-        misaProductId: 101,
-        misaSyncStatus: "synced",
-        misaLastError: null,
-        priceAmount: 5000,
-        isDefault: true,
-        position: 0,
-        createdAt: "2026-07-04T00:00:00.000Z",
-        updatedAt: "2026-07-04T00:00:00.000Z",
-      } as any],
-    });
+    queueReadProduct(
+      db,
+      { id: 1, status: "published" },
+      {
+        variantRows: [
+          {
+            id: 20,
+            productId: 1,
+            title: "Gold",
+            sku: "SKU-1",
+            misaProductId: 101,
+            misaSyncStatus: "synced",
+            misaLastError: null,
+            priceAmount: 5000,
+            isDefault: true,
+            position: 0,
+            createdAt: "2026-07-04T00:00:00.000Z",
+            updatedAt: "2026-07-04T00:00:00.000Z",
+          } as any,
+        ],
+      },
+    );
     const response = await productsRoute.request("/1/permanent", { method: "DELETE" }, {
       MISA_CLIENT_ID: "client",
       MISA_CLIENT_SECRET: "secret",
     } as never);
 
     expect(response.status).toBe(200);
-    expect(deleteMisaProducts).not.toHaveBeenCalled();
-    expect(db.mutations).toContainEqual({
-      kind: "insert",
-      values: expect.arrayContaining([expect.objectContaining({ misaProductId: 101 })]),
-    });
+    expectMisaUntouched(db);
   });
 
   it("assigns Other products when saving organization with no categories", async () => {
-    db.getQueue.push(
-      { id: 1, title: "Champion Cup", collectionId: null },
-      null,
-      null,
-      { id: 9, handle: "other-products" },
-    );
+    db.getQueue.push({ id: 1, title: "Champion Cup", collectionId: null }, null, null, {
+      id: 9,
+      handle: "other-products",
+    });
     queueReadProduct(db, { id: 1, status: "draft" });
 
     const response = await productsRoute.request("/1/organize", {
@@ -589,13 +563,13 @@ describe("admin products operation-specific routes", () => {
       id: 1,
       title: "Champion Cup",
       status: "draft",
-          });
+    });
     db.selectQueue.push([]);
     db.selectQueue.push([{ id: 5 }]);
     db.getQueue.push({ id: 10, productId: 1, title: "Material", position: 1 });
     queueReadProduct(
       db,
-      { id: 1,  status: "draft" },
+      { id: 1, status: "draft" },
       {
         optionRows: [{ id: 10, productId: 1, title: "Material", position: 1 }],
         optionValueRows: [
@@ -622,7 +596,10 @@ describe("admin products operation-specific routes", () => {
     const res = await productsRoute.request("/1/options", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title: { vi: "Material" }, values: [{ value: { vi: "Crystal" } }, { value: { vi: "Metal" } }] }),
+      body: JSON.stringify({
+        title: { vi: "Material" },
+        values: [{ value: { vi: "Crystal" } }, { value: { vi: "Metal" } }],
+      }),
     });
 
     expect(res.status).toBe(201);
@@ -658,7 +635,7 @@ describe("admin products operation-specific routes", () => {
 
   it("does not expose the retired JSON variant-create route", async () => {
     // getProduct
-    db.getQueue.push({ id: 1,  status: "draft" });
+    db.getQueue.push({ id: 1, status: "draft" });
     // categories, attributes, media
     db.selectQueue.push([]);
     db.selectQueue.push([]);
@@ -682,7 +659,7 @@ describe("admin products operation-specific routes", () => {
     ]);
     // variantOptionValues
     db.selectQueue.push([{ variantId: 21, optionValueId: 100 }]);
-    
+
     // Translations: option, optionValue, variant, product
     db.selectQueue.push([]);
     db.selectQueue.push([]);
@@ -755,7 +732,7 @@ describe("admin products operation-specific routes", () => {
 
   it("does not expose duplicate-selection validation through the retired route", async () => {
     // getProduct
-    db.getQueue.push({ id: 1,  status: "draft" });
+    db.getQueue.push({ id: 1, status: "draft" });
     // categories, attributes, media
     db.selectQueue.push([]);
     db.selectQueue.push([]);
@@ -776,7 +753,7 @@ describe("admin products operation-specific routes", () => {
     db.selectQueue.push([{ id: 100, optionId: 10, value: "Crystal", position: 0 }]);
     // variantOptionValues
     db.selectQueue.push([{ variantId: 20, optionValueId: 100 }]);
-    
+
     // Translations: option, optionValue, variant, product
     db.selectQueue.push([]);
     db.selectQueue.push([]);
@@ -811,7 +788,7 @@ describe("admin products operation-specific routes", () => {
   it("updates prices without overwriting unrelated variant fields", async () => {
     queueReadProduct(
       db,
-      { id: 1,  status: "draft" },
+      { id: 1, status: "draft" },
       {
         optionRows: [],
         variantRows: [
@@ -832,7 +809,7 @@ describe("admin products operation-specific routes", () => {
     db.selectQueue.push([{ id: 20 }, { id: 21 }]);
     queueReadProduct(
       db,
-      { id: 1,  status: "draft" },
+      { id: 1, status: "draft" },
       {
         optionRows: [],
         variantRows: [
@@ -870,7 +847,7 @@ describe("admin products operation-specific routes", () => {
   it("stores a variant reference price alongside the selling price", async () => {
     queueReadProduct(
       db,
-      { id: 1,  status: "published" },
+      { id: 1, status: "published" },
       {
         optionRows: [],
         variantRows: [
@@ -892,7 +869,7 @@ describe("admin products operation-specific routes", () => {
     db.selectQueue.push([{ id: 20 }]);
     queueReadProduct(
       db,
-      { id: 1,  status: "published" },
+      { id: 1, status: "published" },
       {
         optionRows: [],
         variantRows: [
@@ -931,7 +908,7 @@ describe("admin products operation-specific routes", () => {
   it("keeps the stored reference price when a price update omits it", async () => {
     queueReadProduct(
       db,
-      { id: 1,  status: "draft" },
+      { id: 1, status: "draft" },
       {
         optionRows: [],
         variantRows: [
@@ -951,7 +928,7 @@ describe("admin products operation-specific routes", () => {
       },
     );
     db.selectQueue.push([{ id: 20 }]);
-    queueReadProduct(db, { id: 1,  status: "draft" }, { optionRows: [], variantRows: [] });
+    queueReadProduct(db, { id: 1, status: "draft" }, { optionRows: [], variantRows: [] });
 
     const res = await productsRoute.request("/1/variants/prices", {
       method: "PATCH",
@@ -1054,19 +1031,27 @@ describe("admin products operation-specific routes", () => {
   it("rejects media changes that would break customization publish readiness", async () => {
     queueReadProduct(
       db,
-      { id: 1,  status: "published" },
+      { id: 1, status: "published" },
       {
-        optionRows: [
-          { id: 1, productId: 1, title: "Default option", position: 0 }
-        ],
+        optionRows: [{ id: 1, productId: 1, title: "Default option", position: 0 }],
         optionTranslationRows: [
-          { ownerType: "product_option", ownerKey: "1", fieldName: "title", locale: "en", value: "Default option" }
+          {
+            ownerType: "product_option",
+            ownerKey: "1",
+            fieldName: "title",
+            locale: "en",
+            value: "Default option",
+          },
         ],
-        optionValueRows: [
-          { id: 1, optionId: 1, value: "Default option value", position: 0 }
-        ],
+        optionValueRows: [{ id: 1, optionId: 1, value: "Default option value", position: 0 }],
         optionValueTranslationRows: [
-          { ownerType: "product_option_value", ownerKey: "1", fieldName: "value", locale: "en", value: "Default option value" }
+          {
+            ownerType: "product_option_value",
+            ownerKey: "1",
+            fieldName: "value",
+            locale: "en",
+            value: "Default option value",
+          },
         ],
         variantRows: [
           {
@@ -1081,9 +1066,7 @@ describe("admin products operation-specific routes", () => {
             updatedAt: "2026-07-04T00:00:00.000Z",
           },
         ],
-        variantOptionRows: [
-          { variantId: 20, optionValueId: 1 }
-        ],
+        variantOptionRows: [{ variantId: 20, optionValueId: 1 }],
         variantMediaRows: [
           {
             variantId: 20,
@@ -1162,7 +1145,9 @@ describe("admin products operation-specific routes", () => {
     const res = await productsRoute.request("http://localhost:8787/1");
     expect(res.status).toBe(200);
     const body = (await res.json()) as any;
-    expect(body.item.variants[0].media[0].contentUrl).toBe("http://localhost:8787/api/assets/products/asset-1/content");
+    expect(body.item.variants[0].media[0].contentUrl).toBe(
+      "http://localhost:8787/api/assets/products/asset-1/content",
+    );
   });
 
   it("replaces a variant customization media asset independently from gallery media", async () => {
@@ -1217,27 +1202,51 @@ describe("admin products operation-specific routes", () => {
       byteSize: 100,
       objectKey: "products/asset-old",
     });
-    queueReadProduct(db, { id: 1, status: "draft" }, {
-      ...readOptions,
-      variantCustomizationMediaRows: [{ ...existingCanvas, assetId: "00000000-0000-4000-8000-000000000002", fileName: "new.png", byteSize: 200 }],
-    });
+    queueReadProduct(
+      db,
+      { id: 1, status: "draft" },
+      {
+        ...readOptions,
+        variantCustomizationMediaRows: [
+          {
+            ...existingCanvas,
+            assetId: "00000000-0000-4000-8000-000000000002",
+            fileName: "new.png",
+            byteSize: 200,
+          },
+        ],
+      },
+    );
 
-    const res = await productsRoute.request("/1/variants/20/customization-media", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ assetId: "00000000-0000-4000-8000-000000000002" }),
-    }, {
-      CUSTOMIZATION_ASSETS: { delete: vi.fn(async () => undefined) },
-    } as never);
+    const res = await productsRoute.request(
+      "/1/variants/20/customization-media",
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ assetId: "00000000-0000-4000-8000-000000000002" }),
+      },
+      {
+        CUSTOMIZATION_ASSETS: { delete: vi.fn(async () => undefined) },
+      } as never,
+    );
 
     expect(res.status).toBe(200);
     expect(db.mutations).toContainEqual({
       kind: "insert",
-      values: { variantId: 20, assetId: "00000000-0000-4000-8000-000000000002", updatedAt: expect.any(String) },
+      values: {
+        variantId: 20,
+        assetId: "00000000-0000-4000-8000-000000000002",
+        updatedAt: expect.any(String),
+      },
     });
-    expect(db.mutations).not.toContainEqual(expect.objectContaining({
-      kind: "insert",
-      values: expect.objectContaining({ variantId: 20, assetId: "00000000-0000-4000-8000-000000000001" }),
-    }));
+    expect(db.mutations).not.toContainEqual(
+      expect.objectContaining({
+        kind: "insert",
+        values: expect.objectContaining({
+          variantId: 20,
+          assetId: "00000000-0000-4000-8000-000000000001",
+        }),
+      }),
+    );
   });
 });

@@ -11,7 +11,10 @@ export type AuthContextValue = {
   isLoading: boolean;
   isAuthenticated: boolean;
   user: AuthUser | null;
-  login: (username: string, password: string) => Promise<{ ok: true } | { ok: false; message: string }>;
+  login: (
+    username: string,
+    password: string,
+  ) => Promise<{ ok: true } | { ok: false; message: string }>;
   logout: () => Promise<void>;
   refreshSession: () => Promise<void>;
   changePassword: (
@@ -85,7 +88,10 @@ export type CatalogProduct = {
 export type CatalogContextValue = {
   products: CatalogProduct[];
   createProduct: (product: CatalogProduct) => CatalogProduct;
-  updateProduct: (productId: string, updater: (product: CatalogProduct) => CatalogProduct) => CatalogProduct | null;
+  updateProduct: (
+    productId: string,
+    updater: (product: CatalogProduct) => CatalogProduct,
+  ) => CatalogProduct | null;
 };
 
 export type ProductVariantMedia = {
@@ -112,8 +118,6 @@ export type ProductVariant = {
   title: string;
   titleTranslations?: LocalizedTextValue;
   sku: string;
-  misaSyncStatus?: "pending" | "synced" | "failed" | "disconnected" | "missing";
-  misaLastError?: string | null;
   price: number;
   referencePrice: number;
   vatRate?: VatRate | null;
@@ -218,7 +222,9 @@ export type ChangePasswordFormValues = {
   confirmPassword: string;
 };
 
-export type ChangePasswordFormErrors = Partial<Record<keyof ChangePasswordFormValues | "form", string>>;
+export type ChangePasswordFormErrors = Partial<
+  Record<keyof ChangePasswordFormValues | "form", string>
+>;
 
 export type AdminUserRecord = {
   id: string;

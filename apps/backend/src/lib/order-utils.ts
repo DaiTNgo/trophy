@@ -45,7 +45,6 @@ export type StoredVariantSnapshot = {
   title: string;
   sku: string | null;
   priceAmount: number | null;
-  misaProductCode?: string | null;
 };
 
 export type StoredBackgroundSnapshot = {

@@ -3,10 +3,7 @@ import { Button, DropdownMenu, Input, Table, Text } from "@medusajs/ui";
 import { Adjustments } from "@medusajs/icons";
 import { ExternalLink, Loader2, Trash2, Upload } from "lucide-react";
 import { MediaPreview } from "../../components/ui/media-preview";
-import {
-  buildVariantSignature,
-  type useCreateProduct,
-} from "./use-create-product";
+import { buildVariantSignature, type useCreateProduct } from "./use-create-product";
 
 type CreateProductVariantsProps = {
   state: ReturnType<typeof useCreateProduct>;
@@ -30,7 +27,6 @@ export function CreateProductVariants({ state }: CreateProductVariantsProps) {
   } = state;
 
   const variantViewColumns = [
-    { id: "sku", label: "SKU" },
     { id: "media", label: "Media" },
     { id: "price", label: "Giá hiển thị" },
     { id: "referencePrice", label: "Giá tham chiếu" },
@@ -75,9 +71,8 @@ export function CreateProductVariants({ state }: CreateProductVariantsProps) {
               Customizable variants need consistent images.
             </Text>
             <Text size="small" className="mt-2 text-ui-fg-subtle">
-              Every created variant must have at least one image, and every
-              uploaded image must share the same pixel dimensions before you can
-              open Customization.
+              Every created variant must have at least one image, and every uploaded image must
+              share the same pixel dimensions before you can open Customization.
             </Text>
           </div>
         ) : null}
@@ -87,21 +82,12 @@ export function CreateProductVariants({ state }: CreateProductVariantsProps) {
             <Table.Header>
               <Table.Row>
                 <Table.HeaderCell>Variant</Table.HeaderCell>
-                {showColumns.sku ? (
-                  <Table.HeaderCell>SKU</Table.HeaderCell>
-                ) : null}
-                {showColumns.media ? (
-                  <Table.HeaderCell>Media</Table.HeaderCell>
-                ) : null}
-                {showColumns.price ? (
-                  <Table.HeaderCell>Giá hiển thị</Table.HeaderCell>
-                ) : null}
+                {showColumns.media ? <Table.HeaderCell>Media</Table.HeaderCell> : null}
+                {showColumns.price ? <Table.HeaderCell>Giá hiển thị</Table.HeaderCell> : null}
                 {showColumns.referencePrice ? (
                   <Table.HeaderCell>Giá tham chiếu</Table.HeaderCell>
                 ) : null}
-                {showColumns.vat ? (
-                  <Table.HeaderCell>Thuế GTGT</Table.HeaderCell>
-                ) : null}
+                {showColumns.vat ? <Table.HeaderCell>Thuế GTGT</Table.HeaderCell> : null}
               </Table.Row>
             </Table.Header>
             <Table.Body>
@@ -109,11 +95,8 @@ export function CreateProductVariants({ state }: CreateProductVariantsProps) {
                 .map((v, i) => ({ v, originalIndex: i }))
                 .filter(({ v }) => v.shouldCreate)
                 .map(({ v: variant, originalIndex }) => {
-                  const variantSignature = buildVariantSignature(
-                    variant.options,
-                  );
-                  const isUploading =
-                    processingVariantKeys.includes(variantSignature);
+                  const variantSignature = buildVariantSignature(variant.options);
+                  const isUploading = processingVariantKeys.includes(variantSignature);
 
                   return (
                     <Table.Row key={variantSignature} className="align-top">
@@ -122,41 +105,19 @@ export function CreateProductVariants({ state }: CreateProductVariantsProps) {
                           <Input
                             value={variant.title}
                             onChange={(event) =>
-                              updateVariantRow(
-                                originalIndex,
-                                "title",
-                                event.target.value,
-                              )
+                              updateVariantRow(originalIndex, "title", event.target.value)
                             }
                             placeholder="Default variant"
                           />
                           <Text size="small" className="mt-2 text-ui-fg-subtle">
                             {variant.options.length > 0
                               ? variant.options
-                                  .map(
-                                    (option) =>
-                                      `${option.option}: ${option.value}`,
-                                  )
+                                  .map((option) => `${option.option}: ${option.value}`)
                                   .join(" • ")
                               : "Default option value"}
                           </Text>
                         </div>
                       </Table.Cell>
-                      {showColumns.sku ? (
-                        <Table.Cell className="py-4">
-                          <Input
-                            value={variant.sku}
-                            onChange={(event) =>
-                              updateVariantRow(
-                                originalIndex,
-                                "sku",
-                                event.target.value,
-                              )
-                            }
-                            placeholder="SKU"
-                          />
-                        </Table.Cell>
-                      ) : null}
                       {showColumns.media ? (
                         <Table.Cell className="py-4">
                           <input
@@ -168,19 +129,14 @@ export function CreateProductVariants({ state }: CreateProductVariantsProps) {
                             multiple
                             className="hidden"
                             onChange={(event) => {
-                              void handleVariantMediaUpload(
-                                variantSignature,
-                                event.target.files,
-                              );
+                              void handleVariantMediaUpload(variantSignature, event.target.files);
                               event.target.value = "";
                             }}
                           />
                           {values.customizationEnabled ? (
                             <input
                               ref={(element) => {
-                                customizationFileInputRefs.current[
-                                  variantSignature
-                                ] = element;
+                                customizationFileInputRefs.current[variantSignature] = element;
                               }}
                               type="file"
                               accept="image/png,image/jpeg,image/webp,application/pdf"
@@ -203,36 +159,23 @@ export function CreateProductVariants({ state }: CreateProductVariantsProps) {
                                 {variant.customizationMedia ? (
                                   <div className="mt-2 flex items-center gap-3">
                                     <MediaPreview
-                                      src={
-                                        variant.customizationMedia.contentUrl
-                                      }
-                                      mimeType={
-                                        variant.customizationMedia.mimeType
-                                      }
+                                      src={variant.customizationMedia.contentUrl}
+                                      mimeType={variant.customizationMedia.mimeType}
                                       alt={variant.customizationMedia.fileName}
                                       className="h-16 w-16 rounded border object-contain"
                                     />
                                     <div className="min-w-0 flex-1">
-                                      <Text
-                                        size="small"
-                                        className="line-clamp-1"
-                                      >
+                                      <Text size="small" className="line-clamp-1">
                                         {variant.customizationMedia.fileName}
                                       </Text>
-                                      <Text
-                                        size="small"
-                                        className="text-ui-fg-subtle"
-                                      >
+                                      <Text size="small" className="text-ui-fg-subtle">
                                         {variant.customizationMedia.widthPx}x
                                         {variant.customizationMedia.heightPx}
                                       </Text>
                                     </div>
                                   </div>
                                 ) : (
-                                  <Text
-                                    size="small"
-                                    className="mt-2 text-ui-fg-subtle"
-                                  >
+                                  <Text size="small" className="mt-2 text-ui-fg-subtle">
                                     No customization canvas yet.
                                   </Text>
                                 )}
@@ -243,9 +186,7 @@ export function CreateProductVariants({ state }: CreateProductVariantsProps) {
                                   className="mt-3"
                                   disabled={isUploading || isSubmittingMedia}
                                   onClick={() =>
-                                    customizationFileInputRefs.current[
-                                      variantSignature
-                                    ]?.click()
+                                    customizationFileInputRefs.current[variantSignature]?.click()
                                   }
                                 >
                                   {isUploading ? (
@@ -266,9 +207,7 @@ export function CreateProductVariants({ state }: CreateProductVariantsProps) {
                               variant="secondary"
                               size="small"
                               disabled={isUploading || isSubmittingMedia}
-                              onClick={() =>
-                                fileInputRefs.current[variantSignature]?.click()
-                              }
+                              onClick={() => fileInputRefs.current[variantSignature]?.click()}
                             >
                               {isUploading ? (
                                 <Loader2 className="size-4 animate-spin" />
@@ -295,9 +234,7 @@ export function CreateProductVariants({ state }: CreateProductVariantsProps) {
                                         openVariantGallery(
                                           variant.title,
                                           variant.media,
-                                          variant.media.findIndex(
-                                            (item) => item.id === asset.id,
-                                          ),
+                                          variant.media.findIndex((item) => item.id === asset.id),
                                         )
                                       }
                                     >
@@ -309,17 +246,10 @@ export function CreateProductVariants({ state }: CreateProductVariantsProps) {
                                       />
                                     </button>
                                     <div className="space-y-2 px-3 py-3">
-                                      <Text
-                                        size="small"
-                                        weight="plus"
-                                        className="line-clamp-1"
-                                      >
+                                      <Text size="small" weight="plus" className="line-clamp-1">
                                         {asset.fileName}
                                       </Text>
-                                      <Text
-                                        size="small"
-                                        className="text-ui-fg-subtle"
-                                      >
+                                      <Text size="small" className="text-ui-fg-subtle">
                                         {asset.widthPx}x{asset.heightPx}
                                       </Text>
                                       <div className="flex gap-2">
@@ -368,16 +298,11 @@ export function CreateProductVariants({ state }: CreateProductVariantsProps) {
                       {showColumns.price ? (
                         <Table.Cell className="py-4">
                           <div className="flex min-w-[140px] items-center rounded-md border border-ui-border-base bg-ui-bg-field px-2 shadow-buttons-neutral">
-                            <Text
-                              size="small"
-                              className="px-1 text-ui-fg-muted"
-                            >
+                            <Text size="small" className="px-1 text-ui-fg-muted">
                               $
                             </Text>
                             <Input
-                              value={
-                                variant.price === 0 ? "" : String(variant.price)
-                              }
+                              value={variant.price === 0 ? "" : String(variant.price)}
                               onChange={(event) =>
                                 updateVariantRow(
                                   originalIndex,
@@ -395,17 +320,12 @@ export function CreateProductVariants({ state }: CreateProductVariantsProps) {
                       {showColumns.referencePrice ? (
                         <Table.Cell className="py-4">
                           <div className="flex min-w-[140px] items-center rounded-md border border-ui-border-base bg-ui-bg-field px-2 shadow-buttons-neutral">
-                            <Text
-                              size="small"
-                              className="px-1 text-ui-fg-muted"
-                            >
+                            <Text size="small" className="px-1 text-ui-fg-muted">
                               $
                             </Text>
                             <Input
                               value={
-                                variant.referencePrice === 0
-                                  ? ""
-                                  : String(variant.referencePrice)
+                                variant.referencePrice === 0 ? "" : String(variant.referencePrice)
                               }
                               onChange={(event) =>
                                 updateVariantRow(

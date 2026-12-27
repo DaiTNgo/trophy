@@ -64,9 +64,6 @@ type ApiProduct = {
     id: number;
     title: LocalizedInput;
     sku: string | null;
-    misaProductId: number | null;
-    misaSyncStatus: "pending" | "synced" | "failed" | "disconnected" | "missing";
-    misaLastError: string | null;
     priceAmount: number | null;
     referencePriceAmount: number | null;
     vatRate?: string | null;
@@ -157,7 +154,6 @@ export type CreateFullProductPayload = {
   options: Array<{ title: LocalizedInput; values: Array<{ value: LocalizedInput }> }>;
   variants: Array<{
     title: LocalizedInput;
-    sku: string | null;
     priceAmount: number | null;
     referencePriceAmount: number | null;
     vatRate?: VatRate | null;
@@ -165,7 +161,13 @@ export type CreateFullProductPayload = {
     optionValues: Array<{ optionTitle: string; value: string }>;
     attributes?: Array<{ name: LocalizedInput; value: LocalizedInput; unit?: string | null }>;
     media: Array<{ mediaId: string; file: File; widthPx?: number; heightPx?: number }>;
-    customizationMedia?: { mediaId: string; file: File; previewFile?: File; widthPx?: number; heightPx?: number } | null;
+    customizationMedia?: {
+      mediaId: string;
+      file: File;
+      previewFile?: File;
+      widthPx?: number;
+      heightPx?: number;
+    } | null;
   }>;
   customization?: {
     enabled: boolean;
@@ -206,7 +208,10 @@ export async function createFullProduct(payload: CreateFullProductPayload) {
     if (variant.customizationMedia) {
       formData.append(variant.customizationMedia.mediaId, variant.customizationMedia.file);
       if (variant.customizationMedia.previewFile) {
-        formData.append(`${variant.customizationMedia.mediaId}_preview`, variant.customizationMedia.previewFile);
+        formData.append(
+          `${variant.customizationMedia.mediaId}_preview`,
+          variant.customizationMedia.previewFile,
+        );
       }
     }
   });
@@ -215,9 +220,10 @@ export async function createFullProduct(payload: CreateFullProductPayload) {
     body: formData,
   });
 
-  const body = (await response.json().catch(() => null)) as
-    | { item?: ApiProduct; error?: string }
-    | null;
+  const body = (await response.json().catch(() => null)) as {
+    item?: ApiProduct;
+    error?: string;
+  } | null;
 
   if (!response.ok || !body?.item) {
     throw new Error(body?.error || "Unable to create product.");
@@ -226,7 +232,11 @@ export async function createFullProduct(payload: CreateFullProductPayload) {
   return body.item;
 }
 
-export async function fetchProducts(params?: { categoryId?: string; collectionId?: string; q?: string }) {
+export async function fetchProducts(params?: {
+  categoryId?: string;
+  collectionId?: string;
+  q?: string;
+}) {
   const url = new URL("/api/admin/products", "http://localhost");
   if (params?.categoryId) url.searchParams.set("categoryId", params.categoryId);
   if (params?.collectionId) url.searchParams.set("collectionId", params.collectionId);
@@ -234,12 +244,12 @@ export async function fetchProducts(params?: { categoryId?: string; collectionId
 
   const response = await backendFetch(url.pathname + url.search, {
     method: "GET",
-
   });
 
-  const body = (await response.json().catch(() => null)) as
-    | { items?: ApiProduct[]; error?: string }
-    | null;
+  const body = (await response.json().catch(() => null)) as {
+    items?: ApiProduct[];
+    error?: string;
+  } | null;
 
   if (!response.ok || !body?.items) {
     throw new Error(body?.error || "Unable to fetch products.");
@@ -251,12 +261,12 @@ export async function fetchProducts(params?: { categoryId?: string; collectionId
 export async function fetchProduct(id: string) {
   const response = await backendFetch(`/api/admin/products/${id}`, {
     method: "GET",
-
   });
 
-  const body = (await response.json().catch(() => null)) as
-    | { item?: ApiProduct; error?: string }
-    | null;
+  const body = (await response.json().catch(() => null)) as {
+    item?: ApiProduct;
+    error?: string;
+  } | null;
 
   if (!response.ok || !body?.item) {
     throw new Error(body?.error || "Unable to fetch product.");
@@ -267,38 +277,47 @@ export async function fetchProduct(id: string) {
 
 export async function assignProductsToCollection(
   collectionId: string,
-  payload: { addProductIds?: number[]; removeProductIds?: number[] }
+  payload: { addProductIds?: number[]; removeProductIds?: number[] },
 ) {
-  const response = await backendFetch(`/api/admin/product-metadata/collections/${collectionId}/products`, {
-    method: "POST",
+  const response = await backendFetch(
+    `/api/admin/product-metadata/collections/${collectionId}/products`,
+    {
+      method: "POST",
 
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    },
+  );
   if (!response.ok) throw new Error("Failed to assign products to collection.");
   return response.json();
 }
 
 export async function assignProductsToCategory(
   categoryId: string,
-  payload: { addProductIds?: number[]; removeProductIds?: number[] }
+  payload: { addProductIds?: number[]; removeProductIds?: number[] },
 ) {
-  const response = await backendFetch(`/api/admin/product-metadata/categories/${categoryId}/products`, {
-    method: "POST",
+  const response = await backendFetch(
+    `/api/admin/product-metadata/categories/${categoryId}/products`,
+    {
+      method: "POST",
 
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    },
+  );
   if (!response.ok) throw new Error("Failed to assign products to category.");
   return response.json();
 }
 
-export async function updateProductOverview(id: string, payload: {
-  title?: { vi: string; en?: string } | null;
-  subtitle?: { vi?: string; en?: string } | null;
-  handle?: string | null;
-  description?: { vi?: string; en?: string } | null;
-}) {
+export async function updateProductOverview(
+  id: string,
+  payload: {
+    title?: { vi: string; en?: string } | null;
+    subtitle?: { vi?: string; en?: string } | null;
+    handle?: string | null;
+    description?: { vi?: string; en?: string } | null;
+  },
+) {
   const response = await backendFetch(`/api/admin/products/${id}`, {
     method: "PATCH",
 
@@ -328,11 +347,14 @@ export async function updateProductSections(id: string, payload: ProductSections
   return body.item as ApiProduct;
 }
 
-export async function updateProductOrganization(id: string, payload: {
-  collectionIds?: number[];
-  collectionId?: number | null;
-  categoryIds?: number[];
-}) {
+export async function updateProductOrganization(
+  id: string,
+  payload: {
+    collectionIds?: number[];
+    collectionId?: number | null;
+    categoryIds?: number[];
+  },
+) {
   const response = await backendFetch(`/api/admin/products/${id}/organize`, {
     method: "PATCH",
 
@@ -344,7 +366,14 @@ export async function updateProductOrganization(id: string, payload: {
   return body.item as ApiProduct;
 }
 
-export async function updateProductAttributes(id: string, items: Array<{ name: { vi: string; en?: string }; value: { vi: string; en?: string }; unit?: string | null }>) {
+export async function updateProductAttributes(
+  id: string,
+  items: Array<{
+    name: { vi: string; en?: string };
+    value: { vi: string; en?: string };
+    unit?: string | null;
+  }>,
+) {
   const response = await backendFetch(`/api/admin/products/${id}/attributes`, {
     method: "PUT",
 
@@ -385,7 +414,6 @@ export async function createProductOption(
 export async function deleteProductOption(id: string, optionId: number) {
   const response = await backendFetch(`/api/admin/products/${id}/options/${optionId}`, {
     method: "DELETE",
-
   });
   if (!response.ok) {
     const err = await response.json().catch(() => null);
@@ -428,7 +456,6 @@ export async function updateProductVariantDetails(
   variantId: number,
   payload: {
     title: LocalizedInput;
-    sku: string | null;
     vatRate?: VatRate | null;
     optionValueIds?: number[];
     attributes?: Array<{ name: LocalizedInput; value: LocalizedInput; unit?: string | null }>;
@@ -455,42 +482,13 @@ export async function deleteProductVariant(id: string, variantId: number, revisi
   });
   if (!response.ok) {
     const err = await response.json().catch(() => null);
-    throw new ProductCommandError(err?.error || "Failed to delete product variant.", response.status);
+    throw new ProductCommandError(
+      err?.error || "Failed to delete product variant.",
+      response.status,
+    );
   }
   const body = await response.json();
   return body.item as ApiProduct;
-}
-
-export async function syncProductVariantToMisa(
-  id: string,
-  variantId: number,
-): Promise<{ item: ApiProduct; sync: { status: "synced" | "failed"; error: string | null } }> {
-  const response = await backendClient.api.admin.products[":id"].variants[":variantId"]["misa-sync"].$post({
-    param: { id, variantId: String(variantId) },
-  });
-  const body = await response.json() as {
-    item?: ApiProduct;
-    sync?: { status: "synced" | "failed"; error: string | null };
-    error?: string;
-  };
-  if (!response.ok || !body.item || !body.sync) {
-    throw new Error(body.error || "Failed to synchronize the variant with MISA.");
-  }
-  return { item: body.item, sync: body.sync };
-}
-
-export async function disconnectProductVariantFromMisa(id: string, variantId: number) {
-  const response = await backendFetch(`/api/admin/products/${id}/variants/${variantId}/misa-disconnect`, { method: "POST" });
-  const body = await response.json().catch(() => null) as { item?: ApiProduct; error?: string } | null;
-  if (!response.ok || !body?.item) throw new Error(body?.error || "Failed to disconnect variant from MISA.");
-  return body.item;
-}
-
-export async function checkProductMisaLinks(id: string) {
-  const response = await backendFetch(`/api/admin/products/${id}/misa-check`, { method: "POST" });
-  const body = await response.json().catch(() => null) as { variants?: Array<{ id: number; misaSyncStatus: ApiProduct["variants"][number]["misaSyncStatus"]; misaLastError: string | null }>; error?: string } | null;
-  if (!response.ok || !body?.variants) throw new Error(body?.error || "Failed to check MISA product links.");
-  return body.variants;
 }
 
 export async function updateProductVariantPrices(
@@ -512,48 +510,80 @@ export async function updateProductVariantPrices(
 }
 
 async function readProductCommandResponse(response: Response, fallback: string) {
-  const body = await response.json().catch(() => null) as { item?: ApiProduct; error?: string } | null;
-  if (!response.ok || !body?.item) throw new ProductCommandError(body?.error || fallback, response.status);
+  const body = (await response.json().catch(() => null)) as {
+    item?: ApiProduct;
+    error?: string;
+  } | null;
+  if (!response.ok || !body?.item)
+    throw new ProductCommandError(body?.error || fallback, response.status);
   return body.item;
 }
 
-async function readManagedVariantMediaResponse(response: Response, fallback: string): Promise<ManagedVariantMedia> {
-  const body = await response.json().catch(() => null) as { variant?: ApiManagedVariantMedia; error?: string } | null;
+async function readManagedVariantMediaResponse(
+  response: Response,
+  fallback: string,
+): Promise<ManagedVariantMedia> {
+  const body = (await response.json().catch(() => null)) as {
+    variant?: ApiManagedVariantMedia;
+    error?: string;
+  } | null;
   if (!response.ok || !body?.variant) throw new Error(body?.error || fallback);
-  const toMedia = (media: ApiManagedVariantMedia["media"][number]): ProductVariantMedia => ({ ...media });
+  const toMedia = (media: ApiManagedVariantMedia["media"][number]): ProductVariantMedia => ({
+    ...media,
+  });
   return {
     id: String(body.variant.id),
     media: body.variant.media.map(toMedia),
-    customizationMedia: body.variant.customizationMedia ? toMedia(body.variant.customizationMedia) : null,
+    customizationMedia: body.variant.customizationMedia
+      ? toMedia(body.variant.customizationMedia)
+      : null,
   };
 }
 
 export async function uploadProductMedia(id: string, files: File[]) {
   const formData = new FormData();
   files.forEach((file) => formData.append("files", file));
-  const response = await backendFetch(`/api/admin/products/${id}/media/upload`, { method: "POST", body: formData });
+  const response = await backendFetch(`/api/admin/products/${id}/media/upload`, {
+    method: "POST",
+    body: formData,
+  });
   return readProductCommandResponse(response, "Failed to upload Product Media.");
 }
 
 export async function removeProductMedia(id: string, assetId: string) {
-  const response = await backendFetch(`/api/admin/products/${id}/media/${assetId}`, { method: "DELETE" });
+  const response = await backendFetch(`/api/admin/products/${id}/media/${assetId}`, {
+    method: "DELETE",
+  });
   return readProductCommandResponse(response, "Failed to delete Product Media.");
 }
 
-export async function setProductListingMedia(id: string, input: { defaultAssetId: string | null; hoverAssetId: string | null }) {
+export async function setProductListingMedia(
+  id: string,
+  input: { defaultAssetId: string | null; hoverAssetId: string | null },
+) {
   // The mounted Hono route type currently omits JSON input for this command.
-  const response = await backendFetch(`/api/admin/products/${id}/listing-media`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) });
+  const response = await backendFetch(`/api/admin/products/${id}/listing-media`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
   return readProductCommandResponse(response, "Failed to update Listing Media.");
 }
 
 export async function uploadManagedVariantMedia(id: string, variantId: number, files: File[]) {
-  const formData = new FormData(); files.forEach((file) => formData.append("files", file));
-  const response = await backendFetch(`/api/admin/products/${id}/variants/${variantId}/media/upload`, { method: "POST", body: formData });
+  const formData = new FormData();
+  files.forEach((file) => formData.append("files", file));
+  const response = await backendFetch(
+    `/api/admin/products/${id}/variants/${variantId}/media/upload`,
+    { method: "POST", body: formData },
+  );
   return readManagedVariantMediaResponse(response, "Failed to upload Variant Media.");
 }
 
 export async function removeManagedVariantMedia(id: string, variantId: number, assetId: string) {
-  const response = await backendClient.api.admin.products[":id"].variants[":variantId"].media[":assetId"].$delete({
+  const response = await backendClient.api.admin.products[":id"].variants[":variantId"].media[
+    ":assetId"
+  ].$delete({
     param: { id, variantId: String(variantId), assetId },
   });
   return readManagedVariantMediaResponse(response, "Failed to remove Variant Media.");
@@ -564,7 +594,7 @@ export async function replaceVariantCustomizationBackground(
   variantId: number,
   file: File,
   previewFile?: File,
-  dimensions?: { width: number; height: number }
+  dimensions?: { width: number; height: number },
 ) {
   const formData = new FormData();
   formData.append("files", file);
@@ -575,15 +605,22 @@ export async function replaceVariantCustomizationBackground(
     formData.append("widthPx", String(dimensions.width));
     formData.append("heightPx", String(dimensions.height));
   }
-  const response = await backendFetch(`/api/admin/products/${id}/variants/${variantId}/customization-media/replace`, { method: "POST", body: formData });
+  const response = await backendFetch(
+    `/api/admin/products/${id}/variants/${variantId}/customization-media/replace`,
+    { method: "POST", body: formData },
+  );
   return readManagedVariantMediaResponse(response, "Failed to replace Customization Background.");
 }
 
-export async function updateProductCustomization(id: string, revision: string, payload: {
-  enabled: boolean;
-  layers?: unknown[];
-  formFields?: unknown[];
-}) {
+export async function updateProductCustomization(
+  id: string,
+  revision: string,
+  payload: {
+    enabled: boolean;
+    layers?: unknown[];
+    formFields?: unknown[];
+  },
+) {
   const response = await backendFetch(`/api/admin/products/${id}/customization`, {
     method: "PUT",
 
@@ -591,26 +628,47 @@ export async function updateProductCustomization(id: string, revision: string, p
     body: JSON.stringify(payload),
   });
   if (!response.ok) {
-    const body = await response.json().catch(() => null) as { error?: string } | null;
-    throw new ProductCommandError(body?.error ?? "Failed to update product customization.", response.status);
+    const body = (await response.json().catch(() => null)) as { error?: string } | null;
+    throw new ProductCommandError(
+      body?.error ?? "Failed to update product customization.",
+      response.status,
+    );
   }
 }
 
 export type CustomizationActivationInput = {
   layers: unknown[];
   formFields: unknown[];
-  backgrounds: Array<{ variantId: string; file: File; previewFile?: File; widthPx: number; heightPx: number }>;
+  backgrounds: Array<{
+    variantId: string;
+    file: File;
+    previewFile?: File;
+    widthPx: number;
+    heightPx: number;
+  }>;
 };
 
 const revisionHeaders = (revision: string) => ({ "If-Match": revision });
 
-export async function activateCustomization(id: string, revision: string, input: CustomizationActivationInput) {
+export async function activateCustomization(
+  id: string,
+  revision: string,
+  input: CustomizationActivationInput,
+) {
   const formData = new FormData();
-  formData.append("payload", JSON.stringify({
-    layers: input.layers,
-    formFields: input.formFields,
-    backgrounds: Object.fromEntries(input.backgrounds.map(({ variantId, widthPx, heightPx }) => [variantId, { widthPx, heightPx }])),
-  }));
+  formData.append(
+    "payload",
+    JSON.stringify({
+      layers: input.layers,
+      formFields: input.formFields,
+      backgrounds: Object.fromEntries(
+        input.backgrounds.map(({ variantId, widthPx, heightPx }) => [
+          variantId,
+          { widthPx, heightPx },
+        ]),
+      ),
+    }),
+  );
   input.backgrounds.forEach(({ variantId, file, previewFile }) => {
     formData.append(variantId, file);
     if (previewFile) {
@@ -626,31 +684,62 @@ export async function activateCustomization(id: string, revision: string, input:
 }
 
 export async function deactivateCustomization(id: string, revision: string) {
-  const response = await backendFetch(`/api/admin/products/${id}/customization/deactivate`, { method: "POST", headers: revisionHeaders(revision) });
+  const response = await backendFetch(`/api/admin/products/${id}/customization/deactivate`, {
+    method: "POST",
+    headers: revisionHeaders(revision),
+  });
   return readProductCommandResponse(response, "Failed to deactivate customization.");
 }
 
-export type ReactivationResult = { item: ApiProduct } | { missingBackgroundVariantIds: number[]; error: string };
+export type ReactivationResult =
+  | { item: ApiProduct }
+  | { missingBackgroundVariantIds: number[]; error: string };
 
-export async function reactivateCustomization(id: string, revision: string): Promise<ReactivationResult> {
-  const response = await backendFetch(`/api/admin/products/${id}/customization/reactivate`, { method: "POST", headers: revisionHeaders(revision) });
-  const body = await response.json().catch(() => null) as
-    | { item?: ApiProduct; missingBackgroundVariantIds?: number[]; error?: string }
-    | null;
+export async function reactivateCustomization(
+  id: string,
+  revision: string,
+): Promise<ReactivationResult> {
+  const response = await backendFetch(`/api/admin/products/${id}/customization/reactivate`, {
+    method: "POST",
+    headers: revisionHeaders(revision),
+  });
+  const body = (await response.json().catch(() => null)) as {
+    item?: ApiProduct;
+    missingBackgroundVariantIds?: number[];
+    error?: string;
+  } | null;
   if (response.ok && body?.item) return { item: body.item };
   if (body?.missingBackgroundVariantIds) {
-    return { missingBackgroundVariantIds: body.missingBackgroundVariantIds, error: body.error ?? "Customization needs repair." };
+    return {
+      missingBackgroundVariantIds: body.missingBackgroundVariantIds,
+      error: body.error ?? "Customization needs repair.",
+    };
   }
-  throw new ProductCommandError(body?.error ?? "Failed to reactivate customization.", response.status);
+  throw new ProductCommandError(
+    body?.error ?? "Failed to reactivate customization.",
+    response.status,
+  );
 }
 
-export async function repairCustomization(id: string, revision: string, input: CustomizationActivationInput) {
+export async function repairCustomization(
+  id: string,
+  revision: string,
+  input: CustomizationActivationInput,
+) {
   const formData = new FormData();
-  formData.append("payload", JSON.stringify({
-    layers: input.layers,
-    formFields: input.formFields,
-    backgrounds: Object.fromEntries(input.backgrounds.map(({ variantId, widthPx, heightPx }) => [variantId, { widthPx, heightPx }])),
-  }));
+  formData.append(
+    "payload",
+    JSON.stringify({
+      layers: input.layers,
+      formFields: input.formFields,
+      backgrounds: Object.fromEntries(
+        input.backgrounds.map(({ variantId, widthPx, heightPx }) => [
+          variantId,
+          { widthPx, heightPx },
+        ]),
+      ),
+    }),
+  );
   input.backgrounds.forEach(({ variantId, file, previewFile }) => {
     formData.append(variantId, file);
     if (previewFile) {
@@ -666,7 +755,10 @@ export async function repairCustomization(id: string, revision: string, input: C
 }
 
 export async function permanentlyDeleteCustomization(id: string, revision: string) {
-  const response = await backendFetch(`/api/admin/products/${id}/customization/permanent`, { method: "DELETE", headers: revisionHeaders(revision) });
+  const response = await backendFetch(`/api/admin/products/${id}/customization/permanent`, {
+    method: "DELETE",
+    headers: revisionHeaders(revision),
+  });
   return readProductCommandResponse(response, "Failed to delete customization permanently.");
 }
 
@@ -675,14 +767,19 @@ export async function atomicCreateVariant(
   revision: string,
   payload: {
     title: LocalizedInput;
-    sku: string | null;
     priceAmount: number | null;
     referencePriceAmount: number | null;
     vatRate?: VatRate | null;
     optionValueIds: number[];
     attributes?: Array<{ name: LocalizedInput; value: LocalizedInput; unit?: string | null }>;
     galleryMedia: Array<{ mediaId: string; file: File }>;
-    customizationMedia?: { mediaId: string; file: File; previewFile?: File; widthPx: number; heightPx: number } | null;
+    customizationMedia?: {
+      mediaId: string;
+      file: File;
+      previewFile?: File;
+      widthPx: number;
+      heightPx: number;
+    } | null;
   },
 ) {
   const formData = new FormData();
@@ -690,25 +787,29 @@ export async function atomicCreateVariant(
     "payload",
     JSON.stringify({
       title: payload.title,
-      sku: payload.sku,
       priceAmount: payload.priceAmount,
       referencePriceAmount: payload.referencePriceAmount,
       vatRate: payload.vatRate ?? null,
       optionValueIds: payload.optionValueIds,
       attributes: payload.attributes ?? [],
       galleryMedia: payload.galleryMedia.map(({ mediaId }) => ({ mediaId })),
-      customizationMedia: payload.customizationMedia ? {
-        mediaId: payload.customizationMedia.mediaId,
-        widthPx: payload.customizationMedia.widthPx,
-        heightPx: payload.customizationMedia.heightPx,
-      } : null,
+      customizationMedia: payload.customizationMedia
+        ? {
+            mediaId: payload.customizationMedia.mediaId,
+            widthPx: payload.customizationMedia.widthPx,
+            heightPx: payload.customizationMedia.heightPx,
+          }
+        : null,
     }),
   );
   payload.galleryMedia.forEach(({ mediaId, file }) => formData.append(mediaId, file));
   if (payload.customizationMedia) {
     formData.append(payload.customizationMedia.mediaId, payload.customizationMedia.file);
     if (payload.customizationMedia.previewFile) {
-      formData.append(`${payload.customizationMedia.mediaId}_preview`, payload.customizationMedia.previewFile);
+      formData.append(
+        `${payload.customizationMedia.mediaId}_preview`,
+        payload.customizationMedia.previewFile,
+      );
     }
   }
   const response = await backendFetch(`/api/admin/products/${id}/variants/atomic-create`, {
@@ -722,7 +823,6 @@ export async function atomicCreateVariant(
 export async function publishProduct(id: string) {
   const response = await backendFetch(`/api/admin/products/${id}/publish`, {
     method: "POST",
-
   });
   if (!response.ok) {
     const err = await response.json().catch(() => null);
@@ -735,7 +835,6 @@ export async function publishProduct(id: string) {
 export async function archiveProduct(id: string) {
   const response = await backendFetch(`/api/admin/products/${id}/archive`, {
     method: "POST",
-
   });
   if (!response.ok) throw new Error("Failed to archive product.");
   const body = await response.json();
@@ -744,7 +843,7 @@ export async function archiveProduct(id: string) {
 
 export async function deleteProduct(id: string) {
   const response = await backendClient.api.admin.products[":id"].$delete({ param: { id } });
-  const body = await response.json().catch(() => null) as { error?: string } | null;
+  const body = (await response.json().catch(() => null)) as { error?: string } | null;
   if (!response.ok) throw new Error(body?.error || "Failed to delete product.");
   return body;
 }
@@ -759,41 +858,57 @@ export type TrashedProduct = {
 
 export async function fetchTrashedProducts(): Promise<TrashedProduct[]> {
   const response = await backendClient.api.admin.products.trash.$get();
-  const body = await response.json().catch(() => null) as {
-    items?: Array<{ id: number; title: LocalizedInput; handle: string; status: ApiProduct["status"]; deletedAt: string | null }>;
+  const body = (await response.json().catch(() => null)) as {
+    items?: Array<{
+      id: number;
+      title: LocalizedInput;
+      handle: string;
+      status: ApiProduct["status"];
+      deletedAt: string | null;
+    }>;
     error?: string;
   } | null;
-  if (!response.ok || !body?.items) throw new Error(body?.error || "Unable to fetch product trash.");
+  if (!response.ok || !body?.items)
+    throw new Error(body?.error || "Unable to fetch product trash.");
 
-  return body.items.flatMap((product) => product.deletedAt ? [{
-    id: String(product.id),
-    title: toLocalized(product.title),
-    handle: product.handle,
-    status: product.status,
-    deletedAt: product.deletedAt,
-  }] : []);
+  return body.items.flatMap((product) =>
+    product.deletedAt
+      ? [
+          {
+            id: String(product.id),
+            title: toLocalized(product.title),
+            handle: product.handle,
+            status: product.status,
+            deletedAt: product.deletedAt,
+          },
+        ]
+      : [],
+  );
 }
 
 export async function restoreProduct(id: string) {
   const response = await backendClient.api.admin.products[":id"].restore.$post({ param: { id } });
-  const body = await response.json().catch(() => null) as { error?: string } | null;
+  const body = (await response.json().catch(() => null)) as { error?: string } | null;
   if (!response.ok) throw new Error(body?.error || "Failed to restore product.");
 }
 
 export async function permanentlyDeleteProduct(id: string) {
-  const response = await backendClient.api.admin.products[":id"].permanent.$delete({ param: { id } });
-  const body = await response.json().catch(() => null) as { error?: string } | null;
+  const response = await backendClient.api.admin.products[":id"].permanent.$delete({
+    param: { id },
+  });
+  const body = (await response.json().catch(() => null)) as { error?: string } | null;
   if (!response.ok) throw new Error(body?.error || "Failed to permanently delete product.");
 }
 
-export function mapApiProductToCatalogProduct(product: Partial<ApiProduct> & Pick<ApiProduct, 'id' | 'title' | 'handle' | 'status' | 'updatedAt'>): CatalogProduct {
+export function mapApiProductToCatalogProduct(
+  product: Partial<ApiProduct> &
+    Pick<ApiProduct, "id" | "title" | "handle" | "status" | "updatedAt">,
+): CatalogProduct {
   const variants = (product.variants || []).map((variant) => ({
     id: String(variant.id),
     title: toLocalized(variant.title).vi,
     titleTranslations: toLocalized(variant.title),
     sku: variant.sku ?? "",
-    misaSyncStatus: variant.misaSyncStatus,
-    misaLastError: variant.misaLastError,
     price: variant.priceAmount ?? 0,
     referencePrice: variant.referencePriceAmount ?? 0,
     vatRate: normalizeVatRate(variant.vatRate),

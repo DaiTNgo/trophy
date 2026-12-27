@@ -52,33 +52,6 @@ describe("mapApiProductToCatalogProduct", () => {
     ).toBe("Published");
   });
 
-  it("preserves each variant's MISA synchronization state", () => {
-    const product = mapApiProductToCatalogProduct({
-      ...apiProduct,
-      variants: [
-        {
-          id: 7,
-          title: "Gold",
-          sku: null,
-          misaProductId: null,
-          misaSyncStatus: "failed",
-          misaLastError: "MISA integration is not configured",
-          priceAmount: 1000,
-          referencePriceAmount: 200000,
-          media: [],
-          customizationMedia: null,
-          optionValueIds: [],
-        },
-      ],
-    });
-
-    expect(product.variants[0]).toMatchObject({
-      misaSyncStatus: "failed",
-      misaLastError: "MISA integration is not configured",
-      referencePrice: 200000,
-    });
-  });
-
   it("sends option values with the nested value object expected by the admin products route", async () => {
     backendFetchMock.mockResolvedValue({
       ok: true,
@@ -134,7 +107,6 @@ describe("mapApiProductToCatalogProduct", () => {
       variants: [
         {
           title: "Default",
-          sku: null,
           priceAmount: null,
           referencePriceAmount: null,
           optionValues: [],
@@ -165,7 +137,6 @@ describe("mapApiProductToCatalogProduct", () => {
       variants: [
         {
           title: "Default",
-          sku: null,
           priceAmount: null,
           referencePriceAmount: null,
           optionValues: [],
@@ -248,7 +219,6 @@ describe("mapApiProductToCatalogProduct", () => {
     const background = new File(["image"], "background.png", { type: "image/png" });
     await atomicCreateVariant("10", "2026-08-09T00:00:00.000Z", {
       title: { vi: "Blue", en: "Blue" },
-      sku: null,
       priceAmount: 1000,
       referencePriceAmount: 200000,
       optionValueIds: [],

@@ -6,15 +6,18 @@ import { createLocalizedText } from "../../components/ui/medusa";
 import {
   atomicCreateVariant,
   deleteProductVariant,
-  disconnectProductVariantFromMisa,
-  syncProductVariantToMisa,
   updateProductVariantDetails,
   updateProductVariantPrices,
   mapApiProductToCatalogProduct,
   ProductCommandError,
 } from "../../lib/products-client";
 import { dimensionsMatch, readMediaAsset, toPreviewImageFile } from "../../lib/media-asset";
-import type { AdminLocale, CatalogProduct, LocalizedTextValue, ProductAttribute } from "../../types";
+import type {
+  AdminLocale,
+  CatalogProduct,
+  LocalizedTextValue,
+  ProductAttribute,
+} from "../../types";
 
 type ProductDetailVariantsProps = {
   product: CatalogProduct;
@@ -25,7 +28,6 @@ type ProductDetailVariantsProps = {
 export type VariantFormState = {
   id: number | null;
   titleTranslations: LocalizedTextValue;
-  sku: string;
   priceAmount: string;
   referencePriceAmount: string;
   vatRate: VatRate | null;
@@ -35,14 +37,19 @@ export type VariantFormState = {
   customizationBackground: File | null;
 };
 
-
-function buildVariantForm(product: CatalogProduct, variant?: CatalogProduct["variants"][number]): VariantFormState {
+function buildVariantForm(
+  product: CatalogProduct,
+  variant?: CatalogProduct["variants"][number],
+): VariantFormState {
   const optionSelections = Object.fromEntries(
     product.optionDefinitions.map((option) => {
       const selectedValue = variant?.options.find(
         (item) => String(item.optionValueId) && item.option === option.title,
       );
-      return [option.id, selectedValue?.optionValueId ? String(selectedValue.optionValueId) : "__none__"];
+      return [
+        option.id,
+        selectedValue?.optionValueId ? String(selectedValue.optionValueId) : "__none__",
+      ];
     }),
   );
 
@@ -57,9 +64,9 @@ function buildVariantForm(product: CatalogProduct, variant?: CatalogProduct["var
   return {
     id: variant ? Number(variant.id) : null,
     titleTranslations: variant?.titleTranslations ?? createLocalizedText(variant?.title ?? ""),
-    sku: variant?.sku ?? "",
     priceAmount: variant && variant.price > 0 ? String(variant.price) : "",
-    referencePriceAmount: variant && variant.referencePrice > 0 ? String(variant.referencePrice) : "",
+    referencePriceAmount:
+      variant && variant.referencePrice > 0 ? String(variant.referencePrice) : "",
     vatRate: variant?.vatRate ?? null,
     optionSelections,
     attributes,
@@ -68,7 +75,11 @@ function buildVariantForm(product: CatalogProduct, variant?: CatalogProduct["var
   };
 }
 
-export function useProductDetailVariants({ product, mutate, updateProduct }: ProductDetailVariantsProps) {
+export function useProductDetailVariants({
+  product,
+  mutate,
+  updateProduct,
+}: ProductDetailVariantsProps) {
   const [priceOpen, setPriceOpen] = useState(false);
   const [variantOpen, setVariantOpen] = useState(false);
 
@@ -77,11 +88,8 @@ export function useProductDetailVariants({ product, mutate, updateProduct }: Pro
   const [variantTitleLocale, setVariantTitleLocale] = useState<AdminLocale>("vi");
   const [variantAttributeLocale, setVariantAttributeLocale] = useState<AdminLocale>("vi");
 
-
   const [isSavingPrices, setIsSavingPrices] = useState(false);
   const [isSavingVariant, setIsSavingVariant] = useState(false);
-  const [syncingMisaVariantId, setSyncingMisaVariantId] = useState<number | null>(null);
-
 
   function openPrices() {
     setPriceRows(
@@ -114,8 +122,6 @@ export function useProductDetailVariants({ product, mutate, updateProduct }: Pro
       ),
     }));
   }
-
-
 
   async function savePrices() {
     setIsSavingPrices(true);
@@ -166,8 +172,10 @@ export function useProductDetailVariants({ product, mutate, updateProduct }: Pro
         .filter((attribute, index) => {
           const productAttribute = product.attributes[index];
           if (!productAttribute) return true;
-          return attribute.value.vi.trim() !== productAttribute.value.vi.trim() ||
-                 attribute.value.en.trim() !== productAttribute.value.en.trim();
+          return (
+            attribute.value.vi.trim() !== productAttribute.value.vi.trim() ||
+            attribute.value.en.trim() !== productAttribute.value.en.trim()
+          );
         })
         .map((attribute) => ({
           name: {
@@ -180,20 +188,21 @@ export function useProductDetailVariants({ product, mutate, updateProduct }: Pro
           },
         }));
 
-      if (
-        normalizedAttributes.some((attribute) => !attribute.name.vi || !attribute.value.vi)
-      ) {
+      if (normalizedAttributes.some((attribute) => !attribute.name.vi || !attribute.value.vi)) {
         throw new Error("Each variant attribute override needs a Vietnamese value.");
       }
 
-      const priceAmount = variantForm.priceAmount.trim() === "" ? null : Number(variantForm.priceAmount);
+      const priceAmount =
+        variantForm.priceAmount.trim() === "" ? null : Number(variantForm.priceAmount);
 
       if (priceAmount !== null && (!Number.isFinite(priceAmount) || priceAmount < 0)) {
         throw new Error("Enter a valid variant price.");
       }
 
       const referencePriceAmount =
-        variantForm.referencePriceAmount.trim() === "" ? null : Number(variantForm.referencePriceAmount);
+        variantForm.referencePriceAmount.trim() === ""
+          ? null
+          : Number(variantForm.referencePriceAmount);
       if (
         referencePriceAmount !== null &&
         (!Number.isInteger(referencePriceAmount) || referencePriceAmount < 0)
@@ -208,16 +217,15 @@ export function useProductDetailVariants({ product, mutate, updateProduct }: Pro
             vi: variantForm.titleTranslations.vi.trim(),
             en: variantForm.titleTranslations.en.trim(),
           },
-          sku: variantForm.sku.trim() || null,
           vatRate: variantForm.vatRate,
           optionValueIds,
           attributes: normalizedAttributes,
         });
-        await updateProductVariantPrices(product.id, [{ id: variantForm.id, priceAmount, referencePriceAmount }]);
+        await updateProductVariantPrices(product.id, [
+          { id: variantForm.id, priceAmount, referencePriceAmount },
+        ]);
       } else {
-        const galleryMedia = await Promise.all(
-          variantForm.galleryMedia.map(toPreviewImageFile),
-        );
+        const galleryMedia = await Promise.all(variantForm.galleryMedia.map(toPreviewImageFile));
         const originalCustomizationBg = variantForm.customizationBackground;
 
         if (product.customization?.enabled && !originalCustomizationBg) {
@@ -232,7 +240,9 @@ export function useProductDetailVariants({ product, mutate, updateProduct }: Pro
             heightPx: product.customization.canvasHeightPx,
           };
           if (!dimensionsMatch(customizationAsset.dimensions, expected)) {
-            throw new Error(`Customization Background must be ${expected.widthPx} x ${expected.heightPx} px.`);
+            throw new Error(
+              `Customization Background must be ${expected.widthPx} x ${expected.heightPx} px.`,
+            );
           }
         }
         const next = await atomicCreateVariant(product.id, product.updatedAt, {
@@ -240,7 +250,6 @@ export function useProductDetailVariants({ product, mutate, updateProduct }: Pro
             vi: variantForm.titleTranslations.vi.trim(),
             en: variantForm.titleTranslations.en.trim(),
           },
-          sku: variantForm.sku.trim() || null,
           priceAmount,
           referencePriceAmount,
           vatRate: variantForm.vatRate,
@@ -295,46 +304,26 @@ export function useProductDetailVariants({ product, mutate, updateProduct }: Pro
     }
   }
 
-  async function handleSyncVariantToMisa(variantId: number) {
-    setSyncingMisaVariantId(variantId);
-    try {
-      const result = await syncProductVariantToMisa(product.id, variantId);
-      await mutate();
-      if (result.sync.status === "synced") {
-        toast.success("Variant synchronized with MISA");
-      } else {
-        toast.error("Variant could not be synchronized with MISA", {
-          description: result.sync.error || "Review the MISA status and try again.",
-        });
-      }
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Failed to synchronize the variant with MISA.";
-      toast.error("Variant could not be synchronized with MISA", { description: message });
-    } finally {
-      setSyncingMisaVariantId(null);
-    }
-  }
-
-  async function handleDisconnectVariantFromMisa(variantId: number) {
-    setSyncingMisaVariantId(variantId);
-    try {
-      await disconnectProductVariantFromMisa(product.id, variantId);
-      await mutate();
-      toast.success("Variant disconnected from MISA");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Failed to disconnect variant from MISA.");
-    } finally {
-      setSyncingMisaVariantId(null);
-    }
-  }
-
   return {
-    priceOpen, setPriceOpen, variantOpen, setVariantOpen,
-    priceRows, setPriceRows, variantForm, setVariantForm,
-    variantTitleLocale, setVariantTitleLocale, variantAttributeLocale, setVariantAttributeLocale,
-    isSavingPrices, isSavingVariant, syncingMisaVariantId,
+    priceOpen,
+    setPriceOpen,
+    variantOpen,
+    setVariantOpen,
+    priceRows,
+    setPriceRows,
+    variantForm,
+    setVariantForm,
+    variantTitleLocale,
+    setVariantTitleLocale,
+    variantAttributeLocale,
+    setVariantAttributeLocale,
+    isSavingPrices,
+    isSavingVariant,
     openPrices,
-    openVariantEditor, updateVariantAttribute, savePrices, saveVariant,
-    handleDeleteVariant, handleSyncVariantToMisa, handleDisconnectVariantFromMisa,
+    openVariantEditor,
+    updateVariantAttribute,
+    savePrices,
+    saveVariant,
+    handleDeleteVariant,
   };
 }

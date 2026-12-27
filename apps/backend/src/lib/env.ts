@@ -13,6 +13,10 @@ export type AppBindings = {
   MISA_CLIENT_SECRET?: string;
   MISA_API_BASE_URL?: string;
   MISA_API_KEY?: string;
+  /** Appended to MISA order numbers outside production (`DPT24_Local`): every database counts from 1. */
+  MISA_ORDER_SUFFIX?: string;
+  /** Whole percent of the VAT-included unit price used for the MISA product code (default 70). */
+  MISA_PRODUCT_COST_PERCENT?: string;
   JETPAY_AUTH_URL?: string;
   JETPAY_BANKHUB_URL?: string;
   JETPAY_CLIENT_ID?: string;
@@ -42,6 +46,9 @@ export function getAppBindings(base: Partial<AppBindings> = {}): AppBindings {
     MISA_CLIENT_SECRET: base.MISA_CLIENT_SECRET || process.env.MISA_CLIENT_SECRET,
     MISA_API_BASE_URL: base.MISA_API_BASE_URL || process.env.MISA_API_BASE_URL,
     MISA_API_KEY: base.MISA_API_KEY || process.env.MISA_API_KEY,
+    MISA_ORDER_SUFFIX: base.MISA_ORDER_SUFFIX || process.env.MISA_ORDER_SUFFIX,
+    MISA_PRODUCT_COST_PERCENT:
+      base.MISA_PRODUCT_COST_PERCENT || process.env.MISA_PRODUCT_COST_PERCENT,
     JETPAY_AUTH_URL: base.JETPAY_AUTH_URL || process.env.JETPAY_AUTH_URL,
     JETPAY_BANKHUB_URL: base.JETPAY_BANKHUB_URL || process.env.JETPAY_BANKHUB_URL,
     JETPAY_CLIENT_ID: base.JETPAY_CLIENT_ID || process.env.JETPAY_CLIENT_ID,

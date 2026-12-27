@@ -2,7 +2,7 @@
 
 ### Requirement: Checkout synchronizes the local order to MISA
 
-After a Trophy order is created successfully, the backend SHALL create or update the corresponding phone-keyed MISA Customer and Contact, then create a MISA sale order using the string form of each order item's Trophy variant ID as `product_code`.
+After a Trophy order is created successfully, the backend SHALL create or update the corresponding phone-keyed MISA Customer and Contact, then create a MISA sale order using the price-based `product_code` of each order item.
 
 #### Scenario: Customer and recipient are linked on the SaleOrder
 
@@ -147,3 +147,17 @@ Trophy SHALL permit only a super-admin to manually disconnect, connect, or refre
 - **WHEN** a super-admin disconnects a MISA link
 - **THEN** Trophy clears only its local SaleOrder link and marks the order `disconnected`
 - **AND THEN** Trophy does not delete the MISA SaleOrder or Contact
+
+### Requirement: Order lines use a price-based MISA product code
+
+Each SaleOrder line SHALL use `KYNC<n>_PT` where n is `MISA_PRODUCT_COST_PERCENT`% (default 70) of the unit price including VAT, in thousand đồng, rounded half up to a step of 10. This replaces the variant ID as `product_code`.
+
+#### Scenario: Rounding
+
+- **WHEN** 70% of the unit price including VAT is 365.000 ₫, or 364.000 ₫
+- **THEN** the line uses `KYNC370_PT`, or `KYNC360_PT`
+
+#### Scenario: MISA has no such code
+
+- **WHEN** the derived code does not exist in MISA
+- **THEN** nothing is written to MISA, the local order is kept, and its MISA error names the missing code

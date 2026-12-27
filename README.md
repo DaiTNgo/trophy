@@ -102,7 +102,7 @@ docker compose --env-file .env.production up -d --build backend storefront admin
 3. **Khởi tạo schema database PostgreSQL (chỉ cần chạy lần đầu):**
 
    ```bash
-   docker compose exec backend pnpm db:push
+   docker compose run --rm backend node dist/backend/migrate.js
    ```
 
 4. **Kiểm tra trạng thái & logs:**
@@ -134,7 +134,7 @@ docker compose up -d db
 
 ```bash
 ./init.sh                        # Cài đặt và verify toàn bộ monorepo
-pnpm --filter backend db:push    # Đẩy schema vào Postgres local
+pnpm --filter backend db:migrate # Chạy các migration còn thiếu vào Postgres local
 ```
 
 ### 3. Chạy các app bằng `pnpm dev`
@@ -161,10 +161,17 @@ Dự án sử dụng **Drizzle ORM** với PostgreSQL. Schema được định n
 Các lệnh quản lý:
 
 ```bash
-# Đẩy trực tiếp schema thay đổi vào DB (Development / Setup mới)
-pnpm --filter backend db:push
+# 1. Sau khi sửa schema.ts: tạo file SQL trong apps/backend/drizzle/ (đọc lại trước khi chạy)
+pnpm --filter backend db:generate --name ten_thay_doi
 
-# (Dev mode: repo không lưu migration; `dist/backend/migrate.js` tự bỏ qua khi không có thư mục drizzle/)
+# 2. Chạy các migration còn thiếu vào DB local
+pnpm --filter backend db:migrate
+
+# Production: workflow deploy tự chạy `dist/backend/migrate.js`. Commit cả file .sql lẫn drizzle/meta/.
+
+# Đồng bộ khách hàng + người liên hệ từ MISA ngay (bình thường backend tự chạy mỗi ngày)
+pnpm --filter backend misa:customers sync                          # local
+docker compose exec backend node dist/backend/misa-customers.js sync   # trên server
 
 # Mở giao diện trực quan Drizzle Studio để xem & sửa data
 pnpm --filter backend studio
@@ -235,4 +242,4 @@ docker run --rm \
 -e CI=true \
 -e DATABASE_URL="postgres://trophy:trophy_secret@db:5432/trophy" \
 node:26-alpine \
-sh -c "npm install -g pnpm && pnpm install && pnpm --filter backend db:push"
+sh -c "npm install -g pnpm && pnpm install && pnpm --filter backend db:migrate"

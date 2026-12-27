@@ -17,11 +17,12 @@ pnpm --filter backend build
 pnpm --filter backend check
 ```
 
-Apply schema changes to the database (requires `DATABASE_URL`). The repo is in dev mode and keeps no
-migration history, so use `db:push`:
+Apply schema changes to the database (requires `DATABASE_URL`). After editing
+`src/db/schema.ts`, generate a migration, read its SQL, then apply it:
 
 ```txt
-pnpm --filter backend db:push
+pnpm --filter backend db:generate --name <change>
+pnpm --filter backend db:migrate
 ```
 
 ## First admin
@@ -52,7 +53,7 @@ that match no order. Browser logs are excluded (public endpoint). A repeated pro
 
 Set `MISA_CLIENT_ID`, `MISA_CLIENT_SECRET` and `MISA_API_BASE_URL` in the root `.env` (see `.env.example`). Do not commit real MISA secrets.
 
-MISA publish and checkout flows call the backend MISA client directly. The admin proxy at `/api/admin/misa/products` is intended for authenticated debugging and lookup; it never returns the MISA bearer token.
+MISA owns products: Trophy never creates, updates or deletes them. Checkout calls the backend MISA client directly to create orders. The admin proxy at `GET /api/admin/misa/products` is a read-only lookup; it never returns the MISA bearer token.
 
 Before applying the migration, the schema requires `product_variants.misa_product_id`, `misa_sync_status`, `misa_last_error`, and `misa_synced_at` for per-variant MISA synchronization, plus the order MISA sync fields defined in `src/db/schema.ts`. Migration generation and application are intentionally operator-owned for this change.
 
@@ -69,13 +70,6 @@ Content-Type: application/json
 GET {{backend_url}}/api/admin/misa/products?q=SKU-1
 Authorization: Bearer {{admin_session_token}}
 ```
-
-```http
-POST {{backend_url}}/api/admin/products/{{product_id}}/publish
-Authorization: Bearer {{admin_session_token}}
-```
-
-The publish request is the business flow: Admin calls Trophy and the backend calls MISA directly. The MISA proxy is only for explicit admin lookup/debug operations.
 
 ## Customization asset storage
 

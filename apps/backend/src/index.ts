@@ -4,7 +4,7 @@ import { flushAlerts } from "./lib/telegram-alert";
 import { app } from "./app";
 import { PUBLIC_ASSET_CORS_POLICY, createCorsMiddleware } from "./lib/cors";
 import { processStorageCleanupJobs } from "./lib/storage-cleanup-outbox";
-import { processMisaDeletionJobs } from "./lib/misa-deletion-outbox";
+import { processMisaCustomerSync } from "./lib/misa-customer-sync";
 import { processMisaOrderRetries } from "./lib/misa-order-retry";
 import { processMisaPaymentSyncs } from "./lib/misa-payment-sync";
 import { processExpiredShopperDraftAssets } from "./lib/shopper-draft-cleanup";
@@ -25,9 +25,9 @@ const runScheduledTasks = async () => {
   const env = getAppBindings();
   const tasks = {
     storageCleanup: processStorageCleanupJobs,
-    misaDeletion: processMisaDeletionJobs,
     misaOrderRetry: processMisaOrderRetries,
     misaPaymentSync: processMisaPaymentSyncs,
+    misaCustomerSync: processMisaCustomerSync,
     shopperDraftCleanup: processExpiredShopperDraftAssets,
     articlePublishing: processScheduledArticlePublishing,
   };

@@ -14,6 +14,9 @@
 - [x] 2.5 Add route/service contract tests for the fixed product form, MISA update, successful publish synchronization, and MISA failure with preserved publish.
 - [x] 2.6 Run published product-name synchronization in the Worker background so the local Product Detail Save action never waits for MISA.
 
+- [x] 2.7 (2026-12-27) Supersedes 2.1, 2.2, 2.4, 2.6 and 3.6: MISA now owns products. Remove product create/update/delete pushes, the deletion job and manual sync; remove SKU from the admin variant forms.
+- [x] 2.8 (2026-12-27) Derive each order line's `product_code` from its price (`KYNC<n>_PT`), fail the order sync when MISA lacks the code, and remove the per-variant MISA link UI and routes.
+
 ## 3. Admin MISA proxy and UI
 
 - [x] 3.1 Add protected admin proxy routes for MISA product GET, POST, PUT, and DELETE operations with server-side token acquisition.

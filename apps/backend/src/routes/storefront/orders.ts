@@ -585,7 +585,6 @@ async function validateAndBuildItemSnapshot(
     title: variant.title,
     sku: variant.sku,
     priceAmount: variant.priceAmount,
-    misaProductCode: variant.misaProductCode ?? String(variant.id),
   };
 
   return {

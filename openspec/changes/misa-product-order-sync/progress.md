@@ -1,5 +1,22 @@
 # Progress
 
+## 2026-12-27 Order product code comes from the price
+
+- User rule: 70% of the unit price including VAT, in thousand đồng, rounded half up to a step of 10, always the `KYNC…_PT` family. `lib/misa-product-code.ts`.
+- User rule: when MISA lacks the code the order stays in Trophy and its sync fails naming the code, before any Customer or Contact is written. The usual backoff retry and the admin Retry button pick it up after the code is created.
+- MISA has every KYNC code from 100 to 2000 (191 codes, probed one by one). Only unit prices incl. VAT below about 135.700 ₫ or from about 2.864.300 ₫ have no code. MISA list price is code x 1.25, so 70% does not reproduce it (80% would). `GET /Products` pages start at 0; starting at 1 skips 100 products.
+- Verified: backend tests 650/650, admin tests 79/79, both builds; 8 sample prices matched real MISA codes (read-only). No real order was sent to MISA. Type errors in `brand-assets.ts` and `misa-rate-limit.ts` (they broke the admin Docker build) are fixed: backend, admin and storefront type checks and both Docker builds pass. `./init.sh` itself was not run.
+- The line `description` now carries `Product title - Variant title`, since the code no longer identifies the product.
+- Columns `product_variants.misa_*` are unused but kept so `db:push` does not prompt to drop them.
+
+## 2026-12-27 MISA owns products
+
+- Products are created in MISA first. Trophy no longer creates, updates or deletes MISA products (create, publish, rename, delete, 15-minute deletion job, manual sync, proxy POST/PUT/DELETE all removed). The per-variant link check and Disconnect were removed later the same day.
+- SKU removed from the create-product table, the variant editor and the variants list. The column and stored values stay; PATCH without `sku` keeps the value.
+- The `misa_deletion_jobs` table is no longer read or written. Its schema definition is kept so `db:push` does not prompt to drop it.
+- Verified: backend tests 642/642, admin tests 80/80, both builds. On an isolated copy with a request-recording fake MISA: create+publish, rename, variant edit and variant delete sent no MISA product write. `backend check` still fails only on the existing `brand-assets.ts` errors, so `./init.sh` was not run.
+- Older notes below about product pushes no longer apply. `proposal.md` and `design.md` still describe the old flow.
+
 ## 2026-08-18 Customer lookup before creation
 
 - MISA Customer synchronization now calls `GET /Customers/code?code=<account_number>` before any normal `POST /Customers`. An exact deterministic Customer code is reused; a missing code is created. The bounded `-1` through `-99` retry also performs a lookup for each suffix before its POST. The post-SaleOrder deleted-Customer recovery uses the same lookup-before-create path. Regression coverage verifies ordinary creation, reuse, suffix lookup order, Contact/SaleOrder synchronization, and recovery. Verification: `pnpm --filter backend test` (39 files, 244 tests), backend check/build, full `./init.sh`, and `git diff --check` pass.
@@ -77,3 +94,6 @@
 
 - The worktree now contains `apps/backend/drizzle/0023_low_randall_flagg.sql` for the order and per-variant MISA columns. It has not been applied to D1.
 - Operator must apply `product_variants.misa_product_id`, `misa_sync_status`, `misa_last_error`, and `misa_synced_at` before deploying.
+
+- 2026-12-27: the 70% is now `MISA_PRODUCT_COST_PERCENT` (whole percent 1-100, default 70; GitHub Actions variable in production). An invalid value fails the order sync with a clear error instead of sending a wrong code.
+- 2026-12-27: local orders are `DPT<n>_Local` in MISA (`MISA_ORDER_SUFFIX`, set in `.env.development`, empty in production), because each database counts orders from 1 and all share one MISA. Still open: an existing MISA order with the same number is linked without comparing phone or total.

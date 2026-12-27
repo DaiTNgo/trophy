@@ -176,6 +176,7 @@ jobs:
             MISA_CLIENT_SECRET=${{ secrets.MISA_CLIENT_SECRET }}
             MISA_API_BASE_URL=${{ secrets.MISA_API_BASE_URL }}
             MISA_API_KEY=${{ secrets.MISA_API_KEY }}
+            MISA_PRODUCT_COST_PERCENT=${{ vars.MISA_PRODUCT_COST_PERCENT }}
             TELEGRAM_BOT_TOKEN=${{ secrets.TELEGRAM_BOT_TOKEN }}
             TELEGRAM_ALERT_CHAT_ID=${{ secrets.TELEGRAM_ALERT_CHAT_ID }}
             EOT

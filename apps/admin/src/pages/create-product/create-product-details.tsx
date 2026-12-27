@@ -1,17 +1,6 @@
 import { memo, useState } from "react";
-import {
-  Button,
-  Checkbox,
-  Heading,
-  Input,
-  Label,
-  Switch,
-  Text,
-} from "@medusajs/ui";
-import {
-  LocalizedTextField,
-  createLocalizedText,
-} from "../../components/ui/medusa";
+import { Button, Checkbox, Heading, Input, Label, Switch, Text } from "@medusajs/ui";
+import { LocalizedTextField, createLocalizedText } from "../../components/ui/medusa";
 import { RichTextEditor } from "../../components/rich-text/rich-text-editor";
 import { buildVariantSignature } from "./use-create-product";
 import { hasEmbeddedCustomizationDraft } from "../create-product-helpers";
@@ -30,7 +19,6 @@ type CreateProductDetailsProps = {
 };
 
 import { RICH_TEXT_SECTIONS } from "../../lib/product-utils";
-
 
 const ProductGeneralEditor = memo(function ProductGeneralEditor({
   values,
@@ -74,10 +62,7 @@ const ProductGeneralEditor = memo(function ProductGeneralEditor({
           />
         </div>
         <div className="space-y-2">
-          <Label
-            htmlFor="product-subtitle"
-            className="flex items-center gap-x-1"
-          >
+          <Label htmlFor="product-subtitle" className="flex items-center gap-x-1">
             Subtitle
             <Text as="span" size="small" className="text-ui-fg-muted">
               (Optional)
@@ -119,10 +104,7 @@ const ProductGeneralEditor = memo(function ProductGeneralEditor({
       </div>
 
       <div className="space-y-2">
-        <Label
-          htmlFor="product-description"
-          className="flex items-center gap-x-1"
-        >
+        <Label htmlFor="product-description" className="flex items-center gap-x-1">
           Description
           <Text as="span" size="small" className="text-ui-fg-muted">
             (Optional)
@@ -147,9 +129,7 @@ const ProductGeneralEditor = memo(function ProductGeneralEditor({
 });
 
 export function CreateProductDetails({ state }: CreateProductDetailsProps) {
-  const [optionTitleLocales, setOptionTitleLocales] = useState<
-    Record<string, AdminLocale>
-  >({});
+  const [optionTitleLocales, setOptionTitleLocales] = useState<Record<string, AdminLocale>>({});
   const [attributeLocale, setAttributeLocale] = useState<AdminLocale>("vi");
   const {
     values,
@@ -175,9 +155,7 @@ export function CreateProductDetails({ state }: CreateProductDetailsProps) {
     setOptionTitleLocales((current) => ({ ...current, [optionId]: locale }));
   }
 
-  function getOptionValueTranslations(
-    value: ProductOptionValueDefinition,
-  ): LocalizedTextValue {
+  function getOptionValueTranslations(value: ProductOptionValueDefinition): LocalizedTextValue {
     return value.valueTranslations ?? createLocalizedText(value.value);
   }
 
@@ -190,26 +168,22 @@ export function CreateProductDetails({ state }: CreateProductDetailsProps) {
           <div className="space-y-1">
             <Heading level="h3">Customization</Heading>
             <Text size="small" className="text-ui-fg-subtle">
-              Enable this when shoppers should personalize the product after
-              choosing a variant.
+              Enable this when shoppers should personalize the product after choosing a variant.
             </Text>
           </div>
           <Switch
             checked={values.customizationEnabled}
-            onCheckedChange={(checked) =>
-              setValue("customizationEnabled", checked)
-            }
+            onCheckedChange={(checked) => setValue("customizationEnabled", checked)}
           />
         </div>
         <Text size="small" className="mt-3 text-ui-fg-subtle">
-          When enabled, a <span className="text-ui-fg-base">Customization</span>{" "}
-          tab appears after <span className="text-ui-fg-base">Variants</span>.
+          When enabled, a <span className="text-ui-fg-base">Customization</span> tab appears after{" "}
+          <span className="text-ui-fg-base">Variants</span>.
         </Text>
-        {!values.customizationEnabled &&
-        hasEmbeddedCustomizationDraft(embeddedCustomization) ? (
+        {!values.customizationEnabled && hasEmbeddedCustomizationDraft(embeddedCustomization) ? (
           <Text size="small" className="mt-2 text-ui-fg-subtle">
-            Your in-progress customization draft is still kept for this create
-            session and will be reused if you turn customization back on.
+            Your in-progress customization draft is still kept for this create session and will be
+            reused if you turn customization back on.
           </Text>
         ) : null}
       </div>
@@ -245,9 +219,13 @@ export function CreateProductDetails({ state }: CreateProductDetailsProps) {
           {RICH_TEXT_SECTIONS.map((section) => (
             <div key={section.key} className="space-y-2">
               <div>
-                <Label size="small" weight="plus">{section.label}</Label>
+                <Label size="small" weight="plus">
+                  {section.label}
+                </Label>
                 {section.description ? (
-                  <Text size="xsmall" className="mt-0.5 text-ui-fg-muted">{section.description}</Text>
+                  <Text size="xsmall" className="mt-0.5 text-ui-fg-muted">
+                    {section.description}
+                  </Text>
                 ) : null}
               </div>
               <RichTextEditor
@@ -300,11 +278,7 @@ export function CreateProductDetails({ state }: CreateProductDetailsProps) {
                 Define the options for the product, e.g. color, size, etc.
               </Text>
             </div>
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={addOptionDefinition}
-            >
+            <Button type="button" variant="secondary" onClick={addOptionDefinition}>
               Add
             </Button>
           </div>
@@ -324,13 +298,13 @@ export function CreateProductDetails({ state }: CreateProductDetailsProps) {
                 id: option.id,
                 titleTranslations: option.titleTranslations ?? createLocalizedText(option.title),
                 displayType: option.displayType ?? "text",
-                values: option.values.map(v => ({
+                values: option.values.map((v) => ({
                   id: v.id,
                   valueTranslations: getOptionValueTranslations(v),
                   colorHex: v.colorHex,
                   swatchAssetId: v.swatchAssetId,
                   swatchAssetUrl: v.swatchAssetUrl,
-                }))
+                })),
               };
 
               return (
@@ -363,12 +337,10 @@ export function CreateProductDetails({ state }: CreateProductDetailsProps) {
                   effectiveVariantRows.length > 0 &&
                   effectiveVariantRows.every((v) => v.shouldCreate)
                 }
-                onCheckedChange={(checked) =>
-                  toggleAllVariants(checked === true)
-                }
+                onCheckedChange={(checked) => toggleAllVariants(checked === true)}
               />
               <Text size="small" weight="plus">
-                Title / SKU
+                Title
               </Text>
             </div>
 
@@ -399,9 +371,7 @@ export function CreateProductDetails({ state }: CreateProductDetailsProps) {
                       <Text size="small" className="text-ui-fg-subtle">
                         {variant.options.length > 0
                           ? variant.options
-                              .map(
-                                (option) => `${option.option}: ${option.value}`,
-                              )
+                              .map((option) => `${option.option}: ${option.value}`)
                               .join(" • ")
                           : "Default variant"}
                       </Text>
@@ -413,15 +383,11 @@ export function CreateProductDetails({ state }: CreateProductDetailsProps) {
           </div>
 
           <div className="bg-ui-bg-component txt-small text-ui-fg-subtle grid grid-cols-[4px_1fr] items-start gap-3 rounded-lg border p-3">
-            <div
-              role="presentation"
-              className="bg-ui-tag-neutral-icon h-full w-1 rounded-full"
-            />
+            <div role="presentation" className="bg-ui-tag-neutral-icon h-full w-1 rounded-full" />
             <div className="text-pretty">
-              <strong className="txt-small-plus text-ui-fg-base">Tip:</strong>{" "}
-              Variants left unchecked won't be created. You can always create
-              and edit variants afterwards but this list fits the variations in
-              your product options.
+              <strong className="txt-small-plus text-ui-fg-base">Tip:</strong> Variants left
+              unchecked won't be created. You can always create and edit variants afterwards but
+              this list fits the variations in your product options.
             </div>
           </div>
         </div>

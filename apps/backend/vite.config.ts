@@ -9,7 +9,8 @@ export default defineConfig({
     rollupOptions: {
       input: {
         index: "src/index.ts",
-        migrate: "src/db/migrate.ts"
+        migrate: "src/db/migrate.ts",
+        "misa-customers": "scripts/misa-customers.ts",
       },
       output: {
         entryFileNames: "[name].js",

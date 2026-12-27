@@ -6,12 +6,12 @@ pnpm workspace monorepo with three apps, one shared package, and Docker containe
 
 Use `pnpm --filter <name>` — the filter name is the `package.json` `name`, not the directory.
 
-| Directory | Filter name | Type | Dev port | Production / Docker |
-|---|---|---|---|---|
-| `apps/backend` | `backend` | Hono + Node.js server (`@hono/node-server`) | 8787 | Container (`backend:8787`) |
-| `apps/admin` | `admin` | React SPA (React Router + `@medusajs/ui`) | 5174 | Nginx container (`admin:80`) |
-| `apps/storefront` | `router-cf` | React Router framework SSR + Node.js (`@react-router/serve`) | 5173 | Container (`storefront:3000`) |
-| `packages/customization` | `customization` | Shared types/validation (`@trophy/customization`) | — | Shared workspace package |
+| Directory                | Filter name     | Type                                                         | Dev port | Production / Docker           |
+| ------------------------ | --------------- | ------------------------------------------------------------ | -------- | ----------------------------- |
+| `apps/backend`           | `backend`       | Hono + Node.js server (`@hono/node-server`)                  | 8787     | Container (`backend:8787`)    |
+| `apps/admin`             | `admin`         | React SPA (React Router + `@medusajs/ui`)                    | 5174     | Nginx container (`admin:80`)  |
+| `apps/storefront`        | `router-cf`     | React Router framework SSR + Node.js (`@react-router/serve`) | 5173     | Container (`storefront:3000`) |
+| `packages/customization` | `customization` | Shared types/validation (`@trophy/customization`)            | —        | Shared workspace package      |
 
 ## Architecture & Docker
 
@@ -32,12 +32,14 @@ The repository has migrated from Cloudflare serverless (Workers, D1 SQLite, R2) 
 
 **1. Hybrid Dev (Recommended for coding):**
 Run PostgreSQL in Docker while running apps on host for fast HMR:
+
 ```bash
 docker compose up -d db
 pnpm dev
 ```
 
 **2. Full Stack in Docker (Production mirror):**
+
 ```bash
 cp .env.example .env
 docker compose up -d --build
@@ -79,7 +81,7 @@ Database client and compatibility layer live in `apps/backend/src/db/client.ts`.
 This repository is currently in **dev mode** for agent work:
 
 - Do not preserve deprecated code paths just for compatibility.
-- Do not add or maintain migrations unless the user explicitly asks for them.
+- Every change to `apps/backend/src/db/schema.ts` ships with a generated Drizzle migration (see Caveats). Never use `drizzle-kit push`.
 - If a model or flow is replaced in the current scope, delete the old unused code instead of keeping both.
 - Prefer the clean current contract over transition layers.
 
@@ -146,7 +148,7 @@ Backend API work has additional done criteria:
 - [ ] Backend verification includes `pnpm --filter backend test`, `pnpm --filter backend check`, and `pnpm --filter backend build`; `./init.sh` must pass before claiming the feature done.
 - [ ] If a backend change intentionally does not add or update tests, the reason and residual risk must be recorded in `progress.md` and the active feature evidence.
 
-Do not treat migration authoring, deprecated-path compatibility, or dual-model support as part of done unless the user explicitly requests them.
+Do not treat deprecated-path compatibility, or dual-model support as part of done unless the user explicitly requests them.
 
 ## Required Artifacts
 
@@ -172,7 +174,7 @@ Do not treat migration authoring, deprecated-path compatibility, or dual-model s
 
 ## Caveats
 
-- Schema changes are applied with `pnpm --filter backend db:push`; the repo keeps no migration history, and `dist/backend/migrate.js` (run by the deploy workflow) skips itself when `drizzle/` has no journal.
+- Schema changes: edit `schema.ts`, run `pnpm --filter backend db:generate --name <change>`, read the SQL in `apps/backend/drizzle/`, apply it locally with `pnpm --filter backend db:migrate`, and commit the SQL with `drizzle/meta/`. The deploy workflow applies it with `dist/backend/migrate.js`. Never edit a migration that has already been applied.
 - CI/CD is `.github/workflows/deploy.yml` (build images, push to GHCR, deploy to the VPS over SSH).
 - Placeholder-only admin routes (Customers, Promotions, Price Lists, Collections, Categories) exist as routes but are not shown in the sidebar. Only real features (Orders, Products, Customization, Team, Settings) are exposed.
 - Admin product catalog and order data are currently mock-first (browser-local state), not backend-backed.

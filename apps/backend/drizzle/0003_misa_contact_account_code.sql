@@ -1,0 +1,1 @@
+ALTER TABLE "misa_contacts" ADD COLUMN "account_code" text DEFAULT '' NOT NULL;

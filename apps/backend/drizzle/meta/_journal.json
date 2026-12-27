@@ -15,6 +15,20 @@
       "when": 1795967651200,
       "tag": "0001_robust_blockbuster",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798382480814,
+      "tag": "0002_misa_customers",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798383142434,
+      "tag": "0003_misa_contact_account_code",
+      "breakpoints": true
     }
   ]
 }

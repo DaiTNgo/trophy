@@ -15,17 +15,17 @@ import {
   updateSectionEditorValue,
   type EmbeddedCustomizationDraft,
 } from "../create-product-helpers";
-import type { RichTextEditorValue, RichTextValueByLocale } from "../../components/rich-text/rich-text-editor";
+import type {
+  RichTextEditorValue,
+  RichTextValueByLocale,
+} from "../../components/rich-text/rich-text-editor";
 import type { RichTextSectionKey } from "../../lib/product-utils";
 import {
   fetchProductMetadata,
   type ProductMetadataSnapshot,
 } from "../../lib/product-metadata-client";
 import { dimensionsMatch, readMediaAsset } from "../../lib/media-asset";
-import {
-  createFullProduct,
-  mapApiProductToCatalogProduct,
-} from "../../lib/products-client";
+import { createFullProduct, mapApiProductToCatalogProduct } from "../../lib/products-client";
 import {
   createEmptyOptionDefinition,
   createOptionValueDefinition,
@@ -50,11 +50,7 @@ import type {
   LocalizedTextValue,
 } from "../../types";
 
-export type CreateProductStep =
-  | "details"
-  | "organize"
-  | "variants"
-  | "customization";
+export type CreateProductStep = "details" | "organize" | "variants" | "customization";
 
 const defaultCreateProductValues: CreateProductFormValues = {
   title: { vi: "", en: "" },
@@ -76,29 +72,23 @@ const defaultCreateProductValues: CreateProductFormValues = {
   optionValuesTwo: "",
 };
 
-export function buildVariantSignature(
-  options: { option: string; value: string }[],
-) {
+export function buildVariantSignature(options: { option: string; value: string }[]) {
   if (options.length === 0) {
     return "__default__";
   }
   return options.map((option) => `${option.option}:${option.value}`).join("|");
 }
 
-const validationErrorGuidance: Partial<
-  Record<keyof CreateProductErrors, string>
-> = {
+const validationErrorGuidance: Partial<Record<keyof CreateProductErrors, string>> = {
   title: "Enter a Vietnamese product title in Details.",
-  handle:
-    "Use a different handle in Details, or leave it blank to generate one from the title.",
+  handle: "Use a different handle in Details, or leave it blank to generate one from the title.",
   attributes:
     "In Details, complete both the Vietnamese name and value for every attribute row, or remove empty rows.",
   optionDefinitions:
     "In Details, ensure each option has a Vietnamese title and every value has a unique Vietnamese name.",
   variants:
     "Open Variants, select at least one variant to create, and fix the variant values shown in the table.",
-  publish:
-    "Open Variants and make sure every created variant has valid options before publishing.",
+  publish: "Open Variants and make sure every created variant has valid options before publishing.",
   form: "Review the current step for missing required information.",
 };
 
@@ -114,9 +104,7 @@ function getValidationToastDescription(errors: CreateProductErrors) {
   };
 
   return Object.entries(errors)
-    .filter((entry): entry is [keyof CreateProductErrors, string] =>
-      Boolean(entry[1]),
-    )
+    .filter((entry): entry is [keyof CreateProductErrors, string] => Boolean(entry[1]))
     .map(
       ([key, message]) =>
         `${sections[key] ?? "Product"}: ${message} ${validationErrorGuidance[key] ?? "Review this section and try again."}`,
@@ -140,37 +128,26 @@ export function useCreateProduct() {
     categories: [],
   });
   const [isLoadingMetadata, setIsLoadingMetadata] = useState(true);
-  const [values, setValues] = useState<CreateProductFormValues>(
-    defaultCreateProductValues,
-  );
+  const [values, setValues] = useState<CreateProductFormValues>(defaultCreateProductValues);
   const [selectedCollectionIds, setSelectedCollectionIds] = useState<string[]>([]);
   const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([]);
-  const [selectedPreviewAssetId, setSelectedPreviewAssetId] = useState<
-    string | null
-  >(null);
-  const [embeddedCustomization, setEmbeddedCustomization] =
-    useState<EmbeddedCustomizationDraft>(() =>
-      createEmptyEmbeddedCustomizationDraft(),
-    );
+  const [selectedPreviewAssetId, setSelectedPreviewAssetId] = useState<string | null>(null);
+  const [embeddedCustomization, setEmbeddedCustomization] = useState<EmbeddedCustomizationDraft>(
+    () => createEmptyEmbeddedCustomizationDraft(),
+  );
   const [sectionEditors, setSectionEditors] = useState<
     Record<RichTextSectionKey, RichTextValueByLocale>
   >(() => createInitialSectionEditors(defaultCreateProductValues));
   const [attributes, setAttributes] = useState<ProductAttribute[]>([
     { key: { vi: "", en: "" }, value: { vi: "", en: "" } },
   ]);
-  const [optionDefinitions, setOptionDefinitions] = useState<
-    ProductOptionDefinition[]
-  >([]);
-  const [optionValueDrafts, setOptionValueDrafts] = useState<
-    Record<string, string>
-  >({});
+  const [optionDefinitions, setOptionDefinitions] = useState<ProductOptionDefinition[]>([]);
+  const [optionValueDrafts, setOptionValueDrafts] = useState<Record<string, string>>({});
   const [activeStep, setActiveStep] = useState<CreateProductStep>("details");
   const [variantRows, setVariantRows] = useState<ProductVariant[]>(() =>
     reconcileVariantRows([], defaultCreateProductValues, []),
   );
-  const [processingVariantKeys, setProcessingVariantKeys] = useState<string[]>(
-    [],
-  );
+  const [processingVariantKeys, setProcessingVariantKeys] = useState<string[]>([]);
   const [isSubmittingMedia, setIsSubmittingMedia] = useState(false);
   const [variantGallery, setVariantGallery] = useState<{
     title: string;
@@ -179,11 +156,8 @@ export function useCreateProduct() {
   } | null>(null);
 
   const fileInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
-  const customizationFileInputRefs = useRef<
-    Record<string, HTMLInputElement | null>
-  >({});
+  const customizationFileInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const [showColumns, setShowColumns] = useState({
-    sku: true,
     media: true,
     price: true,
     referencePrice: true,
@@ -201,11 +175,7 @@ export function useCreateProduct() {
     [optionDefinitions, values, variantRows],
   );
 
-  const publishReady = isPublishReady(
-    values,
-    effectiveVariantRows,
-    optionDefinitions,
-  );
+  const publishReady = isPublishReady(values, effectiveVariantRows, optionDefinitions);
 
   const createdVariantRows = useMemo(
     () => effectiveVariantRows.filter((variant) => variant.shouldCreate),
@@ -242,8 +212,7 @@ export function useCreateProduct() {
 
   const embeddedEditor = useEmbeddedProductCustomizationEditor({
     productTitle: values.title.vi,
-    productId:
-      values.handle.trim() || slugify(values.title.vi || "new-product"),
+    productId: values.handle.trim() || slugify(values.title.vi || "new-product"),
     background: selectedPreviewBackground,
     draft: embeddedCustomization,
     onDraftChange: setEmbeddedCustomization,
@@ -291,18 +260,14 @@ export function useCreateProduct() {
 
     if (
       !selectedPreviewAssetId ||
-      !previewBackgrounds.some(
-        (asset) => asset.assetId === selectedPreviewAssetId,
-      )
+      !previewBackgrounds.some((asset) => asset.assetId === selectedPreviewAssetId)
     ) {
       setSelectedPreviewAssetId(previewBackgrounds[0].assetId);
     }
   }, [previewBackgrounds, selectedPreviewAssetId]);
 
   useEffect(() => {
-    setVariantRows((current) =>
-      reconcileVariantRows(current, values, optionDefinitions),
-    );
+    setVariantRows((current) => reconcileVariantRows(current, values, optionDefinitions));
   }, [optionDefinitions, values.hasVariants]);
 
   useEffect(() => {
@@ -335,11 +300,7 @@ export function useCreateProduct() {
         canvasHeightPx: current.canvasHeightPx ?? firstMedia.heightPx,
       };
     });
-  }, [
-    createdVariantRows,
-    customizationTabRequirement.ready,
-    values.customizationEnabled,
-  ]);
+  }, [createdVariantRows, customizationTabRequirement.ready, values.customizationEnabled]);
 
   const pendingBlobUrls = useRef(new Set<string>());
 
@@ -364,11 +325,7 @@ export function useCreateProduct() {
     nextValue: CreateProductFormValues[K],
   ) {
     setValues((current) => ({ ...current, [key]: nextValue }));
-    if (
-      key === "whyThisProductHtml" ||
-      key === "specificationsHtml" ||
-      key === "shippingHtml"
-    ) {
+    if (key === "whyThisProductHtml" || key === "specificationsHtml" || key === "shippingHtml") {
       const val = nextValue as LocalizedTextValue;
       setSectionEditors((current) => ({
         ...current,
@@ -397,9 +354,7 @@ export function useCreateProduct() {
     locale: AdminLocale,
     value: RichTextEditorValue,
   ) {
-    setSectionEditors((current) =>
-      updateSectionEditorValue(current, key, locale, value),
-    );
+    setSectionEditors((current) => updateSectionEditorValue(current, key, locale, value));
     setValues((current) => ({
       ...current,
       [key]: {
@@ -408,7 +363,6 @@ export function useCreateProduct() {
       },
     }));
   }
-
 
   function updateAttribute(
     index: number,
@@ -430,15 +384,10 @@ export function useCreateProduct() {
   }
 
   function removeAttributeRow(index: number) {
-    setAttributes((current) =>
-      current.filter((_, currentIndex) => currentIndex !== index),
-    );
+    setAttributes((current) => current.filter((_, currentIndex) => currentIndex !== index));
   }
 
-  function getStepErrors(
-    step: CreateProductStep,
-    nextErrors: CreateProductErrors,
-  ) {
+  function getStepErrors(step: CreateProductStep, nextErrors: CreateProductErrors) {
     const stepKeys: Record<typeof step, string[]> = {
       details: ["title", "handle", "attributes", "optionDefinitions", "form"],
       organize: ["form"],
@@ -447,9 +396,7 @@ export function useCreateProduct() {
     };
 
     return Object.fromEntries(
-      Object.entries(nextErrors).filter(([key]) =>
-        stepKeys[step].includes(key),
-      ),
+      Object.entries(nextErrors).filter(([key]) => stepKeys[step].includes(key)),
     ) as CreateProductErrors;
   }
 
@@ -515,10 +462,7 @@ export function useCreateProduct() {
     setIsSubmittingMedia(true);
 
     try {
-      const enabledOptionDefinitions = getEffectiveOptionDefinitions(
-        values,
-        optionDefinitions,
-      )
+      const enabledOptionDefinitions = getEffectiveOptionDefinitions(values, optionDefinitions)
         .map((option) => ({
           title: option.titleTranslations
             ? {
@@ -541,9 +485,7 @@ export function useCreateProduct() {
               swatchAssetId: value.swatchAssetId ?? null,
             })),
         }))
-        .filter(
-          (option) => option.title.vi.trim() !== "" && option.values.length > 0,
-        );
+        .filter((option) => option.title.vi.trim() !== "" && option.values.length > 0);
       const submittedOptions =
         enabledOptionDefinitions.length > 0
           ? enabledOptionDefinitions
@@ -577,7 +519,8 @@ export function useCreateProduct() {
           });
           const customizationMedia = variant.customizationMedia
             ? (() => {
-                if (!variant.customizationMedia.file) throw new Error("Customization Media must be selected again before saving.");
+                if (!variant.customizationMedia.file)
+                  throw new Error("Customization Media must be selected again before saving.");
                 return {
                   mediaId: variant.customizationMedia.id,
                   file: variant.customizationMedia.file,
@@ -588,25 +531,21 @@ export function useCreateProduct() {
               })()
             : null;
           return {
-          title: variant.title,
-          sku: variant.sku.trim() || null,
-          priceAmount:
-            Number.isFinite(variant.price) && variant.price > 0
-              ? variant.price
-              : null,
-          referencePriceAmount:
-            Number.isFinite(variant.referencePrice) && variant.referencePrice > 0
-              ? variant.referencePrice
-              : null,
-          vatRate: variant.vatRate ?? null,
-          isDefault: index === 0,
-          optionValues: variant.options.map((option) => ({
-            optionTitle: option.option,
-            value: option.value,
-          })),
-          media,
-          customizationMedia,
-        };
+            title: variant.title,
+            priceAmount: Number.isFinite(variant.price) && variant.price > 0 ? variant.price : null,
+            referencePriceAmount:
+              Number.isFinite(variant.referencePrice) && variant.referencePrice > 0
+                ? variant.referencePrice
+                : null,
+            vatRate: variant.vatRate ?? null,
+            isDefault: index === 0,
+            optionValues: variant.options.map((option) => ({
+              optionTitle: option.option,
+              value: option.value,
+            })),
+            media,
+            customizationMedia,
+          };
         });
       const submittedDetails = {
         title: {
@@ -648,19 +587,17 @@ export function useCreateProduct() {
           collectionIds: selectedCollectionIds.map((id) => Number(id)),
           categoryIds: selectedCategoryIds.map((id) => Number(id)),
         },
-        attributes: attributes
-          .filter(isAttributeRowActive)
-          .map((attribute) => ({
-            name: {
-              vi: attribute.key.vi.trim(),
-              en: attribute.key.en.trim() || undefined,
-            },
-            value: {
-              vi: attribute.value.vi.trim(),
-              en: attribute.value.en.trim() || undefined,
-            },
-            unit: null,
-          })),
+        attributes: attributes.filter(isAttributeRowActive).map((attribute) => ({
+          name: {
+            vi: attribute.key.vi.trim(),
+            en: attribute.key.en.trim() || undefined,
+          },
+          value: {
+            vi: attribute.value.vi.trim(),
+            en: attribute.value.en.trim() || undefined,
+          },
+          unit: null,
+        })),
         options: submittedOptions,
         variants: submittedVariants,
         customization: getSubmittedCustomization({
@@ -669,9 +606,7 @@ export function useCreateProduct() {
         }),
       });
 
-      const nextProduct = createProduct(
-        mapApiProductToCatalogProduct(createdProduct),
-      );
+      const nextProduct = createProduct(mapApiProductToCatalogProduct(createdProduct));
 
       startTransition(() => {
         navigate("/products", {
@@ -683,9 +618,7 @@ export function useCreateProduct() {
       });
     } catch (error) {
       const message =
-        error instanceof Error
-          ? error.message
-          : "Unable to upload variant media during save.";
+        error instanceof Error ? error.message : "Unable to upload variant media during save.";
       toast.error("Product could not be saved", {
         description: `${message} Check the product details and uploaded media, then try saving again. Your current form values are still here.`,
       });
@@ -701,9 +634,7 @@ export function useCreateProduct() {
   }
 
   function removeOptionDefinition(optionId: string) {
-    setOptionDefinitions((current) =>
-      current.filter((option) => option.id !== optionId),
-    );
+    setOptionDefinitions((current) => current.filter((option) => option.id !== optionId));
     setOptionValueDrafts((current) => {
       const next = { ...current };
       delete next[optionId];
@@ -720,17 +651,17 @@ export function useCreateProduct() {
               title: draft.titleTranslations.vi,
               titleTranslations: draft.titleTranslations,
               displayType: draft.displayType,
-              values: draft.values.map(v => ({
+              values: draft.values.map((v) => ({
                 id: (v.id ?? Math.random().toString(36).substring(7)).toString(),
                 value: v.valueTranslations.vi,
                 valueTranslations: v.valueTranslations,
                 colorHex: v.colorHex,
                 swatchAssetId: v.swatchAssetId,
                 swatchAssetUrl: v.swatchAssetUrl,
-              }))
+              })),
             }
-          : option
-      )
+          : option,
+      ),
     );
   }
 
@@ -751,11 +682,7 @@ export function useCreateProduct() {
     );
   }
 
-  function updateOptionTitleTranslation(
-    optionId: string,
-    locale: AdminLocale,
-    nextValue: string,
-  ) {
+  function updateOptionTitleTranslation(optionId: string, locale: AdminLocale, nextValue: string) {
     setOptionDefinitions((current) =>
       current.map((option) => {
         if (option.id !== optionId) {
@@ -809,9 +736,7 @@ export function useCreateProduct() {
         const appended = nextValues
           .filter((value) => !existing.has(value.toLowerCase()))
           .map((value) => {
-            const nextValue = createOptionValueDefinition(
-              locale === "vi" ? value : "",
-            );
+            const nextValue = createOptionValueDefinition(locale === "vi" ? value : "");
             return {
               ...nextValue,
               value: locale === "vi" ? value : "",
@@ -868,10 +793,7 @@ export function useCreateProduct() {
     );
   }
 
-  function updateOptionDisplayType(
-    optionId: string,
-    displayType: "text" | "color" | "image",
-  ) {
+  function updateOptionDisplayType(optionId: string, displayType: "text" | "color" | "image") {
     setOptionDefinitions((current) =>
       current.map((option) =>
         option.id === optionId
@@ -903,8 +825,12 @@ export function useCreateProduct() {
                   ? {
                       ...value,
                       ...(swatch.colorHex !== undefined ? { colorHex: swatch.colorHex } : {}),
-                      ...(swatch.swatchAssetId !== undefined ? { swatchAssetId: swatch.swatchAssetId } : {}),
-                      ...(swatch.swatchAssetUrl !== undefined ? { swatchAssetUrl: swatch.swatchAssetUrl } : {}),
+                      ...(swatch.swatchAssetId !== undefined
+                        ? { swatchAssetId: swatch.swatchAssetId }
+                        : {}),
+                      ...(swatch.swatchAssetUrl !== undefined
+                        ? { swatchAssetUrl: swatch.swatchAssetUrl }
+                        : {}),
                     }
                   : value,
               ),
@@ -964,17 +890,13 @@ export function useCreateProduct() {
   function toggleVariantCreation(index: number) {
     setVariantRows((current) =>
       current.map((variant, currentIndex) =>
-        currentIndex === index
-          ? { ...variant, shouldCreate: !variant.shouldCreate }
-          : variant,
+        currentIndex === index ? { ...variant, shouldCreate: !variant.shouldCreate } : variant,
       ),
     );
   }
 
   function toggleAllVariants(selected: boolean) {
-    setVariantRows((current) =>
-      current.map((variant) => ({ ...variant, shouldCreate: selected })),
-    );
+    setVariantRows((current) => current.map((variant) => ({ ...variant, shouldCreate: selected })));
   }
 
   function updateVariantMedia(
@@ -1003,10 +925,7 @@ export function useCreateProduct() {
     );
   }
 
-  async function handleVariantMediaUpload(
-    variantSignature: string,
-    files: FileList | null,
-  ) {
+  async function handleVariantMediaUpload(variantSignature: string, files: FileList | null) {
     if (!files || files.length === 0) {
       return;
     }
@@ -1016,17 +935,8 @@ export function useCreateProduct() {
     try {
       const stagedAssets = await Promise.all(
         Array.from(files).map(async (file) => {
-          if (
-            ![
-              "image/png",
-              "image/jpeg",
-              "image/webp",
-              "application/pdf",
-            ].includes(file.type)
-          ) {
-            throw new Error(
-              "Only PNG, JPEG, WebP, and PDF product assets are supported.",
-            );
+          if (!["image/png", "image/jpeg", "image/webp", "application/pdf"].includes(file.type)) {
+            throw new Error("Only PNG, JPEG, WebP, and PDF product assets are supported.");
           }
 
           const asset = await readMediaAsset(file);
@@ -1050,39 +960,25 @@ export function useCreateProduct() {
           } satisfies ProductVariantMedia;
         }),
       );
-      updateVariantMedia(variantSignature, (currentMedia) => [
-        ...currentMedia,
-        ...stagedAssets,
-      ]);
+      updateVariantMedia(variantSignature, (currentMedia) => [...currentMedia, ...stagedAssets]);
     } catch (error) {
       toast.error("Variant media could not be uploaded", {
         description: `${error instanceof Error ? error.message : "Unable to upload variant media."} Choose a supported PNG, JPEG, WebP, or PDF file and try again.`,
       });
     } finally {
-      setProcessingVariantKeys((current) =>
-        current.filter((key) => key !== variantSignature),
-      );
+      setProcessingVariantKeys((current) => current.filter((key) => key !== variantSignature));
     }
   }
 
-  async function handleCustomizationMediaUpload(
-    variantSignature: string,
-    files: FileList | null,
-  ) {
+  async function handleCustomizationMediaUpload(variantSignature: string, files: FileList | null) {
     const file = files?.[0];
     if (!file) return;
 
     setProcessingVariantKeys((current) => [...current, variantSignature]);
 
     try {
-      if (
-        !["image/png", "image/jpeg", "image/webp", "application/pdf"].includes(
-          file.type,
-        )
-      ) {
-        throw new Error(
-          "Only PNG, JPEG, WebP, and PDF product assets are supported.",
-        );
+      if (!["image/png", "image/jpeg", "image/webp", "application/pdf"].includes(file.type)) {
+        throw new Error("Only PNG, JPEG, WebP, and PDF product assets are supported.");
       }
       const asset = await readMediaAsset(file);
       const previewFile = asset.previewFile;
@@ -1094,8 +990,7 @@ export function useCreateProduct() {
       };
       const expected = effectiveVariantRows.find(
         (variant) =>
-          buildVariantSignature(variant.options) !== variantSignature &&
-          variant.customizationMedia,
+          buildVariantSignature(variant.options) !== variantSignature && variant.customizationMedia,
       )?.customizationMedia;
       if (expected && !dimensionsMatch(asset.dimensions, expected)) {
         URL.revokeObjectURL(objectUrl);
@@ -1104,8 +999,7 @@ export function useCreateProduct() {
         );
       }
       const previous = effectiveVariantRows.find(
-        (variant) =>
-          buildVariantSignature(variant.options) === variantSignature,
+        (variant) => buildVariantSignature(variant.options) === variantSignature,
       )?.customizationMedia;
       if (previous?.isPending) {
         URL.revokeObjectURL(previous.previewUrl ?? previous.contentUrl);
@@ -1128,16 +1022,11 @@ export function useCreateProduct() {
         description: `${error instanceof Error ? error.message : "Unable to upload Customization Media."} Upload one image for every created variant and keep all dimensions identical.`,
       });
     } finally {
-      setProcessingVariantKeys((current) =>
-        current.filter((key) => key !== variantSignature),
-      );
+      setProcessingVariantKeys((current) => current.filter((key) => key !== variantSignature));
     }
   }
 
-  async function handleDeleteVariantMedia(
-    variantSignature: string,
-    assetId: string,
-  ) {
+  async function handleDeleteVariantMedia(variantSignature: string, assetId: string) {
     try {
       updateVariantMedia(variantSignature, (currentMedia) => {
         const target = currentMedia.find((asset) => asset.id === assetId);
@@ -1154,11 +1043,7 @@ export function useCreateProduct() {
     }
   }
 
-  function openVariantGallery(
-    title: string,
-    assets: ProductVariantMedia[],
-    activeIndex: number,
-  ) {
+  function openVariantGallery(title: string, assets: ProductVariantMedia[], activeIndex: number) {
     if (assets.length === 0) {
       return;
     }
@@ -1183,9 +1068,7 @@ export function useCreateProduct() {
       return {
         ...current,
         activeIndex:
-          current.activeIndex === 0
-            ? current.assets.length - 1
-            : current.activeIndex - 1,
+          current.activeIndex === 0 ? current.assets.length - 1 : current.activeIndex - 1,
       };
     });
   }
@@ -1199,9 +1082,7 @@ export function useCreateProduct() {
       return {
         ...current,
         activeIndex:
-          current.activeIndex === current.assets.length - 1
-            ? 0
-            : current.activeIndex + 1,
+          current.activeIndex === current.assets.length - 1 ? 0 : current.activeIndex + 1,
       };
     });
   }
