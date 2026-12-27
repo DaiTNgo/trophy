@@ -81,6 +81,8 @@ services:
       JETPAY_CLIENT_ID: ${JETPAY_CLIENT_ID:-}
       JETPAY_CLIENT_SECRET: ${JETPAY_CLIENT_SECRET:-}
       JETPAY_WEBHOOK_KEY: ${JETPAY_WEBHOOK_KEY:-}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_ALERT_CHAT_ID: ${TELEGRAM_ALERT_CHAT_ID:-}
     volumes:
       - ./storage:/app/storage
       - ./logs/backend:/app/logs

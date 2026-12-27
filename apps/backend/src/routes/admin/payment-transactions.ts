@@ -7,6 +7,7 @@ import {
   listUnmatchedPaymentTransactions,
 } from "../../lib/bankhub-payments";
 import type { AppEnv } from "../../lib/env";
+import { logger } from "../../lib/logger";
 import { pushMisaPaymentsForOrders } from "../../lib/misa-payment-sync";
 import { parseParams } from "../../lib/validation";
 
@@ -25,7 +26,12 @@ const transactionParamsSchema = v.object({
 });
 
 const assignBodySchema = v.object({
-  orderNumber: v.pipe(v.string(), v.trim(), v.minLength(1, "Order number is required"), v.maxLength(255)),
+  orderNumber: v.pipe(
+    v.string(),
+    v.trim(),
+    v.minLength(1, "Order number is required"),
+    v.maxLength(255),
+  ),
 });
 
 const ASSIGN_ERRORS = {
@@ -36,61 +42,76 @@ const ASSIGN_ERRORS = {
 
 /** BankHub transfers that no order claimed, and the admin action that credits one to an order. */
 export const adminPaymentTransactionsRoute = new Hono<AppEnv>()
-  .get("/", validator("query", (query, c) => {
-    const parsed = v.safeParse(listQuerySchema, query);
-    if (!parsed.success) return c.json({ error: "Invalid matchStatus filter" }, 400);
-    return parsed.output;
-  }), async (c) => {
-    const rows = await listUnmatchedPaymentTransactions(getDb(c.env));
-    return c.json(
-      {
-        transactions: rows.map((row) => ({
-          id: row.id,
-          transId: row.transId,
-          bankTransId: row.bankTransId,
-          orderRef: row.orderRef,
-          amount: row.amount,
-          description: row.description,
-          transTime: row.transTime?.toISOString() ?? null,
-          createdAt: row.createdAt.toISOString(),
-        })),
-      },
-      200,
-    );
-  })
-  .post("/:id/assign", validator("json", (body, c) => {
-    const parsed = v.safeParse(assignBodySchema, body);
-    if (!parsed.success) {
-      return c.json({ error: "Validation failed", issues: parsed.issues.map((issue) => issue.message) }, 400);
-    }
-    return parsed.output;
-  }), async (c) => {
-    const params = parseParams(c, transactionParamsSchema);
-    if (!params.success) return params.response;
-    const { orderNumber } = c.req.valid("json");
-
-    const result = await assignUnmatchedTransaction(getDb(c.env), params.output.id, orderNumber);
-    if (!result.ok) {
-      const failure = ASSIGN_ERRORS[result.reason];
-      return c.json({ error: failure.error }, failure.status);
-    }
-
-    // Push this order's newly credited amount to MISA; never fail the assignment over it.
-    try {
-      await pushMisaPaymentsForOrders(c.env, [result.order.id]);
-    } catch (error) {
-      console.error("MISA payment push after assignment failed", error);
-    }
-
-    return c.json(
-      {
-        order: {
-          orderNumber: result.order.orderNumber,
-          paymentStatus: result.order.paymentStatus,
-          paidAmount: result.order.paidAmount,
-          totalAmount: result.order.totalAmount,
+  .get(
+    "/",
+    validator("query", (query, c) => {
+      const parsed = v.safeParse(listQuerySchema, query);
+      if (!parsed.success) return c.json({ error: "Invalid matchStatus filter" }, 400);
+      return parsed.output;
+    }),
+    async (c) => {
+      const rows = await listUnmatchedPaymentTransactions(getDb(c.env));
+      return c.json(
+        {
+          transactions: rows.map((row) => ({
+            id: row.id,
+            transId: row.transId,
+            bankTransId: row.bankTransId,
+            orderRef: row.orderRef,
+            amount: row.amount,
+            description: row.description,
+            transTime: row.transTime?.toISOString() ?? null,
+            createdAt: row.createdAt.toISOString(),
+          })),
         },
-      },
-      200,
-    );
-  });
+        200,
+      );
+    },
+  )
+  .post(
+    "/:id/assign",
+    validator("json", (body, c) => {
+      const parsed = v.safeParse(assignBodySchema, body);
+      if (!parsed.success) {
+        return c.json(
+          { error: "Validation failed", issues: parsed.issues.map((issue) => issue.message) },
+          400,
+        );
+      }
+      return parsed.output;
+    }),
+    async (c) => {
+      const params = parseParams(c, transactionParamsSchema);
+      if (!params.success) return params.response;
+      const { orderNumber } = c.req.valid("json");
+
+      const result = await assignUnmatchedTransaction(getDb(c.env), params.output.id, orderNumber);
+      if (!result.ok) {
+        const failure = ASSIGN_ERRORS[result.reason];
+        return c.json({ error: failure.error }, failure.status);
+      }
+
+      // Push this order's newly credited amount to MISA; never fail the assignment over it.
+      try {
+        await pushMisaPaymentsForOrders(c.env, [result.order.id]);
+      } catch (error) {
+        logger.error({
+          event: "misa.payment.trigger_failed",
+          orderId: result.order.id,
+          err: error,
+        });
+      }
+
+      return c.json(
+        {
+          order: {
+            orderNumber: result.order.orderNumber,
+            paymentStatus: result.order.paymentStatus,
+            paidAmount: result.order.paidAmount,
+            totalAmount: result.order.totalAmount,
+          },
+        },
+        200,
+      );
+    },
+  );

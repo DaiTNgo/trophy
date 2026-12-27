@@ -56,6 +56,7 @@ import {
 } from "../../lib/misa";
 import { transferOrderItemMedia } from "../../lib/order-media-transfer-service";
 import { bankhubLogger } from "../../lib/bankhub";
+import { logger } from "../../lib/logger";
 import { isUniqueViolation } from "../../lib/db-errors";
 import { syncQueuedMisaOrder } from "../../lib/misa-order-retry";
 import {
@@ -80,12 +81,7 @@ function misaVatField(error: MisaRequestError) {
 
 // Ward/province come from the active ward zoning (by wardCode); only the street is free text.
 const addressSchema = v.object({
-  line1: v.pipe(
-    v.string(),
-    v.trim(),
-    v.minLength(1, "Address line is required"),
-    v.maxLength(500),
-  ),
+  line1: v.pipe(v.string(), v.trim(), v.minLength(1, "Address line is required"), v.maxLength(500)),
   line2: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(500))),
   wardCode: wardCodeSchema,
 });
@@ -107,21 +103,9 @@ const differentShippingAddressSchema = v.object({
 });
 
 const orderItemInputSchema = v.object({
-  productId: v.pipe(
-    v.number(),
-    v.integer(),
-    v.minValue(1, "productId must be a positive integer"),
-  ),
-  variantId: v.pipe(
-    v.number(),
-    v.integer(),
-    v.minValue(1, "variantId must be a positive integer"),
-  ),
-  quantity: v.pipe(
-    v.number(),
-    v.integer(),
-    v.minValue(1, "quantity must be at least 1"),
-  ),
+  productId: v.pipe(v.number(), v.integer(), v.minValue(1, "productId must be a positive integer")),
+  variantId: v.pipe(v.number(), v.integer(), v.minValue(1, "variantId must be a positive integer")),
+  quantity: v.pipe(v.number(), v.integer(), v.minValue(1, "quantity must be at least 1")),
   customization: v.optional(
     v.object({
       values: v.record(v.string(), v.unknown()),
@@ -143,9 +127,7 @@ const createOrderSchema = v.object({
       v.minLength(1, "Customer phone is required"),
       v.maxLength(50),
     ),
-    email: v.optional(
-      v.pipe(v.string(), v.trim(), v.email("Invalid email"), v.maxLength(255)),
-    ),
+    email: v.optional(v.pipe(v.string(), v.trim(), v.email("Invalid email"), v.maxLength(255))),
   }),
   shipping: v.object({
     primaryAddress: addressSchema,
@@ -155,25 +137,15 @@ const createOrderSchema = v.object({
   payment: v.object({
     method: v.picklist(["bank_transfer"]),
   }),
-  items: v.pipe(
-    v.array(orderItemInputSchema),
-    v.minLength(1, "At least one item is required"),
-  ),
+  items: v.pipe(v.array(orderItemInputSchema), v.minLength(1, "At least one item is required")),
   // Production time option and the total the shopper saw in the checkout quote.
   daysOptionKey: daysOptionKeySchema,
   expectedTotalAmount: v.pipe(v.number(), v.integer(), v.minValue(0)),
-  notes: v.optional(
-    v.pipe(v.string(), v.trim(), v.maxLength(2000, "Order note is too long")),
-  ),
+  notes: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(2000, "Order note is too long"))),
   vatRequested: v.optional(v.boolean(), false),
   vat: v.optional(
     v.object({
-      name: v.pipe(
-        v.string(),
-        v.trim(),
-        v.minLength(1, "VAT name is required"),
-        v.maxLength(255),
-      ),
+      name: v.pipe(v.string(), v.trim(), v.minLength(1, "VAT name is required"), v.maxLength(255)),
       taxId: v.pipe(
         v.string(),
         v.trim(),
@@ -226,12 +198,7 @@ const lookupOrderSchema = v.object({
     v.minLength(1, "Order number is required"),
     v.maxLength(255),
   ),
-  phone: v.pipe(
-    v.string(),
-    v.trim(),
-    v.minLength(1, "Phone is required"),
-    v.maxLength(50),
-  ),
+  phone: v.pipe(v.string(), v.trim(), v.minLength(1, "Phone is required"), v.maxLength(50)),
 });
 
 const paymentInstructionsQuerySchema = v.object({
@@ -247,8 +214,7 @@ type DbType = ReturnType<typeof getDb>;
 type ProductRow = typeof products.$inferSelect;
 type VariantRow = typeof productVariants.$inferSelect;
 type VariantMediaRow = typeof productVariantMedia.$inferSelect;
-type VariantCustomizationMediaRow =
-  typeof productVariantCustomizationMedia.$inferSelect;
+type VariantCustomizationMediaRow = typeof productVariantCustomizationMedia.$inferSelect;
 type CustomizationRow = typeof productCustomizations.$inferSelect;
 type OrderRow = typeof orders.$inferSelect;
 type OrderItemRow = typeof orderItems.$inferSelect;
@@ -310,16 +276,19 @@ async function lookupPublishedProduct(
   productId: number,
   locale: "vi" | "en",
 ): Promise<ProductRow | null> {
-  const product = (await db
-    .select()
-    .from(products)
-    .where(
-      and(
-        eq(products.id, productId),
-        eq(products.status, "published"),
-        isNull(products.deletedAt),
-      ),
-    ).limit(1))[0];
+  const product = (
+    await db
+      .select()
+      .from(products)
+      .where(
+        and(
+          eq(products.id, productId),
+          eq(products.status, "published"),
+          isNull(products.deletedAt),
+        ),
+      )
+      .limit(1)
+  )[0];
 
   if (!product) return null;
   const hydrated = await hydrateAndResolveTranslations(
@@ -340,22 +309,21 @@ async function lookupPublishedProduct(
   return hydrated[0];
 }
 
-async function lookupVariantById(
-  db: DbType,
-  variantId: number,
-): Promise<VariantRow | null> {
-  const variant = (await db
-    .select()
-    .from(productVariants)
-    .where(eq(productVariants.id, variantId)).limit(1))[0];
+async function lookupVariantById(db: DbType, variantId: number): Promise<VariantRow | null> {
+  const variant = (
+    await db.select().from(productVariants).where(eq(productVariants.id, variantId)).limit(1)
+  )[0];
   return variant ?? null;
 }
 
 async function lookupProductThumbnailAssetId(db: DbType, productId: number) {
-  const product = (await db
-    .select({ thumbnailAssetId: products.thumbnailAssetId })
-    .from(products)
-    .where(eq(products.id, productId)).limit(1))[0];
+  const product = (
+    await db
+      .select({ thumbnailAssetId: products.thumbnailAssetId })
+      .from(products)
+      .where(eq(products.id, productId))
+      .limit(1)
+  )[0];
   return product?.thumbnailAssetId ?? null;
 }
 
@@ -364,15 +332,13 @@ async function lookupVariantForProduct(
   variantId: number,
   productId: number,
 ): Promise<VariantRow | null> {
-  const variant = (await db
-    .select()
-    .from(productVariants)
-    .where(
-      and(
-        eq(productVariants.id, variantId),
-        eq(productVariants.productId, productId),
-      ),
-    ).limit(1))[0];
+  const variant = (
+    await db
+      .select()
+      .from(productVariants)
+      .where(and(eq(productVariants.id, variantId), eq(productVariants.productId, productId)))
+      .limit(1)
+  )[0];
 
   return variant ?? null;
 }
@@ -381,15 +347,14 @@ async function lookupVariantFirstMedia(
   db: DbType,
   variantId: number,
 ): Promise<VariantMediaRow | null> {
-  const media = (await db
-    .select()
-    .from(productVariantMedia)
-    .where(eq(productVariantMedia.variantId, variantId))
-    .orderBy(
-      asc(productVariantMedia.position),
-      asc(productVariantMedia.assetId),
-    )
-    .limit(1))[0];
+  const media = (
+    await db
+      .select()
+      .from(productVariantMedia)
+      .where(eq(productVariantMedia.variantId, variantId))
+      .orderBy(asc(productVariantMedia.position), asc(productVariantMedia.assetId))
+      .limit(1)
+  )[0];
 
   return media ?? null;
 }
@@ -398,10 +363,13 @@ async function lookupVariantCustomizationMedia(
   db: DbType,
   variantId: number,
 ): Promise<VariantCustomizationMediaRow | null> {
-  const media = (await db
-    .select()
-    .from(productVariantCustomizationMedia)
-    .where(eq(productVariantCustomizationMedia.variantId, variantId)).limit(1))[0];
+  const media = (
+    await db
+      .select()
+      .from(productVariantCustomizationMedia)
+      .where(eq(productVariantCustomizationMedia.variantId, variantId))
+      .limit(1)
+  )[0];
 
   return media ?? null;
 }
@@ -410,10 +378,13 @@ async function lookupProductCustomization(
   db: DbType,
   productId: number,
 ): Promise<CustomizationRow | null> {
-  const row = (await db
-    .select()
-    .from(productCustomizations)
-    .where(eq(productCustomizations.productId, productId)).limit(1))[0];
+  const row = (
+    await db
+      .select()
+      .from(productCustomizations)
+      .where(eq(productCustomizations.productId, productId))
+      .limit(1)
+  )[0];
 
   return row ?? null;
 }
@@ -457,9 +428,7 @@ function buildBackendCustomizationTemplate(
   backgroundAssetId: string | null,
 ): CustomizationTemplate {
   const layers = JSON.parse(customizationRow.layersJson) as unknown[];
-  const formFields = JSON.parse(
-    customizationRow.formFieldsJson,
-  ) as CustomizationFormField[];
+  const formFields = JSON.parse(customizationRow.formFieldsJson) as CustomizationFormField[];
 
   const background =
     backgroundUrl && backgroundAssetId
@@ -498,11 +467,7 @@ async function validateAndBuildItemSnapshot(
     };
   }
 
-  const variant = await lookupVariantForProduct(
-    db,
-    item.variantId,
-    item.productId,
-  );
+  const variant = await lookupVariantForProduct(db, item.variantId, item.productId);
   if (!variant) {
     return {
       ok: false,
@@ -518,7 +483,13 @@ async function validateAndBuildItemSnapshot(
     : null;
   const backgroundAssetId = customizationMedia?.assetId ?? firstMedia?.assetId;
   const backgroundAsset = backgroundAssetId
-    ? (await db.select().from(productAssets).where(eq(productAssets.id, backgroundAssetId)).limit(1))[0]
+    ? (
+        await db
+          .select()
+          .from(productAssets)
+          .where(eq(productAssets.id, backgroundAssetId))
+          .limit(1)
+      )[0]
     : null;
   const isPdf = backgroundAsset?.mimeType === "application/pdf";
   const backgroundSnapshot: BackgroundSnapshot | null = backgroundAssetId
@@ -574,9 +545,7 @@ async function validateAndBuildItemSnapshot(
 
     const validationResult = validateCustomizationValues({ template, values });
     if (!validationResult.valid) {
-      const messages = validationResult.issues
-        .map((issue) => issue.message)
-        .join("; ");
+      const messages = validationResult.issues.map((issue) => issue.message).join("; ");
       return {
         ok: false,
         error: `Customization validation failed: ${messages}`,
@@ -630,10 +599,7 @@ async function validateAndBuildItemSnapshot(
 }
 
 function toBase64Url(value: string) {
-  return btoa(value)
-    .replaceAll("+", "-")
-    .replaceAll("/", "_")
-    .replace(/=+$/g, "");
+  return btoa(value).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/g, "");
 }
 
 function fromBase64Url(value: string) {
@@ -649,9 +615,7 @@ function bytesToBase64Url(bytes: Uint8Array) {
 }
 
 function base64UrlToBytes(value: string) {
-  return Uint8Array.from(fromBase64Url(value), (character) =>
-    character.charCodeAt(0),
-  );
+  return Uint8Array.from(fromBase64Url(value), (character) => character.charCodeAt(0));
 }
 
 async function signCheckoutAccessToken(payload: string, secret: string) {
@@ -662,11 +626,7 @@ async function signCheckoutAccessToken(payload: string, secret: string) {
     false,
     ["sign"],
   );
-  const signature = await crypto.subtle.sign(
-    "HMAC",
-    key,
-    new TextEncoder().encode(payload),
-  );
+  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(payload));
   return bytesToBase64Url(new Uint8Array(signature));
 }
 
@@ -679,19 +639,12 @@ function readIdempotencyKey(value: string | undefined): string | null | "invalid
 }
 
 async function findOrderByIdempotencyKey(db: DbType, key: string) {
-  const [row] = await db
-    .select()
-    .from(orders)
-    .where(eq(orders.idempotencyKey, key))
-    .limit(1);
+  const [row] = await db.select().from(orders).where(eq(orders.idempotencyKey, key)).limit(1);
   return row ?? null;
 }
 
 /** Answers a repeated create-order request with the order the first request made. */
-async function replayCreatedOrder(
-  c: Context<AppEnv>,
-  order: typeof orders.$inferSelect,
-) {
+async function replayCreatedOrder(c: Context<AppEnv>, order: typeof orders.$inferSelect) {
   const checkoutAccess = await createCheckoutAccessToken(c.env, order.orderNumber);
   return c.json(
     {
@@ -777,10 +730,9 @@ export async function verifyCheckoutAccessToken(
 }
 
 async function loadOrderWithItemsByNumber(db: DbType, orderNumber: string) {
-  const order = (await db
-    .select()
-    .from(orders)
-    .where(eq(orders.orderNumber, orderNumber)).limit(1))[0];
+  const order = (
+    await db.select().from(orders).where(eq(orders.orderNumber, orderNumber)).limit(1)
+  )[0];
 
   if (!order) {
     return null;
@@ -796,9 +748,7 @@ async function loadOrderWithItemsByNumber(db: DbType, orderNumber: string) {
 
 function buildLookupOrderResponse(order: OrderRow, items: OrderItemRow[]) {
   const primaryAddress = parseOrderAddress(order.primaryAddressJson);
-  const shippingAddress = parseDifferentShippingAddress(
-    order.shippingAddressJson,
-  );
+  const shippingAddress = parseDifferentShippingAddress(order.shippingAddressJson);
   const vat = parseVatDetails(order.vatDetailsJson);
 
   return {
@@ -821,12 +771,8 @@ function buildLookupOrderResponse(order: OrderRow, items: OrderItemRow[]) {
       items: items.map((item) => {
         const productSnapshot = parseProductSnapshot(item.productSnapshotJson);
         const variantSnapshot = parseVariantSnapshot(item.variantSnapshotJson);
-        const backgroundSnapshot = parseBackgroundSnapshot(
-          item.backgroundSnapshotJson,
-        );
-        const customizationSnapshot = parseCustomizationSnapshot(
-          item.customizationSnapshotJson,
-        );
+        const backgroundSnapshot = parseBackgroundSnapshot(item.backgroundSnapshotJson);
+        const customizationSnapshot = parseCustomizationSnapshot(item.customizationSnapshotJson);
         const customizationPreview = customizationSnapshot
           ? {
               values: customizationSnapshot.values,
@@ -861,16 +807,11 @@ function buildLookupOrderResponse(order: OrderRow, items: OrderItemRow[]) {
           lineSubtotalAmount: item.lineSubtotalAmount,
           productTitle: productSnapshot?.title ?? "Unknown product",
           productHandle: productSnapshot?.handle ?? null,
-          previewImageUrl:
-            productSnapshot?.thumbnail ??
-            backgroundSnapshot?.previewUrl ??
-            null,
+          previewImageUrl: productSnapshot?.thumbnail ?? backgroundSnapshot?.previewUrl ?? null,
           customizationPreview,
           variantTitle: variantSnapshot?.title ?? "Unknown variant",
           sku: variantSnapshot?.sku ?? null,
-          customizationValues: buildCustomizationValueSummaries(
-            customizationSnapshot,
-          ),
+          customizationValues: buildCustomizationValueSummaries(customizationSnapshot),
         };
       }),
     },
@@ -890,11 +831,7 @@ async function verifyPaymentAccess(c: Context<AppEnv>, input: unknown) {
     return { ok: false as const, response: jsonError(c, 400, "Invalid payment access") };
   }
   if (
-    !(await verifyCheckoutAccessToken(
-      c.env,
-      parsed.output.orderNumber,
-      parsed.output.accessToken,
-    ))
+    !(await verifyCheckoutAccessToken(c.env, parsed.output.orderNumber, parsed.output.accessToken))
   ) {
     return { ok: false as const, response: jsonError(c, 404, "Order not found") };
   }
@@ -905,7 +842,9 @@ async function verifyPaymentAccess(c: Context<AppEnv>, input: unknown) {
 function buildPaymentInstructionsResponse(order: typeof orders.$inferSelect, now = new Date()) {
   const payment = serializeShopperPayment(order);
   const retryAvailableAt =
-    order.bankhubStatus !== "initialized" && order.bankhubNextAttemptAt && order.bankhubNextAttemptAt > now
+    order.bankhubStatus !== "initialized" &&
+    order.bankhubNextAttemptAt &&
+    order.bankhubNextAttemptAt > now
       ? order.bankhubNextAttemptAt.toISOString()
       : null;
   return {
@@ -976,15 +915,9 @@ export const storefrontOrdersRoute = new Hono<AppEnv>()
           item.productId,
           input.locale as "vi" | "en",
         );
-        const thumbnailAssetId = await lookupProductThumbnailAssetId(
-          db,
-          item.productId,
-        );
+        const thumbnailAssetId = await lookupProductThumbnailAssetId(db, item.productId);
         const thumbnail = thumbnailAssetId
-          ? (toAbsoluteAssetUrl(
-              c,
-              `/api/assets/products/${thumbnailAssetId}/content`,
-            ) as string)
+          ? (toAbsoluteAssetUrl(c, `/api/assets/products/${thumbnailAssetId}/content`) as string)
           : null;
 
         if (!isPurchasable(variant)) {
@@ -1061,9 +994,7 @@ export const storefrontOrdersRoute = new Hono<AppEnv>()
       return jsonError(c, 404, "Order not found");
     }
 
-    if (
-      normalizePhoneForLookup(loaded.order.customerPhone) !== normalizedPhone
-    ) {
+    if (normalizePhoneForLookup(loaded.order.customerPhone) !== normalizedPhone) {
       return jsonError(c, 404, "Order not found");
     }
 
@@ -1090,7 +1021,8 @@ export const storefrontOrdersRoute = new Hono<AppEnv>()
 
     const result = await retryBankhubInitialization(getDb(c.env), c.env, access.orderNumber);
     if (result.status === "not_found") return jsonError(c, 404, "Payment instructions not found");
-    if (result.status === "not_awaiting_payment") return jsonError(c, 409, "Order is not awaiting payment");
+    if (result.status === "not_awaiting_payment")
+      return jsonError(c, 409, "Order is not awaiting payment");
 
     return c.json(buildPaymentInstructionsResponse(result.order), 200);
   })
@@ -1128,16 +1060,9 @@ export const storefrontOrdersRoute = new Hono<AppEnv>()
 
     const input: CreateOrderInput = parsed.output;
     if (input.vatRequested && !input.vat) {
-      return jsonError(
-        c,
-        422,
-        "VAT details are required when requesting a VAT invoice",
-      );
+      return jsonError(c, 422, "VAT details are required when requesting a VAT invoice");
     }
-    if (
-      input.shipping.shipToDifferentAddress &&
-      !input.shipping.differentAddress
-    ) {
+    if (input.shipping.shipToDifferentAddress && !input.shipping.differentAddress) {
       return jsonError(
         c,
         400,
@@ -1145,22 +1070,20 @@ export const storefrontOrdersRoute = new Hono<AppEnv>()
       );
     }
 
-    const normalizedCustomerPhone = normalizePhoneForLookup(
-      input.customer.phone,
-    );
+    const normalizedCustomerPhone = normalizePhoneForLookup(input.customer.phone);
     if (!normalizedCustomerPhone) {
-      return jsonError(
-        c,
-        422,
-        "Customer phone must include at least one digit",
-      );
+      return jsonError(c, 422, "Customer phone must include at least one digit");
     }
 
     const db = getDb(c.env);
 
     const idempotencyKey = readIdempotencyKey(c.req.header("Idempotency-Key"));
     if (idempotencyKey === "invalid") {
-      return jsonError(c, 400, "Idempotency-Key must be 8-128 characters of letters, digits, '-' or '_'");
+      return jsonError(
+        c,
+        400,
+        "Idempotency-Key must be 8-128 characters of letters, digits, '-' or '_'",
+      );
     }
     if (idempotencyKey) {
       const replay = await findOrderByIdempotencyKey(db, idempotencyKey);
@@ -1176,12 +1099,7 @@ export const storefrontOrdersRoute = new Hono<AppEnv>()
     }> = [];
 
     for (const item of input.items) {
-      const result = await validateAndBuildItemSnapshot(
-        c,
-        db,
-        item,
-        input.locale as "vi" | "en",
-      );
+      const result = await validateAndBuildItemSnapshot(c, db, item, input.locale as "vi" | "en");
       if (!result.ok) {
         return c.json({ error: result.error }, result.status as 422);
       }
@@ -1223,7 +1141,10 @@ export const storefrontOrdersRoute = new Hono<AppEnv>()
       return c.json(
         {
           error: "Đơn hàng này cần liên hệ để được báo giá.",
-          code: quoted.quote.status === "contact_required" ? quoted.quote.reason : "days_option_unavailable",
+          code:
+            quoted.quote.status === "contact_required"
+              ? quoted.quote.reason
+              : "days_option_unavailable",
           variantIds: undefined,
         },
         422,
@@ -1233,7 +1154,8 @@ export const storefrontOrdersRoute = new Hono<AppEnv>()
     if (selection.totalAmount !== input.expectedTotalAmount) {
       return c.json(
         {
-          error: "Giá đơn hàng vừa được cập nhật. Vui lòng kiểm tra lại tổng tiền trước khi đặt hàng.",
+          error:
+            "Giá đơn hàng vừa được cập nhật. Vui lòng kiểm tra lại tổng tiền trước khi đặt hàng.",
           code: "quote_changed" as const,
           quote: toShopperQuote(quoted.quote),
         },
@@ -1244,10 +1166,7 @@ export const storefrontOrdersRoute = new Hono<AppEnv>()
     const subtotalAmount = selection.subtotalAmount;
     const vatAmount = selection.vatAmount;
     const totalAmount = selection.totalAmount;
-    const itemCount = validatedItems.reduce(
-      (sum, item) => sum + item.input.quantity,
-      0,
-    );
+    const itemCount = validatedItems.reduce((sum, item) => sum + item.input.quantity, 0);
     const now = Date.now();
 
     if (!quoted.wards.has(input.shipping.primaryAddress.wardCode)) {
@@ -1273,17 +1192,13 @@ export const storefrontOrdersRoute = new Hono<AppEnv>()
         country: "VN",
       };
     };
-    const primaryAddressJson = JSON.stringify(
-      toAddressSnapshot(input.shipping.primaryAddress),
-    );
+    const primaryAddressJson = JSON.stringify(toAddressSnapshot(input.shipping.primaryAddress));
     const shippingAddressJson =
       input.shipping.shipToDifferentAddress && input.shipping.differentAddress
         ? JSON.stringify({
             ...input.shipping.differentAddress,
             address: toAddressSnapshot(input.shipping.differentAddress.address),
-            recipientPhone: normalizePhoneForLookup(
-              input.shipping.differentAddress.recipientPhone,
-            ),
+            recipientPhone: normalizePhoneForLookup(input.shipping.differentAddress.recipientPhone),
           })
         : null;
 
@@ -1310,15 +1225,16 @@ export const storefrontOrdersRoute = new Hono<AppEnv>()
           misaVatField(error) &&
           !isDuplicateMisaTaxCode(error)
         ) {
-          return c.json(
-            { error: error.message, field: misaVatField(error) },
-            422,
-          );
+          return c.json({ error: error.message, field: misaVatField(error) }, 422);
         }
       }
     }
 
-    let created: { insertedOrder: { id: number; createdAt: Date }; orderNumber: string; itemIds: number[] };
+    let created: {
+      insertedOrder: { id: number; createdAt: Date };
+      orderNumber: string;
+      itemIds: number[];
+    };
     try {
       // Order, its number and its items commit together or not at all.
       created = await db.transaction(async (tx) => {
@@ -1357,10 +1273,7 @@ export const storefrontOrdersRoute = new Hono<AppEnv>()
         if (!insertedOrder) throw new OrderInsertFailedError();
 
         const orderNumber = String(insertedOrder.id);
-        await tx
-          .update(orders)
-          .set({ orderNumber })
-          .where(eq(orders.id, insertedOrder.id));
+        await tx.update(orders).set({ orderNumber }).where(eq(orders.id, insertedOrder.id));
 
         for (const [index, item] of validatedItems.entries()) {
           const pricedLine = selection.lines[index]!;
@@ -1422,8 +1335,7 @@ export const storefrontOrdersRoute = new Hono<AppEnv>()
           const rewrittenProductSnapshot = {
             ...item.productSnapshot,
             thumbnail:
-              transferResult.backgroundSnapshot?.previewUrl ??
-              item.productSnapshot.thumbnail,
+              transferResult.backgroundSnapshot?.previewUrl ?? item.productSnapshot.thumbnail,
           };
 
           await db
@@ -1458,21 +1370,14 @@ export const storefrontOrdersRoute = new Hono<AppEnv>()
           })
         : null;
     const misaSync = misaConfigured
-      ? syncQueuedMisaOrder(c.env, insertedOrder.id)
-          .then((result) => {
-            if (result && !result.ok) {
-              console.error("MISA order sync at checkout failed; left to the scheduled retry", {
-                orderId: insertedOrder.id,
-                message: result.message,
-              });
-            }
-          })
-          .catch((error) =>
-            console.error("MISA order sync at checkout failed", {
-              orderId: insertedOrder.id,
-              message: error instanceof Error ? error.message : String(error),
-            }),
-          )
+      ? // A failed sync is logged there and left to the scheduled retry.
+        syncQueuedMisaOrder(c.env, insertedOrder.id).catch((error) =>
+          logger.error({
+            event: "misa.order.unexpected_error",
+            orderId: insertedOrder.id,
+            err: error,
+          }),
+        )
       : null;
     const timedOut = await waitWithDeadline(
       { bankhub: bankhubInit, misa: misaSync },

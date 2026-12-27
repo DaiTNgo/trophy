@@ -36,6 +36,18 @@ curl -X POST http://localhost:8787/api/admin/bootstrap \
 
 The admin UI signs in with `username + password`, not email.
 
+## Telegram error alerts
+
+Every backend log line at `error` level or above is also sent to a Telegram chat, plus bank transfers
+that match no order. Browser logs are excluded (public endpoint). A repeated problem is sent once per
+15 minutes, then summarized. Only the fields listed in `src/lib/telegram-alert.ts` are sent.
+
+1. In Telegram, message `@BotFather`, send `/newbot`, and copy the token.
+2. Open the new bot and send it any message (or add it to a group and send a message there).
+3. Put `TELEGRAM_BOT_TOKEN=...` in `apps/backend/.env` (git-ignored; never `.env.development`, which is committed).
+4. `pnpm --filter backend alerts:test` waits for that message and prints the chat id. Set `TELEGRAM_ALERT_CHAT_ID` and run it again to send a test alert.
+5. Production: add both values as GitHub Actions secrets, then deploy.
+
 ## MISA integration
 
 Set `MISA_CLIENT_ID`, `MISA_CLIENT_SECRET` and `MISA_API_BASE_URL` in the root `.env` (see `.env.example`). Do not commit real MISA secrets.

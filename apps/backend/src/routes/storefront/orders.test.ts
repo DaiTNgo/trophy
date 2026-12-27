@@ -45,11 +45,7 @@ import {
   initializeBankhubForOrderId,
   retryBankhubInitialization,
 } from "../../lib/bankhub-payments";
-import {
-  isMisaConfigured,
-  MisaRequestError,
-  validateMisaCheckoutCustomer,
-} from "../../lib/misa";
+import { isMisaConfigured, MisaRequestError, validateMisaCheckoutCustomer } from "../../lib/misa";
 import { syncQueuedMisaOrder } from "../../lib/misa-order-retry";
 import { createCheckoutAccessToken, storefrontOrdersRoute } from "./orders";
 
@@ -74,10 +70,8 @@ function createQueryChain({
     leftJoin: vi.fn(() => chain),
     returning: vi.fn(() => chain),
     values: vi.fn(() => chain),
-    then: (
-      resolve: (value: unknown) => unknown,
-      reject?: (reason: unknown) => unknown,
-    ) => Promise.resolve(selectQueue.shift() ?? []).then(resolve, reject),
+    then: (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) =>
+      Promise.resolve(selectQueue.shift() ?? []).then(resolve, reject),
   };
 
   return chain;
@@ -136,9 +130,11 @@ describe("storefront orders route", () => {
     vi.mocked(retryBankhubInitialization).mockReset();
     clearActiveConfigCache();
     vi.mocked(getPricingConfigStore).mockReturnValue(createSeededPricingStore());
-    vi.mocked(loadVariantPricing).mockReset().mockResolvedValue([
-      { variantId: 10, productId: 1, referencePriceAmount: 200_000, vatRate: "8%" },
-    ]);
+    vi.mocked(loadVariantPricing)
+      .mockReset()
+      .mockResolvedValue([
+        { variantId: 10, productId: 1, referencePriceAmount: 200_000, vatRate: "8%" },
+      ]);
   });
 
   const validPayload = {
@@ -182,13 +178,19 @@ describe("storefront orders route", () => {
         handle: "champion-cup",
         status: "published",
       },
-      { id: 10, productId: 1, title: "Gold", sku: "SKU-1", priceAmount: 5000, referencePriceAmount: 200_000, vatRate: "8%" },
+      {
+        id: 10,
+        productId: 1,
+        title: "Gold",
+        sku: "SKU-1",
+        priceAmount: 5000,
+        referencePriceAmount: 200_000,
+        vatRate: "8%",
+      },
       { assetId: "asset-1", position: 0 },
       null,
     );
-    db.returningQueue.push([
-      { id: 123, createdAt: new Date("2026-07-05T00:00:00.000Z") },
-    ]);
+    db.returningQueue.push([{ id: 123, createdAt: new Date("2026-07-05T00:00:00.000Z") }]);
 
     const res = await storefrontOrdersRoute.request("/", {
       method: "POST",
@@ -212,9 +214,7 @@ describe("storefront orders route", () => {
       vatDetailsJson: JSON.stringify(validPayload.vat),
     });
     expect(db.updateValuesCalls[0]).toEqual({ orderNumber: "123" });
-    expect(body.order.checkoutAccessToken).toMatch(
-      /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/,
-    );
+    expect(body.order.checkoutAccessToken).toMatch(/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/);
     expect(body.order.checkoutAccessExpiresAt).toBeTruthy();
   });
 
@@ -259,7 +259,15 @@ describe("storefront orders route", () => {
     db.getQueue.push(
       null, // no existing order for the key
       { id: 1, title: "Champion Cup", handle: "champion-cup", status: "published" },
-      { id: 10, productId: 1, title: "Gold", sku: "SKU-1", priceAmount: 5000, referencePriceAmount: 200_000, vatRate: "8%" },
+      {
+        id: 10,
+        productId: 1,
+        title: "Gold",
+        sku: "SKU-1",
+        priceAmount: 5000,
+        referencePriceAmount: 200_000,
+        vatRate: "8%",
+      },
       { assetId: "asset-1", position: 0 },
       null,
     );
@@ -279,7 +287,15 @@ describe("storefront orders route", () => {
   it("still creates the order when BankHub initialization throws", async () => {
     db.getQueue.push(
       { id: 1, title: "Champion Cup", handle: "champion-cup", status: "published" },
-      { id: 10, productId: 1, title: "Gold", sku: "SKU-1", priceAmount: 5000, referencePriceAmount: 200_000, vatRate: "8%" },
+      {
+        id: 10,
+        productId: 1,
+        title: "Gold",
+        sku: "SKU-1",
+        priceAmount: 5000,
+        referencePriceAmount: 200_000,
+        vatRate: "8%",
+      },
       { assetId: "asset-1", position: 0 },
       null,
     );
@@ -301,7 +317,15 @@ describe("storefront orders route", () => {
   it("prices the order from the reference price, ward region and production time, storing VAT and a quote snapshot", async () => {
     db.getQueue.push(
       { id: 1, title: "Champion Cup", handle: "champion-cup", status: "published" },
-      { id: 10, productId: 1, title: "Gold", sku: "SKU-1", priceAmount: 990_000, referencePriceAmount: 200_000, vatRate: "8%" },
+      {
+        id: 10,
+        productId: 1,
+        title: "Gold",
+        sku: "SKU-1",
+        priceAmount: 990_000,
+        referencePriceAmount: 200_000,
+        vatRate: "8%",
+      },
       { assetId: "asset-1", position: 0 },
       null,
     );
@@ -314,9 +338,18 @@ describe("storefront orders route", () => {
     });
 
     expect(res.status).toBe(201);
-    expect(((await res.json()) as any).order).toMatchObject({ subtotalAmount: 840_000, vatAmount: 67_200, totalAmount: 907_200 });
+    expect(((await res.json()) as any).order).toMatchObject({
+      subtotalAmount: 840_000,
+      vatAmount: 67_200,
+      totalAmount: 907_200,
+    });
     const order = db.valuesCalls[0];
-    expect(order).toMatchObject({ wardCode: "00004", subtotalAmount: 840_000, vatAmount: 67_200, totalAmount: 907_200 });
+    expect(order).toMatchObject({
+      wardCode: "00004",
+      subtotalAmount: 840_000,
+      vatAmount: 67_200,
+      totalAmount: 907_200,
+    });
     expect(JSON.parse(order.primaryAddressJson)).toEqual({
       line1: "123 Kim Mã",
       wardCode: "00004",
@@ -334,15 +367,34 @@ describe("storefront orders route", () => {
       daysRange: { key: "1-2", daysMin: 1, daysMax: 2 },
       coefficientBps: 21000,
       seasonFactorBps: 10000,
-      lines: [{ variantId: 10, quantity: 2, referencePriceAmount: 200_000, unitPriceAmount: 420_000, lineSubtotalAmount: 840_000, vatAmount: 67_200 }],
+      lines: [
+        {
+          variantId: 10,
+          quantity: 2,
+          referencePriceAmount: 200_000,
+          unitPriceAmount: 420_000,
+          lineSubtotalAmount: 840_000,
+          vatAmount: 67_200,
+        },
+      ],
     });
-    expect(db.valuesCalls[1]).toMatchObject({ unitPriceAmount: 420_000, lineSubtotalAmount: 840_000 });
+    expect(db.valuesCalls[1]).toMatchObject({
+      unitPriceAmount: 420_000,
+      lineSubtotalAmount: 840_000,
+    });
   });
 
   it("rejects with 409 quote_changed and the new quote when the expected total differs", async () => {
     db.getQueue.push(
       { id: 1, title: "Champion Cup", handle: "champion-cup", status: "published" },
-      { id: 10, productId: 1, title: "Gold", sku: "SKU-1", priceAmount: null, referencePriceAmount: 200_000 },
+      {
+        id: 10,
+        productId: 1,
+        title: "Gold",
+        sku: "SKU-1",
+        priceAmount: null,
+        referencePriceAmount: 200_000,
+      },
       { assetId: "asset-1", position: 0 },
       null,
     );
@@ -363,7 +415,14 @@ describe("storefront orders route", () => {
   it("rejects a variant without reference price with 422 variant_unpurchasable", async () => {
     db.getQueue.push(
       { id: 1, title: "Champion Cup", handle: "champion-cup", status: "published" },
-      { id: 10, productId: 1, title: "Gold", sku: "SKU-1", priceAmount: 300_000, referencePriceAmount: null },
+      {
+        id: 10,
+        productId: 1,
+        title: "Gold",
+        sku: "SKU-1",
+        priceAmount: 300_000,
+        referencePriceAmount: null,
+      },
       { assetId: "asset-1", position: 0 },
       null,
     );
@@ -385,7 +444,14 @@ describe("storefront orders route", () => {
   it("rejects an order to an unserved region with 422 region_not_served", async () => {
     db.getQueue.push(
       { id: 1, title: "Champion Cup", handle: "champion-cup", status: "published" },
-      { id: 10, productId: 1, title: "Gold", sku: "SKU-1", priceAmount: null, referencePriceAmount: 200_000 },
+      {
+        id: 10,
+        productId: 1,
+        title: "Gold",
+        sku: "SKU-1",
+        priceAmount: null,
+        referencePriceAmount: 200_000,
+      },
       { assetId: "asset-1", position: 0 },
       null,
     );
@@ -395,7 +461,10 @@ describe("storefront orders route", () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         ...validPayload,
-        shipping: { primaryAddress: { line1: "1 Cô Tô", wardCode: "07192" }, shipToDifferentAddress: false },
+        shipping: {
+          primaryAddress: { line1: "1 Cô Tô", wardCode: "07192" },
+          shipToDifferentAddress: false,
+        },
       }),
     });
 
@@ -406,7 +475,14 @@ describe("storefront orders route", () => {
   it("rejects a ward code absent from the active zoning with 422 ward_unknown", async () => {
     db.getQueue.push(
       { id: 1, title: "Champion Cup", handle: "champion-cup", status: "published" },
-      { id: 10, productId: 1, title: "Gold", sku: "SKU-1", priceAmount: null, referencePriceAmount: 200_000 },
+      {
+        id: 10,
+        productId: 1,
+        title: "Gold",
+        sku: "SKU-1",
+        priceAmount: null,
+        referencePriceAmount: 200_000,
+      },
       { assetId: "asset-1", position: 0 },
       null,
     );
@@ -416,7 +492,10 @@ describe("storefront orders route", () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         ...validPayload,
-        shipping: { primaryAddress: { line1: "1 Đâu đó", wardCode: "99999" }, shipToDifferentAddress: false },
+        shipping: {
+          primaryAddress: { line1: "1 Đâu đó", wardCode: "99999" },
+          shipToDifferentAddress: false,
+        },
       }),
     });
 
@@ -488,13 +567,24 @@ describe("storefront orders route", () => {
   });
 
   it("only reads payment instructions: a failed BankHub init is not retried by GET", async () => {
-    db.getQueue.push(pendingOrder({ bankhubStatus: "failed", paymentDescription: null, vietQrUrl: null, bankhubBankJson: null }));
+    db.getQueue.push(
+      pendingOrder({
+        bankhubStatus: "failed",
+        paymentDescription: null,
+        vietQrUrl: null,
+        bankhubBankJson: null,
+      }),
+    );
 
     const res = await paymentQuery("/payment-instructions");
     const body = (await res.json()) as any;
 
     expect(res.status).toBe(200);
-    expect(body.order).toMatchObject({ bankhubStatus: "failed", paymentDescription: null, vietQrUrl: null });
+    expect(body.order).toMatchObject({
+      bankhubStatus: "failed",
+      paymentDescription: null,
+      vietQrUrl: null,
+    });
     expect(body.bank).toBeNull();
     expect(initializeBankhubForOrder).not.toHaveBeenCalled();
     expect(retryBankhubInitialization).not.toHaveBeenCalled();
@@ -512,25 +602,39 @@ describe("storefront orders route", () => {
   async function retryRequest(body: unknown) {
     return storefrontOrdersRoute.request(
       "/payment-instructions/retry",
-      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) },
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      },
       { BETTER_AUTH_SECRET: "test-secret" } as never,
     );
   }
 
   async function signedRetryBody() {
-    const { token } = await createCheckoutAccessToken({ BETTER_AUTH_SECRET: "test-secret" } as never, "ORD-ABC-1234");
+    const { token } = await createCheckoutAccessToken(
+      { BETTER_AUTH_SECRET: "test-secret" } as never,
+      "ORD-ABC-1234",
+    );
     return { orderNumber: "ORD-ABC-1234", accessToken: token };
   }
 
   it("retries BankHub through POST and returns the fresh instructions", async () => {
-    vi.mocked(retryBankhubInitialization).mockResolvedValue({ status: "retried", order: pendingOrder() as never });
+    vi.mocked(retryBankhubInitialization).mockResolvedValue({
+      status: "retried",
+      order: pendingOrder() as never,
+    });
 
     const res = await retryRequest(await signedRetryBody());
     const body = (await res.json()) as any;
 
     expect(res.status).toBe(200);
     expect(retryBankhubInitialization).toHaveBeenCalledWith(db, expect.anything(), "ORD-ABC-1234");
-    expect(body.order).toMatchObject({ bankhubStatus: "initialized", paymentDescription: "DH123", retryAvailableAt: null });
+    expect(body.order).toMatchObject({
+      bankhubStatus: "initialized",
+      paymentDescription: "DH123",
+      retryAvailableAt: null,
+    });
     expect(body.bank.bankAccountNumber).toBe("9987996745");
   });
 
@@ -545,7 +649,10 @@ describe("storefront orders route", () => {
     const body = (await res.json()) as any;
 
     expect(res.status).toBe(200);
-    expect(body.order).toMatchObject({ bankhubStatus: "failed", retryAvailableAt: retryAt.toISOString() });
+    expect(body.order).toMatchObject({
+      bankhubStatus: "failed",
+      retryAvailableAt: retryAt.toISOString(),
+    });
     expect(body.bank).toBeNull();
   });
 
@@ -685,7 +792,15 @@ describe("storefront orders route", () => {
         handle: "champion-cup",
         status: "published",
       },
-      { id: 10, productId: 1, title: "Gold", sku: "SKU-1", priceAmount: 5000, referencePriceAmount: 200_000, vatRate: "8%" },
+      {
+        id: 10,
+        productId: 1,
+        title: "Gold",
+        sku: "SKU-1",
+        priceAmount: 5000,
+        referencePriceAmount: 200_000,
+        vatRate: "8%",
+      },
       { assetId: "asset-1", position: 0 },
       null,
     );
@@ -709,11 +824,9 @@ describe("storefront orders route", () => {
   it("continues checkout when MISA reports a duplicate VAT tax ID and queues the SaleOrder sync", async () => {
     vi.mocked(isMisaConfigured).mockReturnValue(true);
     vi.mocked(validateMisaCheckoutCustomer).mockRejectedValue(
-      new MisaRequestError(
-        "tax_code: Giá trị của Mã số thuế đã bị trùng.",
-        200,
-        { resource: "/Customers" },
-      ),
+      new MisaRequestError("tax_code: Giá trị của Mã số thuế đã bị trùng.", 200, {
+        resource: "/Customers",
+      }),
     );
     db.getQueue.push(
       {
@@ -722,13 +835,19 @@ describe("storefront orders route", () => {
         handle: "champion-cup",
         status: "published",
       },
-      { id: 10, productId: 1, title: "Gold", sku: "SKU-1", priceAmount: 5000, referencePriceAmount: 200_000, vatRate: "8%" },
+      {
+        id: 10,
+        productId: 1,
+        title: "Gold",
+        sku: "SKU-1",
+        priceAmount: 5000,
+        referencePriceAmount: 200_000,
+        vatRate: "8%",
+      },
       { assetId: "asset-1", position: 0 },
       null,
     );
-    db.returningQueue.push([
-      { id: 123, createdAt: new Date("2026-07-05T00:00:00.000Z") },
-    ]);
+    db.returningQueue.push([{ id: 123, createdAt: new Date("2026-07-05T00:00:00.000Z") }]);
 
     const res = await storefrontOrdersRoute.request(
       "/",
@@ -753,7 +872,15 @@ describe("storefront orders route", () => {
     vi.mocked(validateMisaCheckoutCustomer).mockResolvedValue(undefined as never);
     db.getQueue.push(
       { id: 1, title: "Champion Cup", handle: "champion-cup", status: "published" },
-      { id: 10, productId: 1, title: "Gold", sku: "SKU-1", priceAmount: 5000, referencePriceAmount: 200_000, vatRate: "8%" },
+      {
+        id: 10,
+        productId: 1,
+        title: "Gold",
+        sku: "SKU-1",
+        priceAmount: 5000,
+        referencePriceAmount: 200_000,
+        vatRate: "8%",
+      },
       { assetId: "asset-1", position: 0 },
       null,
     );
@@ -763,7 +890,11 @@ describe("storefront orders route", () => {
   function postMisaCheckout() {
     return storefrontOrdersRoute.request(
       "/",
-      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(validPayload) },
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(validPayload),
+      },
       { MISA_CLIENT_ID: "client", MISA_CLIENT_SECRET: "secret" } as never,
     );
   }
@@ -802,17 +933,11 @@ describe("storefront orders route", () => {
   it("still answers the shopper with the order when the MISA SaleOrder sync fails", async () => {
     queueMisaCheckoutOrder(131);
     vi.mocked(syncQueuedMisaOrder).mockResolvedValueOnce({ ok: false, message: "MISA down" });
-    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
 
     const res = await postMisaCheckout();
 
     expect(res.status).toBe(201);
     expect(((await res.json()) as any).order.orderNumber).toBe("131");
-    expect(consoleError).toHaveBeenCalledWith(
-      expect.stringContaining("left to the scheduled retry"),
-      expect.objectContaining({ orderId: 131, message: "MISA down" }),
-    );
-    consoleError.mockRestore();
   });
 
   it("does not hang checkout when MISA never answers: the shopper gets the order after the deadline", async () => {
@@ -829,10 +954,10 @@ describe("storefront orders route", () => {
 
       expect(res.status).toBe(201);
       expect(((await res.json()) as any).order.orderNumber).toBe("132");
-      expect(consoleWarn).toHaveBeenCalledWith(
-        "Checkout answered before integrations finished",
-        { orderId: 132, pending: ["misa"] },
-      );
+      expect(consoleWarn).toHaveBeenCalledWith("Checkout answered before integrations finished", {
+        orderId: 132,
+        pending: ["misa"],
+      });
       consoleWarn.mockRestore();
     } finally {
       vi.useRealTimers();
@@ -847,7 +972,15 @@ describe("storefront orders route", () => {
         handle: "champion-cup",
         status: "published",
       },
-      { id: 10, productId: 1, title: "Gold", sku: "SKU-1", priceAmount: 5000, referencePriceAmount: 200_000, vatRate: "8%" },
+      {
+        id: 10,
+        productId: 1,
+        title: "Gold",
+        sku: "SKU-1",
+        priceAmount: 5000,
+        referencePriceAmount: 200_000,
+        vatRate: "8%",
+      },
       { enabled: true },
       null,
       { assetId: "asset-1", position: 0 },
@@ -910,7 +1043,14 @@ describe("storefront orders route", () => {
         handle: "champion-cup",
         status: "published",
       },
-      { id: 10, productId: 1, title: "Gold", sku: "SKU-1", priceAmount: 5000, referencePriceAmount: null },
+      {
+        id: 10,
+        productId: 1,
+        title: "Gold",
+        sku: "SKU-1",
+        priceAmount: 5000,
+        referencePriceAmount: null,
+      },
       null,
       null,
       { assetId: "asset-1", position: 0 },
@@ -952,7 +1092,15 @@ describe("storefront orders route", () => {
         handle: "champion-cup",
         status: "published",
       },
-      { id: 10, productId: 1, title: "Gold", sku: "SKU-1", priceAmount: 5000, referencePriceAmount: 200_000, vatRate: "8%" },
+      {
+        id: 10,
+        productId: 1,
+        title: "Gold",
+        sku: "SKU-1",
+        priceAmount: 5000,
+        referencePriceAmount: 200_000,
+        vatRate: "8%",
+      },
       { enabled: false },
       {
         id: 50,
@@ -1068,9 +1216,7 @@ describe("storefront orders route", () => {
     expect(body.order.items[0].customizationPreview.values.text_1).toEqual({
       text: "Alice",
     });
-    expect(
-      body.order.items[0].customizationPreview.template.formFields[0].id,
-    ).toBe("text_1");
+    expect(body.order.items[0].customizationPreview.template.formFields[0].id).toBe("text_1");
     expect(JSON.stringify(body)).not.toContain("design");
   });
 
@@ -1110,8 +1256,7 @@ describe("storefront orders route", () => {
         }),
         backgroundSnapshotJson: JSON.stringify({
           assetId: "legacy-asset",
-          previewUrl:
-            "http://localhost/api/assets/products/legacy-asset/content",
+          previewUrl: "http://localhost/api/assets/products/legacy-asset/content",
           widthPx: null,
           heightPx: null,
         }),
@@ -1260,7 +1405,15 @@ describe("storefront orders route", () => {
         handle: "champion-cup",
         status: "published",
       },
-      { id: 10, productId: 1, title: "Gold", sku: "SKU-1", priceAmount: 5000, referencePriceAmount: 200_000, vatRate: "8%" },
+      {
+        id: 10,
+        productId: 1,
+        title: "Gold",
+        sku: "SKU-1",
+        priceAmount: 5000,
+        referencePriceAmount: 200_000,
+        vatRate: "8%",
+      },
       { assetId: "asset-1", position: 0 },
       {
         enabled: true,
@@ -1271,9 +1424,7 @@ describe("storefront orders route", () => {
       },
       { variantId: 10, assetId: "customization-asset-1" },
     );
-    db.returningQueue.push([
-      { id: 123, createdAt: new Date("2026-07-05T00:00:00.000Z") },
-    ]);
+    db.returningQueue.push([{ id: 123, createdAt: new Date("2026-07-05T00:00:00.000Z") }]);
 
     const res = await storefrontOrdersRoute.request("/", {
       method: "POST",
@@ -1310,10 +1461,7 @@ describe("storefront orders route", () => {
     expect(res.status).toBe(201);
 
     const orderItemInsert = db.valuesCalls.find(
-      (value: any) =>
-        value &&
-        typeof value === "object" &&
-        "customizationSnapshotJson" in value,
+      (value: any) => value && typeof value === "object" && "customizationSnapshotJson" in value,
     ) as
       | {
           backgroundSnapshotJson: string | null;
@@ -1323,9 +1471,7 @@ describe("storefront orders route", () => {
     const backgroundSnapshot = orderItemInsert?.backgroundSnapshotJson
       ? JSON.parse(orderItemInsert.backgroundSnapshotJson)
       : null;
-    const snapshot = orderItemInsert
-      ? JSON.parse(orderItemInsert.customizationSnapshotJson)
-      : null;
+    const snapshot = orderItemInsert ? JSON.parse(orderItemInsert.customizationSnapshotJson) : null;
 
     expect(backgroundSnapshot?.assetId).toBe("customization-asset-1");
 
@@ -1347,7 +1493,15 @@ describe("storefront orders route", () => {
         handle: "champion-cup",
         status: "published",
       },
-      { id: 10, productId: 1, title: "Gold", sku: "SKU-1", priceAmount: 5000, referencePriceAmount: 200_000, vatRate: "8%" },
+      {
+        id: 10,
+        productId: 1,
+        title: "Gold",
+        sku: "SKU-1",
+        priceAmount: 5000,
+        referencePriceAmount: 200_000,
+        vatRate: "8%",
+      },
       { assetId: "asset-1", position: 0 },
       {
         enabled: true,
@@ -1398,10 +1552,7 @@ describe("storefront orders route", () => {
     expect(res.status).toBe(201);
 
     const updatedOrderItem = db.updateValuesCalls.find(
-      (value: any) =>
-        value &&
-        typeof value === "object" &&
-        "backgroundSnapshotJson" in value,
+      (value: any) => value && typeof value === "object" && "backgroundSnapshotJson" in value,
     ) as
       | {
           backgroundSnapshotJson: string | null;

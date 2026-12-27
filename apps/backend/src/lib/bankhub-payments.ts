@@ -22,7 +22,10 @@ export type BankhubStatus = "pending" | "initialized" | "failed" | "not_configur
 
 /** Customer block shared by transaction init (3.2.2) and webhook responses (3.2.3). */
 export function buildBankhubCustomer(
-  order: Pick<OrderRow, "customerName" | "customerPhone" | "customerEmail" | "vatDetailsJson" | "primaryAddressJson">,
+  order: Pick<
+    OrderRow,
+    "customerName" | "customerPhone" | "customerEmail" | "vatDetailsJson" | "primaryAddressJson"
+  >,
 ): BankhubCustomer {
   const vat = parseVatDetails(order.vatDetailsJson);
   const address = vat?.address || parseOrderAddress(order.primaryAddressJson)?.line1 || "";
@@ -180,11 +183,21 @@ export async function retryBankhubInitialization(
   if (claimed) {
     return {
       status: "retried",
-      order: await initializeBankhubForOrder(db, bindings, claimed, undefined, "payment_instructions"),
+      order: await initializeBankhubForOrder(
+        db,
+        bindings,
+        claimed,
+        undefined,
+        "payment_instructions",
+      ),
     };
   }
 
-  const [order] = await db.select().from(orders).where(eq(orders.orderNumber, orderNumber)).limit(1);
+  const [order] = await db
+    .select()
+    .from(orders)
+    .where(eq(orders.orderNumber, orderNumber))
+    .limit(1);
   if (!order) return { status: "not_found" };
   if (order.paymentMethod !== "bank_transfer" || order.paymentStatus !== "pending") {
     return { status: "not_awaiting_payment", order };
@@ -337,7 +350,9 @@ async function applyBankhubWebhookRecord(
         .where(eq(paymentTransactions.transId, record.transId))
         .limit(1);
       return {
-        response: stored ? (JSON.parse(stored.responseJson) as BankhubWebhookRecordResponse) : response,
+        response: stored
+          ? (JSON.parse(stored.responseJson) as BankhubWebhookRecordResponse)
+          : response,
         creditedOrderId: null,
       };
     }
@@ -370,7 +385,8 @@ async function applyBankhubWebhookRecord(
         : {}),
     };
     if (matchStatus === "matched") bankhubLogger.info(recordLog);
-    else bankhubLogger.warn(recordLog);
+    // Money arrived without a matching order: an operator has to assign it.
+    else bankhubLogger.warn({ ...recordLog, alertKey: `bankhub.${matchStatus}.${record.transId}` });
     if (order && applied && applied.paymentStatus === "paid" && order.paymentStatus !== "paid") {
       bankhubLogger.info({
         event: "bankhub.order.paid",
@@ -408,9 +424,14 @@ export async function processBankhubWebhookMessage(
     if (stored.length > 0) {
       const incoming = new Set(records.map((record) => record.transId));
       const storedIds = new Set(stored.map((row) => row.transId));
-      const same = incoming.size === storedIds.size && [...incoming].every((id) => storedIds.has(id));
+      const same =
+        incoming.size === storedIds.size && [...incoming].every((id) => storedIds.has(id));
       if (!same) {
-        bankhubLogger.warn({ event: "bankhub.webhook.msg_id_reused", msgId, storedCount: storedIds.size });
+        bankhubLogger.warn({
+          event: "bankhub.webhook.msg_id_reused",
+          msgId,
+          storedCount: storedIds.size,
+        });
         return { ok: false as const, reason: "msg_id_reused" as const };
       }
     }
@@ -437,7 +458,9 @@ export async function listUnmatchedPaymentTransactions(db: Database) {
   return db
     .select()
     .from(paymentTransactions)
-    .where(and(eq(paymentTransactions.matchStatus, "unmatched"), isNull(paymentTransactions.orderId)))
+    .where(
+      and(eq(paymentTransactions.matchStatus, "unmatched"), isNull(paymentTransactions.orderId)),
+    )
     .orderBy(desc(paymentTransactions.createdAt), desc(paymentTransactions.id));
 }
 
@@ -474,11 +497,13 @@ export async function assignUnmatchedTransaction(
     const claimed = await tx
       .update(paymentTransactions)
       .set({ orderId: order.id, matchStatus: "matched" })
-      .where(and(
-        eq(paymentTransactions.id, transactionId),
-        isNull(paymentTransactions.orderId),
-        eq(paymentTransactions.matchStatus, "unmatched"),
-      ))
+      .where(
+        and(
+          eq(paymentTransactions.id, transactionId),
+          isNull(paymentTransactions.orderId),
+          eq(paymentTransactions.matchStatus, "unmatched"),
+        ),
+      )
       .returning({ amount: paymentTransactions.amount, transId: paymentTransactions.transId });
     if (!claimed[0]) return { ok: false as const, reason: "already_matched" as const };
 

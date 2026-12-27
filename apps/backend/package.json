@@ -15,6 +15,7 @@
     "db:generate": "drizzle-kit generate",
     "db:push": "drizzle-kit push",
     "db:migrate": "drizzle-kit migrate",
+    "alerts:test": "vpx --env-file=.env scripts/telegram-test.ts",
     "seed:pricing": "tsx scripts/seed-pricing.ts",
     "seed:pricing:build": "tsx scripts/build-pricing-seed.ts"
   },

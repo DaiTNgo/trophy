@@ -2,6 +2,7 @@ import { and, eq, isNull, lt, lte, or, type SQL } from "drizzle-orm";
 import { getDb } from "../db/client";
 import { orders } from "../db/schema";
 import type { AppBindings } from "./env";
+import { logger } from "./logger";
 import { isMisaConfigured, syncMisaOrder } from "./misa";
 import { pushMisaPaymentsForOrders } from "./misa-payment-sync";
 import { OUTBOX_BATCH_SIZE, outboxRetryAt } from "./outbox-schedule";
@@ -71,11 +72,12 @@ export async function runMisaOrderSync(
         misaNextAttemptAt: nextMisaRetryAt(attempts),
       })
       .where(eq(orders.id, orderId));
+    logger.error({ event: "misa.order.failed", orderId, attempts, message });
     return { ok: false, message };
   }
 
   await pushMisaPaymentsForOrders(env, [orderId]).catch((error) =>
-    console.error("MISA payment push after order sync failed", { orderId, error }),
+    logger.error({ event: "misa.payment.trigger_failed", orderId, err: error }),
   );
   return { ok: true };
 }

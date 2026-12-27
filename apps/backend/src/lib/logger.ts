@@ -1,4 +1,8 @@
 import pino from "pino";
+import { alertFromLog } from "./telegram-alert";
+
+const ERROR_LEVEL = 50;
+const FATAL_LEVEL = 60;
 
 const env = process.env.NODE_ENV;
 const isDev = env !== "production" && env !== "test";
@@ -56,12 +60,32 @@ export const logger = pino(
     // Log files persist on disk; never write session cookies or credentials.
     redact: {
       paths: [
-        'req.headers.cookie',
-        'req.headers.authorization',
+        "req.headers.cookie",
+        "req.headers.authorization",
         'req.headers["x-api-key"]',
         'res.headers["set-cookie"]',
       ],
       censor: "[redacted]",
+    },
+    hooks: {
+      // Error lines (and lines with an `alertKey`) also go to the operator's Telegram chat.
+      logMethod(args, method, level) {
+        const [first, second] = args as unknown[];
+        const fields = (
+          first instanceof Error ? { err: first } : first && typeof first === "object" ? first : {}
+        ) as Record<string, unknown>;
+        // Browser logs arrive on a public endpoint: anyone could use them to spam the chat.
+        const fromClient = this.bindings().source === "client";
+        if (!fromClient && (level >= ERROR_LEVEL || fields.alertKey)) {
+          const message = typeof first === "string" ? first : second;
+          alertFromLog(
+            fields,
+            typeof message === "string" ? message : undefined,
+            level >= FATAL_LEVEL,
+          );
+        }
+        method.apply(this, args);
+      },
     },
   },
   buildTransport(),
