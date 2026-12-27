@@ -1,12 +1,45 @@
 import { isDefaultFontFamilyId } from "@trophy/customization";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
+import * as v from "valibot";
 import { getDb } from "../../db/client";
 import { brandColors, fontFamilies } from "../../db/schema";
 import type { AppEnv } from "../../lib/env";
-import { jsonError } from "../../lib/validation";
+import { jsonError, parseJson } from "../../lib/validation";
 import { fontResponse } from "../../lib/asset-response";
 import { buildBrandFontKey } from "../../lib/storage-keys";
+
+const requiredText = (message: string) => v.pipe(v.string(message), v.trim(), v.nonEmpty(message));
+
+const createColorSchema = v.object({
+  id: requiredText("Color id is required"),
+  name: requiredText("Color name is required"),
+  hexCode: v.pipe(
+    requiredText("Hex code is required"),
+    v.regex(/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i, "Hex code must look like #RGB or #RRGGBB"),
+  ),
+});
+
+// null (or an empty string) clears a variant; a missing key leaves it unchanged. Other keys are dropped.
+const fontAssetId = v.optional(
+  v.pipe(
+    v.nullable(v.string("Font asset id must be a string or null")),
+    v.transform((value) => value || null),
+  ),
+);
+
+const fontAssetsSchema = v.object({
+  regularAssetId: fontAssetId,
+  boldAssetId: fontAssetId,
+  italicAssetId: fontAssetId,
+  boldItalicAssetId: fontAssetId,
+});
+
+const createFontSchema = v.object({
+  id: requiredText("Font family id is required"),
+  name: requiredText("Font family name is required"),
+  ...fontAssetsSchema.entries,
+});
 
 export const adminBrandAssetsRoute = new Hono<AppEnv>()
   .get("/colors", async (c) => {
@@ -15,15 +48,11 @@ export const adminBrandAssetsRoute = new Hono<AppEnv>()
     return c.json({ colors });
   })
   .post("/colors", async (c) => {
-    const body = await c.req.json();
-    const { id, name, hexCode } = body;
-    if (!id || !name || !hexCode) return jsonError(c, 400, "Missing required fields");
+    const body = await parseJson(c, createColorSchema);
+    if (!body.success) return body.response;
 
     const db = getDb(c.env);
-    const [color] = await db
-      .insert(brandColors)
-      .values({ id, name, hexCode })
-      .returning();
+    const [color] = await db.insert(brandColors).values(body.output).returning();
 
     return c.json({ color });
   })
@@ -46,28 +75,26 @@ export const adminBrandAssetsRoute = new Hono<AppEnv>()
     );
   })
   .post("/fonts", async (c) => {
-    const body = await c.req.json();
-    const { id, name, regularAssetId, boldAssetId, italicAssetId, boldItalicAssetId } = body;
-    if (!id || !name) return jsonError(c, 400, "Missing required fields");
-    if (isDefaultFontFamilyId(String(id))) {
-      return jsonError(c, 422, `"${id}" is a built-in font family id and cannot be used for an uploaded font.`);
+    const body = await parseJson(c, createFontSchema);
+    if (!body.success) return body.response;
+    const { id } = body.output;
+    if (isDefaultFontFamilyId(id)) {
+      return jsonError(
+        c,
+        422,
+        `"${id}" is a built-in font family id and cannot be used for an uploaded font.`,
+      );
     }
 
     const db = getDb(c.env);
-    const existing = await db.select({ id: fontFamilies.id }).from(fontFamilies).where(eq(fontFamilies.id, id));
-    if (existing.length > 0) return jsonError(c, 409, `A font family with id "${id}" already exists.`);
+    const existing = await db
+      .select({ id: fontFamilies.id })
+      .from(fontFamilies)
+      .where(eq(fontFamilies.id, id));
+    if (existing.length > 0)
+      return jsonError(c, 409, `A font family with id "${id}" already exists.`);
 
-    const [font] = await db
-      .insert(fontFamilies)
-      .values({
-        id,
-        name,
-        regularAssetId: regularAssetId || null,
-        boldAssetId: boldAssetId || null,
-        italicAssetId: italicAssetId || null,
-        boldItalicAssetId: boldItalicAssetId || null,
-      })
-      .returning();
+    const [font] = await db.insert(fontFamilies).values(body.output).returning();
 
     return c.json({ font });
   })
@@ -79,22 +106,9 @@ export const adminBrandAssetsRoute = new Hono<AppEnv>()
   })
   .patch("/fonts/:id", async (c) => {
     const id = c.req.param("id");
-    const body = await c.req.json();
-
-    // Only allow patching the four asset ID columns; ignore everything else.
-    const allowed: Array<keyof typeof fontFamilies.$inferInsert> = [
-      "regularAssetId",
-      "boldAssetId",
-      "italicAssetId",
-      "boldItalicAssetId",
-    ];
-    const patch: Partial<typeof fontFamilies.$inferInsert> = {};
-    for (const key of allowed) {
-      if (key in body) {
-        // Allow explicit null to clear a variant; coerce undefined → skip.
-        (patch as Record<string, unknown>)[key] = body[key] ?? null;
-      }
-    }
+    const body = await parseJson(c, fontAssetsSchema);
+    if (!body.success) return body.response;
+    const patch = body.output;
 
     if (Object.keys(patch).length === 0) {
       return jsonError(c, 400, "No patchable fields provided");

@@ -2,6 +2,16 @@
 
 ## Current Session
 
+- 2026-12-27: **Checked the dependency upgrade (Hono 5) and fixed what it exposed.**
+  - Hono 5.0.4 -> 5.0.6 in backend and admin; `body-parser` 2.4.0 and `qs` 6.17.2 in the lockfile. No code uses an API that Hono 5 removed. `c.req.json()` is now `unknown`; `routes/admin/brand-assets.ts` types its bodies.
+  - List totals: `count(*)` reached the API as a string (Postgres bigint). All six list queries now map it to a number; `routes/list-totals.test.ts` covers three routes with a real Drizzle instance.
+  - Storefront `categorySummary` was "[object Object]"; it is now `{ vi, en } | null`, English falling back to Vietnamese per category.
+  - Fixed type errors in `packages/customization/src/index.test.ts`.
+  - Verified: `./init.sh` passes, backend tests 670/670 after the brand asset validation, admin, storefront and shared package tests and checks pass, built backend and storefront smoke-tested on the local database. Not tested: admin login, uploads, MISA/JetPay, Docker images.
+  - `exceljs` advisories: `pnpm-workspace.yaml` overrides `exceljs>unzipper` to ^0.12.5 and `exceljs>uuid` to ^11.1.1 (exceljs has no newer stable release). The five real price list / ward files read and round-trip identically before and after; the overrides also reach `pnpm deploy --prod`. Remove the overrides if exceljs ships a fixed release. After this: `./init.sh` passes, backend 673/673, admin 79, storefront 46.
+  - Open: `pnpm audit --prod` has one item left, `esbuild` (moderate) through `drizzle-kit`. The full audit also lists dev-only packages (`undici`, `ws`, `sharp`, `semver`, `postcss-selector-parser`).
+  - Brand assets: color and font bodies in `routes/admin/brand-assets.ts` are validated with valibot (hex code must be `#RGB` or `#RRGGBB`); contract tests in `brand-assets.test.ts`. The Colors page shows the validation message.
+
 - 2026-12-27: **Backend errors alert a Telegram chat.**
   - `lib/telegram-alert.ts`, called from a pino `logMethod` hook in `lib/logger.ts`: every line at `error`+ and any line with an `alertKey` (unmatched bank transfers). Browser logs are excluded. Same problem once per 15 min plus a repeat count, max 20 different problems per window; only allowlisted fields leave the server. Off unless `TELEGRAM_BOT_TOKEN` and `TELEGRAM_ALERT_CHAT_ID` are set.
   - `index.ts`: scheduled task rejections were swallowed by `Promise.allSettled`; each is now logged. Uncaught exceptions / unhandled rejections are logged, alerted, then exit 1.

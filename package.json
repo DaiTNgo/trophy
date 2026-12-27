@@ -1,6 +1,10 @@
 {
   "name": "trophy",
   "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
     "build": "turbo run build",
     "dev": "turbo run dev",
@@ -8,7 +12,8 @@
     "format": "prettier --write \"**/*.{ts,tsx,md}\"",
     "check-types": "turbo run check-types",
     "dockhand": "docker compose -f docker-compose.dockhand.yml up -d",
-    "dockhand:down": "docker compose -f docker-compose.dockhand.yml down"
+    "dockhand:down": "docker compose -f docker-compose.dockhand.yml down",
+    "prepare": "vp config"
   },
   "devDependencies": {
     "prettier": "^3.10.1",
@@ -16,16 +21,12 @@
     "typescript": "6.0.3",
     "vite-plus": "catalog:"
   },
-  "packageManager": "pnpm@11.18.0",
-  "engines": {
-    "node": ">=26"
-  },
-  "workspaces": [
-    "apps/*",
-    "packages/*"
-  ],
   "overrides": {
     "braces": ">=3.0.4",
     "esbuild": ">=0.24.3"
-  }
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "packageManager": "pnpm@11.18.0"
 }

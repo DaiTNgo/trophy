@@ -1,4 +1,15 @@
-import { and, asc, desc, eq, inArray, like, lte, or, sql, count as drizzleCount } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  inArray,
+  like,
+  lte,
+  or,
+  sql,
+  count as drizzleCount,
+} from "drizzle-orm";
 import { isPurchasable, shopperDisplayPrice } from "../../lib/pricing/purchasability";
 import { Hono } from "hono";
 import * as v from "valibot";
@@ -13,10 +24,7 @@ import {
   productVariants,
   users,
 } from "../../db/schema";
-import {
-  flipDueScheduledArticles,
-  markRowsPublished,
-} from "../../lib/article-publish";
+import { flipDueScheduledArticles, markRowsPublished } from "../../lib/article-publish";
 import { hydrateAndResolveTranslations } from "../../lib/catalog-translation";
 import type { AppEnv } from "../../lib/env";
 import { DEFAULT_LOCALE, localeSchema, type Locale } from "../../lib/locale";
@@ -75,7 +83,10 @@ export const storefrontArticlesRoute = new Hono<AppEnv>()
   .get("/categories", async (c) => {
     const db = getDb(c.env);
     const now = new Date();
-    const parsedQuery = v.safeParse(v.object({ locale: v.optional(localeSchema, DEFAULT_LOCALE) }), c.req.query());
+    const parsedQuery = v.safeParse(
+      v.object({ locale: v.optional(localeSchema, DEFAULT_LOCALE) }),
+      c.req.query(),
+    );
     const locale = parsedQuery.success ? parsedQuery.output.locale : DEFAULT_LOCALE;
 
     // Only categories that have at least one published article
@@ -89,10 +100,7 @@ export const storefrontArticlesRoute = new Hono<AppEnv>()
         articleCount: drizzleCount(articles.id),
       })
       .from(articleCategories)
-      .leftJoin(
-        articleCategoryLinks,
-        eq(articleCategories.id, articleCategoryLinks.categoryId),
-      )
+      .leftJoin(articleCategoryLinks, eq(articleCategories.id, articleCategoryLinks.categoryId))
       .leftJoin(
         articles,
         and(
@@ -101,11 +109,24 @@ export const storefrontArticlesRoute = new Hono<AppEnv>()
           lte(articles.publishedAt, now),
         ),
       )
-      .groupBy(articleCategories.id, articleCategories.name, articleCategories.slug, articleCategories.description, articleCategories.displayOrder)
+      .groupBy(
+        articleCategories.id,
+        articleCategories.name,
+        articleCategories.slug,
+        articleCategories.description,
+        articleCategories.displayOrder,
+      )
       .having(({ articleCount }) => sql`${articleCount} > 0`)
       .orderBy(asc(articleCategories.displayOrder), asc(articleCategories.name));
 
-    const items = rows.map((r) => ({ id: r.id, name: r.name, slug: r.slug, description: r.description, displayOrder: r.displayOrder, articleCount: r.articleCount }));
+    const items = rows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      slug: r.slug,
+      description: r.description,
+      displayOrder: r.displayOrder,
+      articleCount: r.articleCount,
+    }));
 
     await hydrateAndResolveTranslations(
       db,
@@ -161,7 +182,10 @@ export const storefrontArticlesRoute = new Hono<AppEnv>()
           ? or(
               like(articles.title, `%${query.q}%`),
               like(articles.excerpt, `%${query.q}%`),
-              inArray(articles.id, translatedIds.map((t) => t.articleId)),
+              inArray(
+                articles.id,
+                translatedIds.map((t) => t.articleId),
+              ),
             )
           : or(
               like(articles.title, `%${query.q}%`),
@@ -171,10 +195,13 @@ export const storefrontArticlesRoute = new Hono<AppEnv>()
     }
 
     if (query.category) {
-      const cat = (await db
-        .select({ id: articleCategories.id })
-        .from(articleCategories)
-        .where(eq(articleCategories.slug, query.category)).limit(1))[0];
+      const cat = (
+        await db
+          .select({ id: articleCategories.id })
+          .from(articleCategories)
+          .where(eq(articleCategories.slug, query.category))
+          .limit(1)
+      )[0];
       if (cat) {
         const articleIdsInCat = await db
           .select({ articleId: articleCategoryLinks.articleId })
@@ -184,7 +211,10 @@ export const storefrontArticlesRoute = new Hono<AppEnv>()
           return c.json({ items: [], page, limit, total: 0 }, 200);
         }
         baseConditions.push(
-          inArray(articles.id, articleIdsInCat.map((r) => r.articleId)),
+          inArray(
+            articles.id,
+            articleIdsInCat.map((r) => r.articleId),
+          ),
         );
       } else {
         return c.json({ items: [], page, limit, total: 0 }, 200);
@@ -206,9 +236,11 @@ export const storefrontArticlesRoute = new Hono<AppEnv>()
         .limit(limit)
         .offset(offset),
       db
-        .select({ count: sql<number>`count(*)` })
+        .select({ count: sql`count(*)`.mapWith(Number) })
         .from(articles)
-        .where(where).limit(1).then((rows) => rows[0]),
+        .where(where)
+        .limit(1)
+        .then((rows) => rows[0]),
     ]);
 
     const total = countRow?.count ?? 0;
@@ -288,20 +320,23 @@ export const storefrontArticlesRoute = new Hono<AppEnv>()
     const parsedQuery = v.safeParse(detailQuerySchema, c.req.query());
     const locale: Locale = parsedQuery.success ? parsedQuery.output.locale : DEFAULT_LOCALE;
 
-    const row = (await db
-      .select({
-        article: articles,
-        authorName: users.name,
-      })
-      .from(articles)
-      .leftJoin(users, eq(articles.authorId, users.id))
-      .where(
-        and(
-          eq(articles.slug, slug),
-          inArray(articles.status, ["published", "scheduled"]),
-          lte(articles.publishedAt, now),
-        ),
-      ).limit(1))[0];
+    const row = (
+      await db
+        .select({
+          article: articles,
+          authorName: users.name,
+        })
+        .from(articles)
+        .leftJoin(users, eq(articles.authorId, users.id))
+        .where(
+          and(
+            eq(articles.slug, slug),
+            inArray(articles.status, ["published", "scheduled"]),
+            lte(articles.publishedAt, now),
+          ),
+        )
+        .limit(1)
+    )[0];
 
     if (!row) return c.json({ error: "Not found" }, 404);
 
@@ -349,10 +384,7 @@ export const storefrontArticlesRoute = new Hono<AppEnv>()
         .from(articleProductLinks)
         .innerJoin(products, eq(articleProductLinks.productId, products.id))
         .where(
-          and(
-            eq(articleProductLinks.articleId, row.article.id),
-            eq(products.status, "published"),
-          ),
+          and(eq(articleProductLinks.articleId, row.article.id), eq(products.status, "published")),
         )
         .orderBy(asc(articleProductLinks.displayOrder)),
     ]);
@@ -376,10 +408,7 @@ export const storefrontArticlesRoute = new Hono<AppEnv>()
       if (isPurchasable(vp)) purchasableProducts.add(vp.productId);
       const price = shopperDisplayPrice(vp);
       const current = minPriceByProduct.get(vp.productId);
-      if (
-        price !== null &&
-        (current === undefined || current === null || price < current)
-      ) {
+      if (price !== null && (current === undefined || current === null || price < current)) {
         minPriceByProduct.set(vp.productId, price);
       }
     }
@@ -389,7 +418,10 @@ export const storefrontArticlesRoute = new Hono<AppEnv>()
       title: p.productTitle,
       handle: p.productHandle,
       thumbnailUrl: p.productThumbnailAssetId
-        ? (toAbsoluteAssetUrl(c, `/api/assets/products/${p.productThumbnailAssetId}/content`) as string)
+        ? (toAbsoluteAssetUrl(
+            c,
+            `/api/assets/products/${p.productThumbnailAssetId}/content`,
+          ) as string)
         : null,
       minPrice: minPriceByProduct.get(p.productId) ?? null,
       purchasable: purchasableProducts.has(p.productId),

@@ -1,14 +1,4 @@
-import {
-  and,
-  asc,
-  desc,
-  eq,
-  inArray,
-  isNull,
-  or,
-  sql,
-  type SQL,
-} from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { toAbsoluteAssetUrl } from "../../lib/url";
 import * as v from "valibot";
@@ -37,8 +27,8 @@ const querySchema = v.object({
       v.string(),
       v.trim(),
       v.maxLength(255),
-      v.transform((value) => (value.length === 0 ? undefined : value))
-    )
+      v.transform((value) => (value.length === 0 ? undefined : value)),
+    ),
   ),
 });
 
@@ -94,9 +84,11 @@ export async function loadListingPage(
       .limit(limit)
       .offset(offset),
     db
-      .select({ total: sql<number>`count(*)` })
+      .select({ total: sql`count(*)`.mapWith(Number) })
       .from(products)
-      .where(whereClause).limit(1).then((rows) => rows[0]),
+      .where(whereClause)
+      .limit(1)
+      .then((rows) => rows[0]),
   ]);
 
   const productIds = items.map((item) => item.id);
@@ -110,19 +102,14 @@ export async function loadListingPage(
             name: productCategories.name,
           })
           .from(productCategoryLinks)
-          .innerJoin(
-            productCategories,
-            eq(productCategoryLinks.categoryId, productCategories.id),
-          )
+          .innerJoin(productCategories, eq(productCategoryLinks.categoryId, productCategories.id))
           .where(
             and(
               inArray(productCategoryLinks.productId, productIds),
               eq(productCategories.visibility, "public"),
             ),
           )
-      : Promise.resolve(
-          [] as Array<{ productId: number; categoryId: number; name: string }>,
-        ),
+      : Promise.resolve([] as Array<{ productId: number; categoryId: number; name: string }>),
     productIds.length > 0
       ? db
           .select({
@@ -191,9 +178,7 @@ export async function loadListingPage(
     variantsByProductId.set(row.productId, current);
   }
 
-  const customizationByProductId = new Map(
-    customizationRows.map((row) => [row.productId, row]),
-  );
+  const customizationByProductId = new Map(customizationRows.map((row) => [row.productId, row]));
 
   const listingItems = resolvedItems.map((item) =>
     buildListingItem(
@@ -237,7 +222,7 @@ async function loadBestSellersPage(
         where ${productCategoryLinks.productId} = ${products.id}
           and ${productCategories.handle} = ${categoryHandle}
           and ${productCategories.visibility} = 'public'
-      )`
+      )`,
     );
   }
   const whereClause = and(...conditions);
@@ -262,10 +247,13 @@ async function loadBestSellersPage(
     .orderBy(asc(sourceTier), desc(salesPriority), desc(products.id))
     .limit(limit)
     .offset(offset);
-  const totalResult = (await db
-    .select({ total: sql<number>`count(*)` })
-    .from(products)
-    .where(whereClause).limit(1))[0];
+  const totalResult = (
+    await db
+      .select({ total: sql`count(*)`.mapWith(Number) })
+      .from(products)
+      .where(whereClause)
+      .limit(1)
+  )[0];
   const productIds = rankedRows.map((row) => row.id);
 
   if (productIds.length === 0) {
@@ -279,9 +267,7 @@ async function loadBestSellersPage(
     productIds.length,
     0,
   );
-  const itemsByProductId = new Map(
-    details.items.map((item) => [item.id, item]),
-  );
+  const itemsByProductId = new Map(details.items.map((item) => [item.id, item]));
 
   return {
     items: productIds.flatMap((id) => {
@@ -308,12 +294,7 @@ export const storefrontCollectionsRoute = new Hono<AppEnv>()
         visibility: productCollections.visibility,
       })
       .from(productCollections)
-      .where(
-        or(
-          eq(productCollections.visibility, "public"),
-          isNull(productCollections.visibility),
-        ),
-      )
+      .where(or(eq(productCollections.visibility, "public"), isNull(productCollections.visibility)))
       .orderBy(asc(productCollections.position));
 
     const resolvedItems = await hydrateTranslations(
@@ -329,9 +310,7 @@ export const storefrontCollectionsRoute = new Hono<AppEnv>()
         items: resolvedItems.map((item) => ({
           ...item,
           visibility: item.visibility ?? "public",
-          imageUrl: item.imageUrl
-            ? (toAbsoluteAssetUrl(c, item.imageUrl) as string)
-            : null,
+          imageUrl: item.imageUrl ? (toAbsoluteAssetUrl(c, item.imageUrl) as string) : null,
         })),
       },
       200,
@@ -348,27 +327,24 @@ export const storefrontCollectionsRoute = new Hono<AppEnv>()
     }
     const customizable = parsedQuery.output.customizable;
     const page = Math.max(1, Number(c.req.query("page")) || 1);
-    const limit = Math.min(
-      100,
-      Math.max(1, Number(c.req.query("limit")) || 20),
-    );
+    const limit = Math.min(100, Math.max(1, Number(c.req.query("limit")) || 20));
     const offset = (page - 1) * limit;
 
-    const collection = (await db
-      .select({
-        id: productCollections.id,
-        visibility: productCollections.visibility,
-      })
-      .from(productCollections)
-      .where(
-        and(
-          eq(productCollections.handle, parsed.output.handle),
-          or(
-            eq(productCollections.visibility, "public"),
-            isNull(productCollections.visibility),
+    const collection = (
+      await db
+        .select({
+          id: productCollections.id,
+          visibility: productCollections.visibility,
+        })
+        .from(productCollections)
+        .where(
+          and(
+            eq(productCollections.handle, parsed.output.handle),
+            or(eq(productCollections.visibility, "public"), isNull(productCollections.visibility)),
           ),
-        ),
-      ).limit(1))[0];
+        )
+        .limit(1)
+    )[0];
 
     if (parsed.output.handle === "best-sellers") {
       const listing = await loadBestSellersPage(
@@ -418,8 +394,8 @@ export const storefrontCollectionsRoute = new Hono<AppEnv>()
               and ${productCollectionLinks.collectionId} = ${collection.id}
               and ${products.status} = 'published'
               and ${products.deletedAt} is null
-          )`
-        )
+          )`,
+        ),
       )
       .orderBy(asc(productCategories.position), asc(productCategories.id));
 
@@ -458,7 +434,7 @@ export const storefrontCollectionsRoute = new Hono<AppEnv>()
           where ${productCategoryLinks.productId} = ${products.id}
             and ${productCategories.handle} = ${parsedQuery.output.category}
             and ${productCategories.visibility} = 'public'
-        )`
+        )`,
       );
     }
     const customizableCondition = buildCustomizableCondition(customizable);

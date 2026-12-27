@@ -201,11 +201,15 @@ describe("editor-model customization", () => {
     const values = createDefaultFormValues(hiddenTemplate);
     values.field_curved_name = { text: "" };
 
-    expect(getOrderedFormFields(hiddenTemplate).map((field) => field.layerId)).not.toContain("curved_name");
-    expect(validateCustomizationValues({ template: hiddenTemplate, values }).valid).toBe(true);
-    expect(buildDesignFromForm({ template: hiddenTemplate, values }).layers.map((layer) => layer.layerId)).not.toContain(
+    expect(getOrderedFormFields(hiddenTemplate).map((field) => field.layerId)).not.toContain(
       "curved_name",
     );
+    expect(validateCustomizationValues({ template: hiddenTemplate, values }).valid).toBe(true);
+    expect(
+      buildDesignFromForm({ template: hiddenTemplate, values }).layers.map(
+        (layer) => layer.layerId,
+      ),
+    ).not.toContain("curved_name");
   });
 });
 
@@ -250,11 +254,15 @@ describe("dynamic font capabilities", () => {
   });
 
   it("normalizes unsupported shopper styles to an uploaded variant", () => {
-    expect(normalizeFontStyle({ fontFamily: "inter", isBold: true, isItalic: true, dynamicFonts })).toEqual({
+    expect(
+      normalizeFontStyle({ fontFamily: "inter", isBold: true, isItalic: true, dynamicFonts }),
+    ).toEqual({
       isBold: true,
       isItalic: false,
     });
-    expect(normalizeFontStyle({ fontFamily: "inter", isBold: false, isItalic: true, dynamicFonts })).toEqual({
+    expect(
+      normalizeFontStyle({ fontFamily: "inter", isBold: false, isItalic: true, dynamicFonts }),
+    ).toEqual({
       isBold: false,
       isItalic: false,
     });
@@ -368,9 +376,11 @@ describe("product-owned customization validation", () => {
       formFields: CLIPART_CATEGORY_TEMPLATE.formFields,
     };
 
-    expect(validateProductCustomizationForPublish(invalidCustomization).issues.map((issue) => issue.code)).toContain(
-      "CLIPART_POLICY_INVALID",
-    );
+    expect(
+      validateProductCustomizationForPublish(invalidCustomization).issues.map(
+        (issue) => issue.code,
+      ),
+    ).toContain("CLIPART_POLICY_INVALID");
   });
 
   it("blocks publish when allowed-category clipart layers have no categories", () => {
@@ -387,9 +397,11 @@ describe("product-owned customization validation", () => {
       formFields: UPLOAD_OR_CLIPART_TEMPLATE.formFields,
     };
 
-    expect(validateProductCustomizationForPublish(invalidCustomization).issues.map((issue) => issue.code)).toContain(
-      "CLIPART_POLICY_INVALID",
-    );
+    expect(
+      validateProductCustomizationForPublish(invalidCustomization).issues.map(
+        (issue) => issue.code,
+      ),
+    ).toContain("CLIPART_POLICY_INVALID");
   });
 
   it("rejects fixed clipart as a source policy", () => {
@@ -402,9 +414,11 @@ describe("product-owned customization validation", () => {
       ),
     };
 
-    expect(validateProductCustomizationForPublish(invalidCustomization).issues.map((issue) => issue.code)).toContain(
-      "CLIPART_POLICY_INVALID",
-    );
+    expect(
+      validateProductCustomizationForPublish(invalidCustomization).issues.map(
+        (issue) => issue.code,
+      ),
+    ).toContain("CLIPART_POLICY_INVALID");
   });
 
   it("accepts customization when form field label has only Vietnamese", () => {
@@ -537,7 +551,9 @@ describe("clipart value validation", () => {
       categoryId: "sports",
     };
 
-    expect(validateCustomizationValues({ template: CLIPART_CATEGORY_TEMPLATE, values }).valid).toBe(true);
+    expect(validateCustomizationValues({ template: CLIPART_CATEGORY_TEMPLATE, values }).valid).toBe(
+      true,
+    );
   });
 
   it("rejects clipart selections from the wrong category", () => {
@@ -554,9 +570,11 @@ describe("clipart value validation", () => {
       categoryId: "royal",
     };
 
-    expect(validateCustomizationValues({ template: CLIPART_CATEGORY_TEMPLATE, values }).issues.map((issue) => issue.code)).toContain(
-      "OPTION_NOT_ALLOWED",
-    );
+    expect(
+      validateCustomizationValues({ template: CLIPART_CATEGORY_TEMPLATE, values }).issues.map(
+        (issue) => issue.code,
+      ),
+    ).toContain("OPTION_NOT_ALLOWED");
   });
 
   it("rejects uploads for clipart-only layers", () => {
@@ -568,9 +586,11 @@ describe("clipart value validation", () => {
       sourceHeightPx: 600,
     };
 
-    expect(validateCustomizationValues({ template: CLIPART_CATEGORY_TEMPLATE, values }).issues.map((issue) => issue.code)).toContain(
-      "OPTION_NOT_ALLOWED",
-    );
+    expect(
+      validateCustomizationValues({ template: CLIPART_CATEGORY_TEMPLATE, values }).issues.map(
+        (issue) => issue.code,
+      ),
+    ).toContain("OPTION_NOT_ALLOWED");
   });
 
   it("accepts uploads for upload-only layers", () => {
@@ -585,7 +605,9 @@ describe("clipart value validation", () => {
       cropYRatio: -0.1,
     };
 
-    expect(validateCustomizationValues({ template: UPLOAD_ONLY_TEMPLATE, values }).valid).toBe(true);
+    expect(validateCustomizationValues({ template: UPLOAD_ONLY_TEMPLATE, values }).valid).toBe(
+      true,
+    );
   });
 
   it("accepts selected clipart values for upload-or-clipart layers", () => {
@@ -602,7 +624,9 @@ describe("clipart value validation", () => {
       categoryId: "royal",
     };
 
-    expect(validateCustomizationValues({ template: UPLOAD_OR_CLIPART_TEMPLATE, values }).valid).toBe(true);
+    expect(
+      validateCustomizationValues({ template: UPLOAD_OR_CLIPART_TEMPLATE, values }).valid,
+    ).toBe(true);
   });
 
   it("keeps snapshot-friendly clipart metadata on rendered design layers", () => {
@@ -672,11 +696,17 @@ describe("geometry helpers", () => {
     // Visual height must equal lines * fontSize * 1.35
     const expectedHeight = getLayerVisualHeightPx(textLayer, background);
     expect(rect.heightPx).toBe(expectedHeight);
-    expect(rect.yPx).toBeCloseTo(textLayer.geometry.yRatio * background.heightPx - expectedHeight / 2);
+    expect(rect.yPx).toBeCloseTo(
+      textLayer.geometry.yRatio * background.heightPx - expectedHeight / 2,
+    );
 
     // Editing X should not shift Y
     const updatedRect = { ...rect, xPx: rect.xPx + 50 };
-    const nextGeometry = layerPixelRectToGeometry({ rect: updatedRect, layer: textLayer, background });
+    const nextGeometry = layerPixelRectToGeometry({
+      rect: updatedRect,
+      layer: textLayer,
+      background,
+    });
 
     expect(nextGeometry.yRatio).toBeCloseTo(textLayer.geometry.yRatio, 5);
     expect(nextGeometry.heightRatio).toBeUndefined();
@@ -701,9 +731,15 @@ describe("geometry helpers", () => {
   it("returns a path clip for decorative shapes", () => {
     expect(getShapeClipPath({ shape: "heart", widthPx: 200, heightPx: 160 })).toContain("path(");
     expect(getShapeClipPath({ shape: "star", widthPx: 200, heightPx: 160 })).toContain("polygon(");
-    expect(getShapeClipPath({ shape: "circle", widthPx: 200, heightPx: 200 })).toContain("ellipse(100 100 100 100)");
-    expect(getShapeClipPath({ shape: "rounded_rectangle", widthPx: 200, heightPx: 100 })).toContain("roundRect(0 0 200 100 12)");
-    expect(getShapeClipPath({ shape: "rectangle", widthPx: 200, heightPx: 100 })).toBe("rect(0 0 200 100)");
+    expect(getShapeClipPath({ shape: "circle", widthPx: 200, heightPx: 200 })).toContain(
+      "ellipse(100 100 100 100)",
+    );
+    expect(getShapeClipPath({ shape: "rounded_rectangle", widthPx: 200, heightPx: 100 })).toContain(
+      "roundRect(0 0 200 100 12)",
+    );
+    expect(getShapeClipPath({ shape: "rectangle", widthPx: 200, heightPx: 100 })).toBe(
+      "rect(0 0 200 100)",
+    );
   });
 
   it("returns valid SVG clip elements from getShapeSvgClip", () => {
@@ -716,13 +752,17 @@ describe("geometry helpers", () => {
     expect(getShapeSvgClip({ shape: "rectangle", widthPx: 200, heightPx: 100 })).toBe(
       '<rect width="200" height="100" />',
     );
-    expect(getShapeSvgClip({ shape: "star", widthPx: 200, heightPx: 200 })).toContain("<polygon points=");
+    expect(getShapeSvgClip({ shape: "star", widthPx: 200, heightPx: 200 })).toContain(
+      "<polygon points=",
+    );
     expect(getShapeSvgClip({ shape: "heart", widthPx: 200, heightPx: 200 })).toContain("<path d=");
   });
 });
 
 describe("text fitting and paths", () => {
-  const lineLayer = DEFAULT_TEMPLATE.layers.find((layer): layer is TextEditorLayer => layer.id === "line_1");
+  const lineLayer = DEFAULT_TEMPLATE.layers.find(
+    (layer): layer is TextEditorLayer => layer.id === "line_1",
+  );
   if (!lineLayer) throw new Error("Missing text fixture");
 
   it("reduces font size to fit available width", () => {
@@ -785,7 +825,9 @@ describe("text fitting and paths", () => {
         },
       },
     };
-    expect(getTextPathLengthPx({ path: closedLayer.text.path, widthPx: 200, heightPx: 100 })).toBeGreaterThan(450);
+    expect(
+      getTextPathLengthPx({ path: closedLayer.text.path, widthPx: 200, heightPx: 100 }),
+    ).toBeGreaterThan(450);
     const fitted = fitTextToLayer({
       layer: closedLayer,
       value: { text: "AAA\nBBB" },
@@ -798,7 +840,9 @@ describe("text fitting and paths", () => {
   });
 
   it("builds SVG path data for text paths", () => {
-    expect(getTextPathSvgD({ path: { type: "arc_up", curveAmount: 0.5 }, widthPx: 200, heightPx: 60 })).toContain("Q 100");
+    expect(
+      getTextPathSvgD({ path: { type: "arc_up", curveAmount: 0.5 }, widthPx: 200, heightPx: 60 }),
+    ).toContain("Q 100");
     expect(
       getTextPathSvgD({
         path: {
@@ -822,11 +866,21 @@ describe("text fitting and paths", () => {
       direction: "clockwise" as const,
       placement: "over_path" as const,
     };
-    expect(getTextPathRenderAttributes({ path: closedPath, align: "left", widthPx: 200, heightPx: 200 })).toMatchObject({
+    expect(
+      getTextPathRenderAttributes({ path: closedPath, align: "left", widthPx: 200, heightPx: 200 }),
+    ).toMatchObject({
       textAnchor: "start",
       startOffset: "0",
     });
-    expect(getTextPathRenderAttributes({ path: closedPath, align: "center", widthPx: 200, heightPx: 200, textWidthPx: 100 })).toMatchObject({
+    expect(
+      getTextPathRenderAttributes({
+        path: closedPath,
+        align: "center",
+        widthPx: 200,
+        heightPx: 200,
+        textWidthPx: 100,
+      }),
+    ).toMatchObject({
       textAnchor: "middle",
       startOffset: "50%",
       pathStartAngleDeg: -90,
@@ -838,8 +892,10 @@ describe("text fitting and paths", () => {
       id: "text_1",
       name: "Text",
       type: "text",
+      hidden: false,
+      locked: false,
       zIndex: 1,
-      geometry: { xRatio: 0.5, yRatio: 0.5, widthRatio: 0.8 },
+      geometry: { xRatio: 0.5, yRatio: 0.5, widthRatio: 0.8, rotationDeg: 0 },
       text: {
         path: { type: "straight" },
         sampleText: "Hello",
@@ -941,12 +997,15 @@ describe("text fitting and paths", () => {
 
   it("validates shopper custom colors against allowCustomColor policy", () => {
     const baseTemplate: CustomizationTemplate = {
-      templateId: "tpl_color_test",
+      id: "tpl_color_test",
+      productId: "1",
       name: "Color test",
-      version: 1,
+      revision: 1,
+      status: "draft",
       background: {
         assetId: "bg_1",
         contentUrl: "/bg.png",
+        previewUrl: "/bg.png",
         widthPx: 600,
         heightPx: 600,
       },
@@ -974,7 +1033,10 @@ describe("text fitting and paths", () => {
             colorPolicy: {
               mode: "shopper_selectable",
               defaultColor: "#000000",
-              options: [{ value: "#000000", label: "Black" }, { value: "#ffffff", label: "White" }],
+              options: [
+                { value: "#000000", label: "Black" },
+                { value: "#ffffff", label: "White" },
+              ],
               allowCustomColor: false,
             },
             fontPolicy: { mode: "fixed", fontId: "sans" },
@@ -1014,13 +1076,15 @@ describe("text fitting and paths", () => {
     expect(presetValid.valid).toBe(true);
 
     // When allowCustomColor is true, custom color is accepted
+    const baseTextLayer = baseTemplate.layers[0];
+    if (baseTextLayer.type !== "text") throw new Error("expected a text layer");
     const customAllowedTemplate: CustomizationTemplate = {
       ...baseTemplate,
       layers: [
         {
-          ...baseTemplate.layers[0],
+          ...baseTextLayer,
           text: {
-            ...baseTemplate.layers[0].text,
+            ...baseTextLayer.text,
             colorPolicy: {
               mode: "shopper_selectable",
               defaultColor: "#000000",
@@ -1041,7 +1105,6 @@ describe("text fitting and paths", () => {
     expect(accepted.valid).toBe(true);
   });
 });
-
 
 describe("default font family ids", () => {
   it("reserves sans, serif and script regardless of casing and spacing", () => {
@@ -1072,12 +1135,16 @@ describe("unavailable font families", () => {
   });
 
   it("reports an uploaded font that was deleted, once", () => {
-    expect(getUnavailableFontFamilyIds(["champion-serif", "sans", "champion-serif"], [])).toEqual(["champion-serif"]);
+    expect(getUnavailableFontFamilyIds(["champion-serif", "sans", "champion-serif"], [])).toEqual([
+      "champion-serif",
+    ]);
   });
 
   it("treats an uploaded font as available while it has a regular file", () => {
     expect(getUnavailableFontFamilyIds(["champion-serif"], [champion])).toEqual([]);
-    expect(getUnavailableFontFamilyIds(["champion-serif"], [{ ...champion, regularAssetId: null }])).toEqual(["champion-serif"]);
+    expect(
+      getUnavailableFontFamilyIds(["champion-serif"], [{ ...champion, regularAssetId: null }]),
+    ).toEqual(["champion-serif"]);
   });
 });
 

@@ -6,7 +6,11 @@ import { useBrandAssets } from "../hooks/use-brand-assets";
 import { backendFetch } from "../lib/fetch";
 
 const createSlug = (value: string) =>
-  value.trim().toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "");
+  value
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, "-")
+    .replace(/[^a-z0-9-]/g, "");
 
 export function BrandColorsPage() {
   const [refreshKey, setRefreshKey] = useState(0);
@@ -47,7 +51,7 @@ export function BrandColorsPage() {
 
       if (!res.ok) {
         const data = await res.json().catch(() => null);
-        throw new Error(data?.error || "Failed to add color");
+        throw new Error(data?.issues?.[0]?.message || data?.error || "Failed to add color");
       }
 
       setColorName("");
@@ -92,7 +96,9 @@ export function BrandColorsPage() {
         <div className="border-b border-ui-border-base bg-ui-bg-subtle px-6 py-4">
           <div className="flex flex-wrap items-end gap-3">
             <div className="flex flex-col gap-1.5 min-w-[180px] flex-1">
-              <Label htmlFor="color-name" className="text-xs">Name</Label>
+              <Label htmlFor="color-name" className="text-xs">
+                Name
+              </Label>
               <Input
                 id="color-name"
                 placeholder="e.g. Primary Gold"
@@ -104,7 +110,9 @@ export function BrandColorsPage() {
               />
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="color-hex" className="text-xs">Hex Code</Label>
+              <Label htmlFor="color-hex" className="text-xs">
+                Hex Code
+              </Label>
               <div className="flex items-center gap-2">
                 <input
                   type="color"
@@ -172,7 +180,10 @@ export function BrandColorsPage() {
             <Table.Body>
               {filteredColors.length === 0 ? (
                 <Table.Row>
-                  <Table.Cell {...({ colSpan: 5 } as any)} className="py-8 text-center text-ui-fg-muted">
+                  <Table.Cell
+                    {...({ colSpan: 5 } as any)}
+                    className="py-8 text-center text-ui-fg-muted"
+                  >
                     {colors.length === 0
                       ? "No colors yet. Add one above to get started."
                       : "No colors match this search."}
@@ -188,7 +199,9 @@ export function BrandColorsPage() {
                       />
                     </Table.Cell>
                     <Table.Cell className="font-medium">{color.name}</Table.Cell>
-                    <Table.Cell className="text-ui-fg-subtle font-mono text-xs">{color.id}</Table.Cell>
+                    <Table.Cell className="text-ui-fg-subtle font-mono text-xs">
+                      {color.id}
+                    </Table.Cell>
                     <Table.Cell className="font-mono text-ui-fg-subtle">{color.hexCode}</Table.Cell>
                     <Table.Cell className="pr-6 text-right">
                       <Button variant="danger" size="small" onClick={() => handleDelete(color.id)}>

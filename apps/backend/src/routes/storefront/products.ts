@@ -1,8 +1,8 @@
-import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm'
-import { isPurchasable, shopperDisplayPrice } from "../../lib/pricing/purchasability"
-import { Hono, type Context } from 'hono'
-import { makeCustomizationUrlsAbsolute, toAbsoluteAssetUrl } from '../../lib/url'
-import * as v from 'valibot'
+import { and, asc, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { isPurchasable, shopperDisplayPrice } from "../../lib/pricing/purchasability";
+import { Hono, type Context } from "hono";
+import { makeCustomizationUrlsAbsolute, toAbsoluteAssetUrl } from "../../lib/url";
+import * as v from "valibot";
 import {
   buildRuntimeImageClipartLayer,
   getFormFieldForLayer,
@@ -10,7 +10,7 @@ import {
   type CustomizationLayer,
   type ProductCustomization,
 } from "@trophy/customization";
-import { getDb } from '../../db/client'
+import { getDb } from "../../db/client";
 import {
   productAttributes,
   productAssets,
@@ -28,22 +28,26 @@ import {
   productVariantCustomizationMedia,
   productVariantOptionValues,
   productVariants,
-  products
-} from '../../db/schema'
-import type { AppEnv } from '../../lib/env'
-import { jsonError, parseParams } from '../../lib/validation'
-import { hydrateTranslations, hydrateAndResolveTranslations } from '../../lib/catalog-translation'
-import { hydrateAndResolveCustomization } from '../../lib/customization-translation'
-import { localeSchema, DEFAULT_LOCALE } from '../../lib/locale'
+  products,
+} from "../../db/schema";
+import type { AppEnv } from "../../lib/env";
+import { jsonError, parseParams } from "../../lib/validation";
+import {
+  hydrateTranslations,
+  hydrateAndResolveTranslations,
+  type LocalizedField,
+} from "../../lib/catalog-translation";
+import { hydrateAndResolveCustomization } from "../../lib/customization-translation";
+import { localeSchema, DEFAULT_LOCALE } from "../../lib/locale";
 
 const optionalQueryText = v.optional(
   v.pipe(
     v.string(),
     v.trim(),
     v.maxLength(255),
-    v.transform((value) => (value.length === 0 ? undefined : value))
-  )
-)
+    v.transform((value) => (value.length === 0 ? undefined : value)),
+  ),
+);
 
 const storefrontListingQuerySchema = v.object({
   locale: v.optional(localeSchema, DEFAULT_LOCALE),
@@ -57,8 +61,8 @@ const storefrontListingQuerySchema = v.object({
       v.transform((value) => (value.length === 0 ? 1 : Number(value))),
       v.number(),
       v.integer(),
-      v.minValue(1)
-    )
+      v.minValue(1),
+    ),
   ),
   limit: v.optional(
     v.pipe(
@@ -68,50 +72,43 @@ const storefrontListingQuerySchema = v.object({
       v.number(),
       v.integer(),
       v.minValue(1),
-      v.maxValue(100)
-    )
-  )
-})
+      v.maxValue(100),
+    ),
+  ),
+});
 
 const handleParamsSchema = v.object({
-  handle: v.pipe(
-    v.string(),
-    v.trim(),
-    v.minLength(1),
-    v.maxLength(255)
-  )
-})
+  handle: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(255)),
+});
 
 const storefrontDetailQuerySchema = v.object({
-  locale: v.optional(localeSchema, DEFAULT_LOCALE)
-})
+  locale: v.optional(localeSchema, DEFAULT_LOCALE),
+});
 
 function parseQuery<TOutput>(
   query: Record<string, string | undefined>,
-  schema: v.BaseSchema<unknown, TOutput, v.BaseIssue<unknown>>
+  schema: v.BaseSchema<unknown, TOutput, v.BaseIssue<unknown>>,
 ) {
-  const result = v.safeParse(schema, query)
+  const result = v.safeParse(schema, query);
 
   if (!result.success) {
     return {
       success: false as const,
       issues: result.issues.map((issue) => ({
-        message: issue.message ?? 'Invalid value',
-        path: Array.isArray(issue.path) && issue.path.length > 0 && 'key' in issue.path[0]
-          ? String(issue.path[0].key)
-          : null
-      }))
-    }
+        message: issue.message ?? "Invalid value",
+        path:
+          Array.isArray(issue.path) && issue.path.length > 0 && "key" in issue.path[0]
+            ? String(issue.path[0].key)
+            : null,
+      })),
+    };
   }
 
-  return { success: true as const, output: result.output }
+  return { success: true as const, output: result.output };
 }
 
 export function sanitizeShopperCustomization(customization: ProductCustomization) {
-  const clipartCategoriesById = new Map<
-    string,
-    { id: string; name: string }
-  >();
+  const clipartCategoriesById = new Map<string, { id: string; name: string }>();
   const clipartAssetsByCategoryId = new Map<string, Array<any>>();
 
   return sanitizeShopperCustomizationWithClipart(customization, {
@@ -122,28 +119,28 @@ export function sanitizeShopperCustomization(customization: ProductCustomization
 
 export function normalizeSearchText(value: string) {
   return value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[đĐ]/g, 'd')
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[đĐ]/g, "d")
     .toLocaleLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
 }
 
 function localizedSearchValues(value: unknown) {
-  if (typeof value === 'string') return [value]
-  if (!value || typeof value !== 'object') return []
-  return Object.values(value).filter((entry): entry is string => typeof entry === 'string')
+  if (typeof value === "string") return [value];
+  if (!value || typeof value !== "object") return [];
+  return Object.values(value).filter((entry): entry is string => typeof entry === "string");
 }
 
 export function matchesSearchQuery(values: unknown[], query: string) {
-  const tokens = normalizeSearchText(query).split(' ').filter(Boolean)
-  const haystacks = values
-    .flatMap(localizedSearchValues)
-    .map(normalizeSearchText)
-    .filter(Boolean)
+  const tokens = normalizeSearchText(query).split(" ").filter(Boolean);
+  const haystacks = values.flatMap(localizedSearchValues).map(normalizeSearchText).filter(Boolean);
 
-  return tokens.length > 0 && tokens.every((token) => haystacks.some((haystack) => haystack.includes(token)))
+  return (
+    tokens.length > 0 &&
+    tokens.every((token) => haystacks.some((haystack) => haystack.includes(token)))
+  );
 }
 
 function sanitizeShopperCustomizationWithClipart(
@@ -191,7 +188,8 @@ function sanitizeShopperCustomizationWithClipart(
           );
           if (derivedAssets.length > 0) {
             return derivedAssets.filter(
-              (asset, index, array) => array.findIndex((candidate) => candidate.id === asset.id) === index,
+              (asset, index, array) =>
+                array.findIndex((candidate) => candidate.id === asset.id) === index,
             );
           }
           return layer.clipartAssets ?? [];
@@ -220,40 +218,48 @@ function runtimeCategoryIds(
   if (layer.type !== "image_shape") return [];
   const clipartCategoryMode = layer.clipartCategoryMode ?? "fixed";
   if (clipartCategoryMode === "allow_list") {
-    return (layer.allowedClipartCategories ?? [])
-      .map((category) => clipartCategoriesById.get(category.id)?.id ?? category.id);
+    return (layer.allowedClipartCategories ?? []).map(
+      (category) => clipartCategoriesById.get(category.id)?.id ?? category.id,
+    );
   }
-  return layer.clipartCategory ? [clipartCategoriesById.get(layer.clipartCategory.id)?.id ?? layer.clipartCategory.id] : [];
+  return layer.clipartCategory
+    ? [clipartCategoriesById.get(layer.clipartCategory.id)?.id ?? layer.clipartCategory.id]
+    : [];
 }
 
 export const storefrontProductsRoute = new Hono<AppEnv>()
-  .get('/', async (c) => {
-    const parsedQuery = parseQuery(c.req.query(), storefrontListingQuerySchema)
+  .get("/", async (c) => {
+    const parsedQuery = parseQuery(c.req.query(), storefrontListingQuerySchema);
 
     if (!parsedQuery.success) {
-      return c.json({ error: 'Validation failed', issues: parsedQuery.issues }, 400)
+      return c.json({ error: "Validation failed", issues: parsedQuery.issues }, 400);
     }
 
-    const db = getDb(c.env)
-    const page = parsedQuery.output.page ?? 1
-    const limit = parsedQuery.output.limit ?? 20
-    const offset = (page - 1) * limit
+    const db = getDb(c.env);
+    const page = parsedQuery.output.page ?? 1;
+    const limit = parsedQuery.output.limit ?? 20;
+    const offset = (page - 1) * limit;
 
     if (parsedQuery.output.category) {
-      const category = (await db
-        .select({ id: productCategories.id })
-        .from(productCategories)
-        .where(and(
-          eq(productCategories.handle, parsedQuery.output.category),
-          eq(productCategories.visibility, 'public'),
-        )).limit(1))[0]
+      const category = (
+        await db
+          .select({ id: productCategories.id })
+          .from(productCategories)
+          .where(
+            and(
+              eq(productCategories.handle, parsedQuery.output.category),
+              eq(productCategories.visibility, "public"),
+            ),
+          )
+          .limit(1)
+      )[0];
 
       if (!category) {
-        return jsonError(c, 404, 'Category not found')
+        return jsonError(c, 404, "Category not found");
       }
     }
 
-    const conditions = [eq(products.status, 'published'), isNull(products.deletedAt)]
+    const conditions = [eq(products.status, "published"), isNull(products.deletedAt)];
 
     if (parsedQuery.output.category) {
       conditions.push(
@@ -265,8 +271,8 @@ export const storefrontProductsRoute = new Hono<AppEnv>()
           where ${productCategoryLinks.productId} = ${products.id}
             and ${productCategories.handle} = ${parsedQuery.output.category}
             and ${productCategories.visibility} = 'public'
-        )`
-      )
+        )`,
+      );
     }
 
     if (parsedQuery.output.collection) {
@@ -279,23 +285,23 @@ export const storefrontProductsRoute = new Hono<AppEnv>()
           where ${productCollectionLinks.productId} = ${products.id}
             and ${productCollections.handle} = ${parsedQuery.output.collection}
             and (${productCollections.visibility} = 'public' or ${productCollections.visibility} is null)
-        )`
-      )
+        )`,
+      );
     }
 
-    const whereClause = conditions.length > 0 ? and(...conditions) : undefined
+    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
     type ListingQueryItem = {
-      id: number
-      title: string
-      subtitle: string | null
-      handle: string
-      status: string
-      thumbnailAssetId: string | null
-      hoverAssetId: string | null
-    }
+      id: number;
+      title: string;
+      subtitle: string | null;
+      handle: string;
+      status: string;
+      thumbnailAssetId: string | null;
+      hoverAssetId: string | null;
+    };
 
-    let items: ListingQueryItem[]
-    let totalResult: { total: number } | undefined
+    let items: ListingQueryItem[];
+    let totalResult: { total: number } | undefined;
 
     if (parsedQuery.output.q) {
       const candidates = await db
@@ -310,98 +316,119 @@ export const storefrontProductsRoute = new Hono<AppEnv>()
         })
         .from(products)
         .where(whereClause)
-        .orderBy(desc(products.id))
+        .orderBy(desc(products.id));
 
       const hydratedCandidates = await hydrateTranslations(
         db,
-        'product',
+        "product",
         candidates,
         (item) => String(item.id),
         [
-          { fieldName: 'title', objectKey: 'title' },
-          { fieldName: 'subtitle', objectKey: 'subtitle' }
+          { fieldName: "title", objectKey: "title" },
+          { fieldName: "subtitle", objectKey: "subtitle" },
         ],
         [
-          { fieldName: 'title', objectKey: 'title' },
-          { fieldName: 'subtitle', objectKey: 'subtitle' }
-        ]
-      )
-      const hydratedById = new Map(hydratedCandidates.map((item) => [item.id, item]))
-      const categoryRows = candidates.length > 0
-        ? await db
-            .select({
-              productId: productCategoryLinks.productId,
-              categoryId: productCategories.id,
-              name: productCategories.name,
-              handle: productCategories.handle
-            })
-            .from(productCategoryLinks)
-            .innerJoin(productCategories, eq(productCategoryLinks.categoryId, productCategories.id))
-            .where(and(
-              inArray(productCategoryLinks.productId, candidates.map((item) => item.id)),
-              eq(productCategories.visibility, 'public'),
-            ))
-        : []
+          { fieldName: "title", objectKey: "title" },
+          { fieldName: "subtitle", objectKey: "subtitle" },
+        ],
+      );
+      const hydratedById = new Map(hydratedCandidates.map((item) => [item.id, item]));
+      const categoryRows =
+        candidates.length > 0
+          ? await db
+              .select({
+                productId: productCategoryLinks.productId,
+                categoryId: productCategories.id,
+                name: productCategories.name,
+                handle: productCategories.handle,
+              })
+              .from(productCategoryLinks)
+              .innerJoin(
+                productCategories,
+                eq(productCategoryLinks.categoryId, productCategories.id),
+              )
+              .where(
+                and(
+                  inArray(
+                    productCategoryLinks.productId,
+                    candidates.map((item) => item.id),
+                  ),
+                  eq(productCategories.visibility, "public"),
+                ),
+              )
+          : [];
       const hydratedCategories = await hydrateTranslations(
         db,
-        'product_category',
+        "product_category",
         categoryRows,
         (item) => String(item.categoryId),
-        [{ fieldName: 'name', objectKey: 'name' }],
-        [{ fieldName: 'name', objectKey: 'name' }]
-      )
-      const categoriesByProductId = new Map<number, unknown[]>()
+        [{ fieldName: "name", objectKey: "name" }],
+        [{ fieldName: "name", objectKey: "name" }],
+      );
+      const categoriesByProductId = new Map<number, unknown[]>();
       for (const category of hydratedCategories) {
-        const values = categoriesByProductId.get(category.productId) ?? []
-        values.push(category.name, category.handle)
-        categoriesByProductId.set(category.productId, values)
+        const values = categoriesByProductId.get(category.productId) ?? [];
+        values.push(category.name, category.handle);
+        categoriesByProductId.set(category.productId, values);
       }
 
-      const collectionRows = candidates.length > 0
-        ? await db
-            .select({
-              productId: productCollectionLinks.productId,
-              collectionId: productCollections.id,
-              title: productCollections.title,
-              handle: productCollections.handle
-            })
-            .from(productCollectionLinks)
-            .innerJoin(productCollections, eq(productCollectionLinks.collectionId, productCollections.id))
-            .where(and(
-              inArray(productCollectionLinks.productId, candidates.map((item) => item.id)),
-              or(eq(productCollections.visibility, 'public'), isNull(productCollections.visibility))
-            ))
-        : []
+      const collectionRows =
+        candidates.length > 0
+          ? await db
+              .select({
+                productId: productCollectionLinks.productId,
+                collectionId: productCollections.id,
+                title: productCollections.title,
+                handle: productCollections.handle,
+              })
+              .from(productCollectionLinks)
+              .innerJoin(
+                productCollections,
+                eq(productCollectionLinks.collectionId, productCollections.id),
+              )
+              .where(
+                and(
+                  inArray(
+                    productCollectionLinks.productId,
+                    candidates.map((item) => item.id),
+                  ),
+                  or(
+                    eq(productCollections.visibility, "public"),
+                    isNull(productCollections.visibility),
+                  ),
+                ),
+              )
+          : [];
       const hydratedCollections = await hydrateTranslations(
         db,
-        'product_collection',
+        "product_collection",
         collectionRows,
         (item) => String(item.collectionId),
-        [{ fieldName: 'title', objectKey: 'title' }],
-        [{ fieldName: 'title', objectKey: 'title' }]
-      )
-      const collectionsByProductId = new Map<number, unknown[]>()
+        [{ fieldName: "title", objectKey: "title" }],
+        [{ fieldName: "title", objectKey: "title" }],
+      );
+      const collectionsByProductId = new Map<number, unknown[]>();
       for (const col of hydratedCollections) {
-        const values = collectionsByProductId.get(col.productId) ?? []
-        values.push(col.title, col.handle)
-        collectionsByProductId.set(col.productId, values)
+        const values = collectionsByProductId.get(col.productId) ?? [];
+        values.push(col.title, col.handle);
+        collectionsByProductId.set(col.productId, values);
       }
 
       const matchingCandidates = candidates.filter((candidate) => {
-        const localized = hydratedById.get(candidate.id)
+        const localized = hydratedById.get(candidate.id);
         return matchesSearchQuery(
           [
             localized?.title,
             localized?.subtitle,
             candidate.handle,
             ...(categoriesByProductId.get(candidate.id) ?? []),
-            ...(collectionsByProductId.get(candidate.id) ?? [])
+            ...(collectionsByProductId.get(candidate.id) ?? []),
           ],
-          parsedQuery.output.q as string
-        )
-      })
-      totalResult = { total: matchingCandidates.length }
-      items = matchingCandidates.slice(offset, offset + limit)
+          parsedQuery.output.q as string,
+        );
+      });
+      totalResult = { total: matchingCandidates.length };
+      items = matchingCandidates.slice(offset, offset + limit);
     } else {
       const result = await Promise.all([
         db
@@ -420,15 +447,17 @@ export const storefrontProductsRoute = new Hono<AppEnv>()
           .limit(limit)
           .offset(offset),
         db
-          .select({ total: sql<number>`count(*)` })
+          .select({ total: sql`count(*)`.mapWith(Number) })
           .from(products)
-          .where(whereClause).limit(1).then((rows) => rows[0])
-      ])
-      items = result[0]
-      totalResult = result[1]
+          .where(whereClause)
+          .limit(1)
+          .then((rows) => rows[0]),
+      ]);
+      items = result[0];
+      totalResult = result[1];
     }
 
-    const productIds = items.map((item) => item.id)
+    const productIds = items.map((item) => item.id);
 
     const [categoryRows, variantRows, customizationRows] = await Promise.all([
       productIds.length > 0
@@ -436,17 +465,16 @@ export const storefrontProductsRoute = new Hono<AppEnv>()
             .select({
               productId: productCategoryLinks.productId,
               categoryId: productCategories.id,
-              name: productCategories.name
+              name: productCategories.name,
             })
             .from(productCategoryLinks)
-            .innerJoin(
-              productCategories,
-              eq(productCategoryLinks.categoryId, productCategories.id)
+            .innerJoin(productCategories, eq(productCategoryLinks.categoryId, productCategories.id))
+            .where(
+              and(
+                inArray(productCategoryLinks.productId, productIds),
+                eq(productCategories.visibility, "public"),
+              ),
             )
-            .where(and(
-              inArray(productCategoryLinks.productId, productIds),
-              eq(productCategories.visibility, 'public'),
-            ))
         : Promise.resolve([] as Array<{ productId: number; categoryId: number; name: string }>),
       productIds.length > 0
         ? db
@@ -454,43 +482,68 @@ export const storefrontProductsRoute = new Hono<AppEnv>()
               productId: productVariants.productId,
               isDefault: productVariants.isDefault,
               priceAmount: productVariants.priceAmount,
-              referencePriceAmount: productVariants.referencePriceAmount
+              referencePriceAmount: productVariants.referencePriceAmount,
             })
             .from(productVariants)
             .where(inArray(productVariants.productId, productIds))
-        : Promise.resolve([] as Array<{ productId: number; isDefault: boolean; priceAmount: number | null; referencePriceAmount: number | null }>),
+        : Promise.resolve(
+            [] as Array<{
+              productId: number;
+              isDefault: boolean;
+              priceAmount: number | null;
+              referencePriceAmount: number | null;
+            }>,
+          ),
       productIds.length > 0
         ? db
             .select({
               productId: productCustomizations.productId,
-              enabled: productCustomizations.enabled
+              enabled: productCustomizations.enabled,
             })
             .from(productCustomizations)
             .where(inArray(productCustomizations.productId, productIds))
-        : Promise.resolve([] as Array<{ productId: number; enabled: boolean }>)
-    ])
+        : Promise.resolve([] as Array<{ productId: number; enabled: boolean }>),
+    ]);
 
-    const customizationByProductId = new Map(
-      customizationRows.map((row) => [row.productId, row])
-    )
+    const customizationByProductId = new Map(customizationRows.map((row) => [row.productId, row]));
 
-    const variantsByProductId = new Map<number, (typeof variantRows)[number][]>()
+    const variantsByProductId = new Map<number, (typeof variantRows)[number][]>();
     for (const row of variantRows) {
-      const current = variantsByProductId.get(row.productId) ?? []
-      current.push(row)
-      variantsByProductId.set(row.productId, current)
+      const current = variantsByProductId.get(row.productId) ?? [];
+      current.push(row);
+      variantsByProductId.set(row.productId, current);
     }
 
     const [resolvedItems, resolvedCategories] = await Promise.all([
-      hydrateTranslations(db, 'product', items, i => String(i.id), [{fieldName: 'title', objectKey: 'title'}, {fieldName: 'subtitle', objectKey: 'subtitle'}], [{fieldName: 'title', objectKey: 'title'}, {fieldName: 'subtitle', objectKey: 'subtitle'}]),
-      hydrateTranslations(db, 'product_category', categoryRows, c => String(c.categoryId), [{fieldName: 'name', objectKey: 'name'}], [{fieldName: 'name', objectKey: 'name'}]),
-    ])
+      hydrateTranslations(
+        db,
+        "product",
+        items,
+        (i) => String(i.id),
+        [
+          { fieldName: "title", objectKey: "title" },
+          { fieldName: "subtitle", objectKey: "subtitle" },
+        ],
+        [
+          { fieldName: "title", objectKey: "title" },
+          { fieldName: "subtitle", objectKey: "subtitle" },
+        ],
+      ),
+      hydrateTranslations(
+        db,
+        "product_category",
+        categoryRows,
+        (c) => String(c.categoryId),
+        [{ fieldName: "name", objectKey: "name" }],
+        [{ fieldName: "name", objectKey: "name" }],
+      ),
+    ]);
 
-    const categoriesByProductId = new Map<number, string[]>()
+    const categoriesByProductId = new Map<number, string[]>();
     for (const row of resolvedCategories) {
-      const current = categoriesByProductId.get(row.productId) ?? []
-      current.push(row.name)
-      categoriesByProductId.set(row.productId, current)
+      const current = categoriesByProductId.get(row.productId) ?? [];
+      current.push(row.name);
+      categoriesByProductId.set(row.productId, current);
     }
 
     const listingItems = resolvedItems.map((item) =>
@@ -502,46 +555,75 @@ export const storefrontProductsRoute = new Hono<AppEnv>()
         customizationByProductId.get(item.id)?.enabled ?? false,
         item.thumbnailAssetId ?? null,
         item.hoverAssetId ?? null,
-      )
-    )
+      ),
+    );
 
     return c.json(
       {
         items: listingItems,
         page,
         limit,
-        total: totalResult?.total ?? 0
+        total: totalResult?.total ?? 0,
       },
-      200
-    )
+      200,
+    );
   })
-  .get('/:handle', async (c) => {
-    const parsed = parseParams(c, handleParamsSchema)
+  .get("/:handle", async (c) => {
+    const parsed = parseParams(c, handleParamsSchema);
 
     if (!parsed.success) {
-      return parsed.response
+      return parsed.response;
     }
 
-    const parsedQuery = parseQuery(c.req.query(), storefrontDetailQuerySchema)
+    const parsedQuery = parseQuery(c.req.query(), storefrontDetailQuerySchema);
     if (!parsedQuery.success) {
-      return c.json({ error: 'Validation failed', issues: parsedQuery.issues }, 400)
+      return c.json({ error: "Validation failed", issues: parsedQuery.issues }, 400);
     }
-    const locale = parsedQuery.output.locale
+    const locale = parsedQuery.output.locale;
 
-    const db = getDb(c.env)
-    const handle = parsed.output.handle
+    const db = getDb(c.env);
+    const handle = parsed.output.handle;
 
-    let product = (await db
-      .select()
-      .from(products)
-      .where(and(eq(products.handle, handle), eq(products.status, 'published'), isNull(products.deletedAt))).limit(1))[0]
+    let product = (
+      await db
+        .select()
+        .from(products)
+        .where(
+          and(
+            eq(products.handle, handle),
+            eq(products.status, "published"),
+            isNull(products.deletedAt),
+          ),
+        )
+        .limit(1)
+    )[0];
 
     if (!product) {
-      return jsonError(c, 404, 'Product not found')
+      return jsonError(c, 404, "Product not found");
     }
 
-    [product] = await hydrateTranslations(db, 'product', [product], p => String(p.id), [{fieldName: 'title', objectKey: 'title'}, {fieldName: 'subtitle', objectKey: 'subtitle'}, {fieldName: 'description', objectKey: 'description'}, {fieldName: 'whyThisProductHtml', objectKey: 'whyThisProductHtml'}, {fieldName: 'specificationsHtml', objectKey: 'specificationsHtml'}, {fieldName: 'shippingHtml', objectKey: 'shippingHtml'}], [{fieldName: 'title', objectKey: 'title'}, {fieldName: 'subtitle', objectKey: 'subtitle'}, {fieldName: 'description', objectKey: 'description'}, {fieldName: 'whyThisProductHtml', objectKey: 'whyThisProductHtml'}, {fieldName: 'specificationsHtml', objectKey: 'specificationsHtml'}, {fieldName: 'shippingHtml', objectKey: 'shippingHtml'}
-      ]);
+    [product] = await hydrateTranslations(
+      db,
+      "product",
+      [product],
+      (p) => String(p.id),
+      [
+        { fieldName: "title", objectKey: "title" },
+        { fieldName: "subtitle", objectKey: "subtitle" },
+        { fieldName: "description", objectKey: "description" },
+        { fieldName: "whyThisProductHtml", objectKey: "whyThisProductHtml" },
+        { fieldName: "specificationsHtml", objectKey: "specificationsHtml" },
+        { fieldName: "shippingHtml", objectKey: "shippingHtml" },
+      ],
+      [
+        { fieldName: "title", objectKey: "title" },
+        { fieldName: "subtitle", objectKey: "subtitle" },
+        { fieldName: "description", objectKey: "description" },
+        { fieldName: "whyThisProductHtml", objectKey: "whyThisProductHtml" },
+        { fieldName: "specificationsHtml", objectKey: "specificationsHtml" },
+        { fieldName: "shippingHtml", objectKey: "shippingHtml" },
+      ],
+    );
 
     const [
       categoryRows,
@@ -551,23 +633,22 @@ export const storefrontProductsRoute = new Hono<AppEnv>()
       productMediaRows,
       variantMediaRows,
       variantCustomizationMediaRows,
-      customizationRow
+      customizationRow,
     ] = await Promise.all([
       db
         .select({
           id: productCategories.id,
           name: productCategories.name,
-          handle: productCategories.handle
+          handle: productCategories.handle,
         })
         .from(productCategoryLinks)
-        .innerJoin(
-          productCategories,
-          eq(productCategoryLinks.categoryId, productCategories.id)
-        )
-        .where(and(
-          eq(productCategoryLinks.productId, product.id),
-          eq(productCategories.visibility, 'public'),
-        )),
+        .innerJoin(productCategories, eq(productCategoryLinks.categoryId, productCategories.id))
+        .where(
+          and(
+            eq(productCategoryLinks.productId, product.id),
+            eq(productCategories.visibility, "public"),
+          ),
+        ),
       db
         .select()
         .from(productAttributes)
@@ -597,7 +678,7 @@ export const storefrontProductsRoute = new Hono<AppEnv>()
           mimeType: productAssets.mimeType,
           widthPx: productAssets.widthPx,
           heightPx: productAssets.heightPx,
-          byteSize: productAssets.byteSize
+          byteSize: productAssets.byteSize,
         })
         .from(productVariantMedia)
         .innerJoin(productAssets, eq(productVariantMedia.assetId, productAssets.id))
@@ -606,12 +687,12 @@ export const storefrontProductsRoute = new Hono<AppEnv>()
           select ${productVariants.id}
           from ${productVariants}
           where ${productVariants.productId} = ${product.id}
-        )`
+        )`,
         )
         .orderBy(
           asc(productVariantMedia.variantId),
           asc(productVariantMedia.position),
-          asc(productVariantMedia.assetId)
+          asc(productVariantMedia.assetId),
         ),
       db
         .select({
@@ -621,7 +702,7 @@ export const storefrontProductsRoute = new Hono<AppEnv>()
           mimeType: productAssets.mimeType,
           widthPx: productAssets.widthPx,
           heightPx: productAssets.heightPx,
-          byteSize: productAssets.byteSize
+          byteSize: productAssets.byteSize,
         })
         .from(productVariantCustomizationMedia)
         .innerJoin(productAssets, eq(productVariantCustomizationMedia.assetId, productAssets.id))
@@ -630,20 +711,48 @@ export const storefrontProductsRoute = new Hono<AppEnv>()
           select ${productVariants.id}
           from ${productVariants}
           where ${productVariants.productId} = ${product.id}
-        )`
+        )`,
         ),
       db
         .select()
         .from(productCustomizations)
-        .where(eq(productCustomizations.productId, product.id)).limit(1).then((rows) => rows[0])
-    ])
+        .where(eq(productCustomizations.productId, product.id))
+        .limit(1)
+        .then((rows) => rows[0]),
+    ]);
 
-    
-    const resolvedCategories = await hydrateTranslations(db, 'product_category', categoryRows, c => String(c.id), [{fieldName: 'name', objectKey: 'name'}], [{fieldName: 'name', objectKey: 'name'}]);
-    const resolvedAttributes = await hydrateTranslations(db, 'product_attribute', attributeRows, a => String(a.id), [{fieldName: 'name', objectKey: 'name'}, {fieldName: 'value', objectKey: 'value'}], [{fieldName: 'name', objectKey: 'name'}, {fieldName: 'value', objectKey: 'value'}]);
-    const resolvedOptions = await hydrateTranslations(db, 'product_option', optionRows, o => String(o.id), [{fieldName: 'title', objectKey: 'title'}], [{fieldName: 'title', objectKey: 'title'}]);
-    const optionIds = resolvedOptions.map((row) => row.id)
-    const variantIds = variantRows.map((row) => row.id)
+    const resolvedCategories = await hydrateTranslations(
+      db,
+      "product_category",
+      categoryRows,
+      (c) => String(c.id),
+      [{ fieldName: "name", objectKey: "name" }],
+      [{ fieldName: "name", objectKey: "name" }],
+    );
+    const resolvedAttributes = await hydrateTranslations(
+      db,
+      "product_attribute",
+      attributeRows,
+      (a) => String(a.id),
+      [
+        { fieldName: "name", objectKey: "name" },
+        { fieldName: "value", objectKey: "value" },
+      ],
+      [
+        { fieldName: "name", objectKey: "name" },
+        { fieldName: "value", objectKey: "value" },
+      ],
+    );
+    const resolvedOptions = await hydrateTranslations(
+      db,
+      "product_option",
+      optionRows,
+      (o) => String(o.id),
+      [{ fieldName: "title", objectKey: "title" }],
+      [{ fieldName: "title", objectKey: "title" }],
+    );
+    const optionIds = resolvedOptions.map((row) => row.id);
+    const variantIds = variantRows.map((row) => row.id);
 
     const [rawOptionValueRows, variantOptionRows] = await Promise.all([
       optionIds.length > 0
@@ -658,44 +767,47 @@ export const storefrontProductsRoute = new Hono<AppEnv>()
             .select()
             .from(productVariantOptionValues)
             .where(inArray(productVariantOptionValues.variantId, variantIds))
-        : Promise.resolve([] as Array<typeof productVariantOptionValues.$inferSelect>)
-    ])
+        : Promise.resolve([] as Array<typeof productVariantOptionValues.$inferSelect>),
+    ]);
 
-    
-    const optionValueRows = await hydrateTranslations(db, 'product_option_value', rawOptionValueRows, ov => String(ov.id), [{fieldName: 'value', objectKey: 'value'}], [{fieldName: 'value', objectKey: 'value'}]);
-    const optionValuesByOptionId = new Map<
-      number,
-      (typeof optionValueRows)[number][]
-    >()
-    const optionValueById = new Map<number, (typeof optionValueRows)[number]>()
+    const optionValueRows = await hydrateTranslations(
+      db,
+      "product_option_value",
+      rawOptionValueRows,
+      (ov) => String(ov.id),
+      [{ fieldName: "value", objectKey: "value" }],
+      [{ fieldName: "value", objectKey: "value" }],
+    );
+    const optionValuesByOptionId = new Map<number, (typeof optionValueRows)[number][]>();
+    const optionValueById = new Map<number, (typeof optionValueRows)[number]>();
     for (const ov of optionValueRows) {
-      const current = optionValuesByOptionId.get(ov.optionId) ?? []
-      current.push(ov)
-      optionValuesByOptionId.set(ov.optionId, current)
-      optionValueById.set(ov.id, ov)
+      const current = optionValuesByOptionId.get(ov.optionId) ?? [];
+      current.push(ov);
+      optionValuesByOptionId.set(ov.optionId, current);
+      optionValueById.set(ov.id, ov);
     }
 
-    const optionById = new Map(resolvedOptions.map((row) => [row.id, row]))
-    const variantOptionIdsMap = new Map<number, number[]>()
-    const variantMediaByVariantId = new Map<
+    const optionById = new Map(resolvedOptions.map((row) => [row.id, row]));
+    const variantOptionIdsMap = new Map<number, number[]>();
+    const variantMediaByVariantId = new Map<number, (typeof variantMediaRows)[number][]>();
+    const variantCustomizationMediaByVariantId = new Map<
       number,
-      (typeof variantMediaRows)[number][]
-    >()
-    const variantCustomizationMediaByVariantId = new Map<number, (typeof variantCustomizationMediaRows)[number]>()
+      (typeof variantCustomizationMediaRows)[number]
+    >();
 
     for (const vo of variantOptionRows) {
-      const current = variantOptionIdsMap.get(vo.variantId) ?? []
-      current.push(vo.optionValueId)
-      variantOptionIdsMap.set(vo.variantId, current)
+      const current = variantOptionIdsMap.get(vo.variantId) ?? [];
+      current.push(vo.optionValueId);
+      variantOptionIdsMap.set(vo.variantId, current);
     }
 
     for (const vm of variantMediaRows) {
-      const current = variantMediaByVariantId.get(vm.variantId) ?? []
-      current.push(vm)
-      variantMediaByVariantId.set(vm.variantId, current)
+      const current = variantMediaByVariantId.get(vm.variantId) ?? [];
+      current.push(vm);
+      variantMediaByVariantId.set(vm.variantId, current);
     }
     for (const customizationMedia of variantCustomizationMediaRows) {
-      variantCustomizationMediaByVariantId.set(customizationMedia.variantId, customizationMedia)
+      variantCustomizationMediaByVariantId.set(customizationMedia.variantId, customizationMedia);
     }
 
     let customization: any = null;
@@ -705,7 +817,7 @@ export const storefrontProductsRoute = new Hono<AppEnv>()
         canvasWidthPx: customizationRow.canvasWidthPx,
         canvasHeightPx: customizationRow.canvasHeightPx,
         layers: JSON.parse(customizationRow.layersJson),
-        formFields: JSON.parse(customizationRow.formFieldsJson)
+        formFields: JSON.parse(customizationRow.formFieldsJson),
       };
       await hydrateAndResolveCustomization(db, parsedCustomization, locale);
       const clipartCategoryIds = Array.from(
@@ -761,22 +873,22 @@ export const storefrontProductsRoute = new Hono<AppEnv>()
       const resolvedClipartCategoryRows = clipartCategoryIds.length
         ? await hydrateAndResolveTranslations(
             db,
-            'clipart_category',
+            "clipart_category",
             clipartCategoryRows,
             (category) => category.id,
-            [{ fieldName: 'name', objectKey: 'name' }],
-            [{ fieldName: 'name', objectKey: 'name' }],
+            [{ fieldName: "name", objectKey: "name" }],
+            [{ fieldName: "name", objectKey: "name" }],
             locale,
           )
         : [];
       const resolvedClipartAssetRows = clipartCategoryIds.length
         ? await hydrateAndResolveTranslations(
             db,
-            'clipart_asset',
+            "clipart_asset",
             clipartAssetRows,
             (asset) => asset.id,
-            [{ fieldName: 'name', objectKey: 'name' }],
-            [{ fieldName: 'name', objectKey: 'name' }],
+            [{ fieldName: "name", objectKey: "name" }],
+            [{ fieldName: "name", objectKey: "name" }],
             locale,
           )
         : [];
@@ -784,24 +896,33 @@ export const storefrontProductsRoute = new Hono<AppEnv>()
       const clipartCategoriesById = new Map(
         resolvedClipartCategoryRows.map((category) => [category.id, category] as const),
       );
-      const clipartAssetsByCategoryId = new Map<string, Array<(typeof resolvedClipartAssetRows)[number]>>();
+      const clipartAssetsByCategoryId = new Map<
+        string,
+        Array<(typeof resolvedClipartAssetRows)[number]>
+      >();
       for (const asset of resolvedClipartAssetRows) {
         const current = clipartAssetsByCategoryId.get(asset.categoryId) ?? [];
         current.push(asset);
         clipartAssetsByCategoryId.set(asset.categoryId, current);
       }
 
-      customization = makeCustomizationUrlsAbsolute(c, sanitizeShopperCustomizationWithClipart({
-        productId: String(product.id),
-        enabled: true,
-        canvasWidthPx: parsedCustomization.canvasWidthPx,
-        canvasHeightPx: parsedCustomization.canvasHeightPx,
-        layers: parsedCustomization.layers as ProductCustomization["layers"],
-        formFields: parsedCustomization.formFields as CustomizationFormField[],
-      }, {
-        clipartCategoriesById,
-        clipartAssetsByCategoryId,
-      }));
+      customization = makeCustomizationUrlsAbsolute(
+        c,
+        sanitizeShopperCustomizationWithClipart(
+          {
+            productId: String(product.id),
+            enabled: true,
+            canvasWidthPx: parsedCustomization.canvasWidthPx,
+            canvasHeightPx: parsedCustomization.canvasHeightPx,
+            layers: parsedCustomization.layers as ProductCustomization["layers"],
+            formFields: parsedCustomization.formFields as CustomizationFormField[],
+          },
+          {
+            clipartCategoriesById,
+            clipartAssetsByCategoryId,
+          },
+        ),
+      );
     }
 
     const detail = {
@@ -814,10 +935,13 @@ export const storefrontProductsRoute = new Hono<AppEnv>()
       specificationsHtml: product.specificationsHtml,
       shippingHtml: product.shippingHtml,
       thumbnail: product.thumbnailAssetId
-        ? toAbsoluteAssetUrl(c, `/api/assets/products/${product.thumbnailAssetId}/content`) as string
+        ? (toAbsoluteAssetUrl(
+            c,
+            `/api/assets/products/${product.thumbnailAssetId}/content`,
+          ) as string)
         : null,
       hoverImage: product.hoverAssetId
-        ? toAbsoluteAssetUrl(c, `/api/assets/products/${product.hoverAssetId}/content`) as string
+        ? (toAbsoluteAssetUrl(c, `/api/assets/products/${product.hoverAssetId}/content`) as string)
         : null,
       media: productMediaRows.map((media) => ({
         id: media.assetId,
@@ -835,12 +959,10 @@ export const storefrontProductsRoute = new Hono<AppEnv>()
           swatchAssetUrl: val.swatchAssetId
             ? (toAbsoluteAssetUrl(c, `/api/assets/products/${val.swatchAssetId}/content`) as string)
             : null,
-        }))
+        })),
       })),
       variants: variantRows.map((variant) => {
-        const ovIds = (variantOptionIdsMap.get(variant.id) ?? []).sort(
-          (a, b) => a - b
-        )
+        const ovIds = (variantOptionIdsMap.get(variant.id) ?? []).sort((a, b) => a - b);
 
         return {
           id: variant.id,
@@ -859,11 +981,17 @@ export const storefrontProductsRoute = new Hono<AppEnv>()
             heightPx: m.heightPx,
             byteSize: m.byteSize,
             position: m.position,
-            contentUrl: toAbsoluteAssetUrl(c, `/api/assets/products/${m.assetId}/content`) as string,
-            previewUrl: toAbsoluteAssetUrl(c, `/api/assets/products/${m.assetId}/preview`) as string,
+            contentUrl: toAbsoluteAssetUrl(
+              c,
+              `/api/assets/products/${m.assetId}/content`,
+            ) as string,
+            previewUrl: toAbsoluteAssetUrl(
+              c,
+              `/api/assets/products/${m.assetId}/preview`,
+            ) as string,
           })),
           customizationMedia: (() => {
-            const m = variantCustomizationMediaByVariantId.get(variant.id)
+            const m = variantCustomizationMediaByVariantId.get(variant.id);
             return m
               ? {
                   id: m.assetId,
@@ -873,70 +1001,89 @@ export const storefrontProductsRoute = new Hono<AppEnv>()
                   widthPx: m.widthPx,
                   heightPx: m.heightPx,
                   byteSize: m.byteSize,
-                  contentUrl: toAbsoluteAssetUrl(c, `/api/assets/products/${m.assetId}/content`) as string,
-                  previewUrl: toAbsoluteAssetUrl(c, `/api/assets/products/${m.assetId}/preview`) as string,
+                  contentUrl: toAbsoluteAssetUrl(
+                    c,
+                    `/api/assets/products/${m.assetId}/content`,
+                  ) as string,
+                  previewUrl: toAbsoluteAssetUrl(
+                    c,
+                    `/api/assets/products/${m.assetId}/preview`,
+                  ) as string,
                 }
-              : null
+              : null;
           })(),
           optionValues: ovIds
             .map((ovId) => {
-              const ov = optionValueById.get(ovId)
+              const ov = optionValueById.get(ovId);
 
               if (!ov) {
-                return null
+                return null;
               }
 
-              const option = optionById.get(ov.optionId)
+              const option = optionById.get(ov.optionId);
 
               return {
                 id: ov.id,
                 value: ov.value,
                 optionId: ov.optionId,
-                optionTitle: option?.title ?? null
-              }
+                optionTitle: option?.title ?? null,
+              };
             })
-            .filter(Boolean)
-        }
+            .filter(Boolean),
+        };
       }),
-      customization
-    }
+      customization,
+    };
 
-    c.header('Cache-Control', 'no-store')
-    return c.json({ item: detail }, 200)
-  })
+    c.header("Cache-Control", "no-store");
+    return c.json({ item: detail }, 200);
+  });
 
-export type StorefrontListingItem = ReturnType<typeof buildListingItem>
+export type StorefrontListingItem = ReturnType<typeof buildListingItem>;
+
+/** Joins category names per locale; a category without an English name falls back to Vietnamese. */
+function buildCategorySummary(categories: Array<string | LocalizedField>): LocalizedField | null {
+  if (categories.length === 0) return null;
+  const names = categories.map((name) =>
+    typeof name === "string" ? { vi: name, en: name } : name,
+  );
+  return {
+    vi: names.map((name) => name.vi || name.en).join(", "),
+    en: names.map((name) => name.en || name.vi).join(", "),
+  };
+}
 
 export function buildListingItem(
   c: Context<AppEnv>,
   item: {
-    id: number
-    title: string
-    subtitle: string | null
-    handle: string
+    id: number;
+    title: string;
+    subtitle: string | null;
+    handle: string;
   },
-  categories: string[],
-  variants: Array<{ isDefault: boolean; priceAmount: number | null; referencePriceAmount: number | null }>,
+  categories: Array<string | LocalizedField>,
+  variants: Array<{
+    isDefault: boolean;
+    priceAmount: number | null;
+    referencePriceAmount: number | null;
+  }>,
   customizationEnabled: boolean,
   thumbnailAssetId: string | null = null,
   hoverAssetId: string | null = null,
 ) {
   // "From" price only over purchasable variants that have a display price.
-  const purchasable = variants.some(isPurchasable)
-  const prices = variants
-    .map(shopperDisplayPrice)
-    .filter((p): p is number => p !== null)
-  const uniquePrices = new Set(prices)
-  const priceAmount = uniquePrices.size > 0 ? Math.min(...uniquePrices) : null
-  const priceFrom = uniquePrices.size > 1
-
+  const purchasable = variants.some(isPurchasable);
+  const prices = variants.map(shopperDisplayPrice).filter((p): p is number => p !== null);
+  const uniquePrices = new Set(prices);
+  const priceAmount = uniquePrices.size > 0 ? Math.min(...uniquePrices) : null;
+  const priceFrom = uniquePrices.size > 1;
 
   const thumbnail = thumbnailAssetId
-    ? toAbsoluteAssetUrl(c, `/api/assets/products/${thumbnailAssetId}/content`) as string
-    : null
+    ? (toAbsoluteAssetUrl(c, `/api/assets/products/${thumbnailAssetId}/content`) as string)
+    : null;
   const hoverImage = hoverAssetId
-    ? toAbsoluteAssetUrl(c, `/api/assets/products/${hoverAssetId}/content`) as string
-    : null
+    ? (toAbsoluteAssetUrl(c, `/api/assets/products/${hoverAssetId}/content`) as string)
+    : null;
 
   return {
     id: item.id,
@@ -948,7 +1095,7 @@ export function buildListingItem(
     purchasable,
     thumbnail,
     hoverImage,
-    categorySummary: categories.join(', ') || null,
-    customizable: customizationEnabled
-  }
+    categorySummary: buildCategorySummary(categories),
+    customizable: customizationEnabled,
+  };
 }

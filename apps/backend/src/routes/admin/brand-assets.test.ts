@@ -32,6 +32,10 @@ function createQueryChain({
     leftJoin: vi.fn(() => chain),
     where: vi.fn(() => chain),
     orderBy: vi.fn(() => chain),
+    set: vi.fn((value: unknown) => {
+      if (kind) mutations.push({ kind, values: value });
+      return chain;
+    }),
     returning: vi.fn(async () => returningQueue.shift() ?? []),
     limit: vi.fn(() => {
       const row = getQueue.shift();
@@ -60,9 +64,15 @@ function createMockDb() {
     returningQueue,
     mutations,
     select: vi.fn(() => createQueryChain({ getQueue, selectQueue, returningQueue, mutations })),
-    insert: vi.fn(() => createQueryChain({ getQueue, selectQueue, returningQueue, mutations, kind: "insert" })),
-    update: vi.fn(() => createQueryChain({ getQueue, selectQueue, returningQueue, mutations, kind: "update" })),
-    delete: vi.fn(() => createQueryChain({ getQueue, selectQueue, returningQueue, mutations, kind: "delete" })),
+    insert: vi.fn(() =>
+      createQueryChain({ getQueue, selectQueue, returningQueue, mutations, kind: "insert" }),
+    ),
+    update: vi.fn(() =>
+      createQueryChain({ getQueue, selectQueue, returningQueue, mutations, kind: "update" }),
+    ),
+    delete: vi.fn(() =>
+      createQueryChain({ getQueue, selectQueue, returningQueue, mutations, kind: "delete" }),
+    ),
   };
 
   return db;
@@ -115,6 +125,129 @@ describe("admin brand assets routes", () => {
     await expect(res.json()).resolves.toEqual({
       colors: [{ id: "gold", name: "Gold", hexCode: "#FFD700" }],
     });
+  });
+
+  const send = (path: string, method: string, body: string) =>
+    adminBrandAssetsRoute.request(path, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body,
+    });
+
+  it.each(["#FFD700", "#fd0"])("creates a brand color with hex code %s", async (hexCode) => {
+    const color = { id: "gold", name: "Gold", hexCode };
+    db.returningQueue.push([color]);
+
+    const res = await send(
+      "/colors",
+      "POST",
+      JSON.stringify({ ...color, name: " Gold ", createdAt: "x" }),
+    );
+
+    expect(res.status).toBe(200);
+    await expect(res.json()).resolves.toEqual({ color });
+    expect(db.mutations).toEqual([{ kind: "insert", values: color }]);
+  });
+
+  it.each([
+    [
+      "a missing name",
+      { id: "gold", hexCode: "#FFD700" },
+      "name",
+      'Invalid key: Expected "name" but received undefined',
+    ],
+    [
+      "a blank name",
+      { id: "gold", name: "  ", hexCode: "#FFD700" },
+      "name",
+      "Color name is required",
+    ],
+    ["a non-string id", { id: 1, name: "Gold", hexCode: "#FFD700" }, "id", "Color id is required"],
+    [
+      "a malformed hex code",
+      { id: "gold", name: "Gold", hexCode: "gold" },
+      "hexCode",
+      "Hex code must look like #RGB or #RRGGBB",
+    ],
+  ])("rejects a brand color with %s", async (_case, body, path, message) => {
+    const res = await send("/colors", "POST", JSON.stringify(body));
+
+    expect(res.status).toBe(400);
+    await expect(res.json()).resolves.toEqual({
+      error: "Validation failed",
+      issues: [{ message, path }],
+    });
+    expect(db.mutations).toEqual([]);
+  });
+
+  it.each([
+    ["/colors", "POST"],
+    ["/fonts", "POST"],
+    ["/fonts/champion-serif", "PATCH"],
+  ])("rejects malformed and non-object JSON on %s %s", async (path, method) => {
+    const malformed = await send(path, method, "{bad");
+    expect(malformed.status).toBe(400);
+    await expect(malformed.json()).resolves.toEqual({ error: "Invalid JSON body" });
+
+    expect((await send(path, method, "null")).status).toBe(400);
+    expect(db.mutations).toEqual([]);
+  });
+
+  it.each([
+    [
+      "a missing name",
+      { id: "champion-serif" },
+      "name",
+      'Invalid key: Expected "name" but received undefined',
+    ],
+    [
+      "a non-string asset id",
+      { id: "champion-serif", name: "Champion Serif", boldAssetId: 5 },
+      "boldAssetId",
+      "Font asset id must be a string or null",
+    ],
+  ])("rejects a font family with %s", async (_case, body, path, message) => {
+    const res = await send("/fonts", "POST", JSON.stringify(body));
+
+    expect(res.status).toBe(400);
+    await expect(res.json()).resolves.toEqual({
+      error: "Validation failed",
+      issues: [{ message, path }],
+    });
+    expect(db.mutations).toEqual([]);
+  });
+
+  it("updates only the font variants that were sent", async () => {
+    db.returningQueue.push([{ id: "champion-serif" }]);
+
+    const res = await send(
+      "/fonts/champion-serif",
+      "PATCH",
+      JSON.stringify({ boldAssetId: "font_bold", italicAssetId: null, name: "Ignored" }),
+    );
+
+    expect(res.status).toBe(200);
+    expect(db.mutations).toEqual([
+      { kind: "update", values: { boldAssetId: "font_bold", italicAssetId: null } },
+    ]);
+  });
+
+  it("rejects a font update with a non-string asset id or no known field", async () => {
+    expect(
+      (await send("/fonts/champion-serif", "PATCH", JSON.stringify({ boldAssetId: 5 }))).status,
+    ).toBe(400);
+
+    const empty = await send("/fonts/champion-serif", "PATCH", JSON.stringify({ name: "Ignored" }));
+    expect(empty.status).toBe(400);
+    await expect(empty.json()).resolves.toEqual({ error: "No patchable fields provided" });
+    expect(db.mutations).toEqual([]);
+  });
+
+  it("returns 404 when updating an unknown font family", async () => {
+    const res = await send("/fonts/missing", "PATCH", JSON.stringify({ boldAssetId: "font_bold" }));
+
+    expect(res.status).toBe(404);
+    await expect(res.json()).resolves.toEqual({ error: "Font family not found" });
   });
 
   it("creates a font family", async () => {

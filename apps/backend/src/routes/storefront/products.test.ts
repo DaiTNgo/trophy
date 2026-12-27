@@ -6,7 +6,13 @@ vi.mock("../../db/client", () => ({
 }));
 
 import { getDb } from "../../db/client";
-import { buildListingItem, matchesSearchQuery, normalizeSearchText, sanitizeShopperCustomization, storefrontProductsRoute } from "./products";
+import {
+  buildListingItem,
+  matchesSearchQuery,
+  normalizeSearchText,
+  sanitizeShopperCustomization,
+  storefrontProductsRoute,
+} from "./products";
 
 // A `.limit(1)` single-row lookup resolves to an array of at most one row.
 function takeSingleRow(queue: unknown[]) {
@@ -54,36 +60,52 @@ const makeVariant = (overrides: {
   id: overrides.id,
   isDefault: overrides.isDefault ?? false,
   priceAmount: overrides.priceAmount ?? null,
-  referencePriceAmount: "referencePriceAmount" in overrides ? overrides.referencePriceAmount! : 200_000,
+  referencePriceAmount:
+    "referencePriceAmount" in overrides ? overrides.referencePriceAmount! : 200_000,
 });
 
 describe("buildListingItem", () => {
   const context = { req: { url: "http://localhost/" } } as any;
 
   it("shows 'Liên hệ' (no price, not purchasable) when no variant has a reference price, ignoring display prices", () => {
-    const item = buildListingItem(context, baseItem, [], [
-      makeVariant({ id: 1, priceAmount: 300_000, referencePriceAmount: null }),
-    ], false);
+    const item = buildListingItem(
+      context,
+      baseItem,
+      [],
+      [makeVariant({ id: 1, priceAmount: 300_000, referencePriceAmount: null })],
+      false,
+    );
     expect(item).toMatchObject({ priceAmount: null, priceFrom: false, purchasable: false });
   });
 
   it("shows no price but stays purchasable when the purchasable variant has no display price", () => {
-    const item = buildListingItem(context, baseItem, [], [
-      makeVariant({ id: 1, priceAmount: null, referencePriceAmount: 200_000 }),
-    ], false);
+    const item = buildListingItem(
+      context,
+      baseItem,
+      [],
+      [makeVariant({ id: 1, priceAmount: null, referencePriceAmount: 200_000 })],
+      false,
+    );
     expect(item).toMatchObject({ priceAmount: null, purchasable: true });
   });
 
   it("computes the 'from' price only over purchasable variants", () => {
-    const item = buildListingItem(context, baseItem, [], [
-      makeVariant({ id: 1, priceAmount: 100_000, referencePriceAmount: null }),
-      makeVariant({ id: 2, priceAmount: 300_000 }),
-    ], false);
+    const item = buildListingItem(
+      context,
+      baseItem,
+      [],
+      [
+        makeVariant({ id: 1, priceAmount: 100_000, referencePriceAmount: null }),
+        makeVariant({ id: 2, priceAmount: 300_000 }),
+      ],
+      false,
+    );
     expect(item).toMatchObject({ priceAmount: 300_000, priceFrom: false, purchasable: true });
   });
 
   it("returns lowest non-null variant price", () => {
-    const item = buildListingItem({ req: { url: "http://localhost/" } } as any, 
+    const item = buildListingItem(
+      { req: { url: "http://localhost/" } } as any,
       baseItem,
       [],
       [
@@ -98,13 +120,11 @@ describe("buildListingItem", () => {
   });
 
   it("returns null priceAmount for Contact Price (no variant prices)", () => {
-    const item = buildListingItem({ req: { url: "http://localhost/" } } as any, 
+    const item = buildListingItem(
+      { req: { url: "http://localhost/" } } as any,
       baseItem,
       [],
-      [
-        makeVariant({ id: 1, priceAmount: null }),
-        makeVariant({ id: 2, priceAmount: null }),
-      ],
+      [makeVariant({ id: 1, priceAmount: null }), makeVariant({ id: 2, priceAmount: null })],
       false,
     );
 
@@ -113,7 +133,8 @@ describe("buildListingItem", () => {
   });
 
   it("sets priceFrom false when all variants share the same price", () => {
-    const item = buildListingItem({ req: { url: "http://localhost/" } } as any, 
+    const item = buildListingItem(
+      { req: { url: "http://localhost/" } } as any,
       baseItem,
       [],
       [
@@ -128,7 +149,8 @@ describe("buildListingItem", () => {
   });
 
   it("sets priceFrom true when variants have different prices", () => {
-    const item = buildListingItem({ req: { url: "http://localhost/" } } as any, 
+    const item = buildListingItem(
+      { req: { url: "http://localhost/" } } as any,
       baseItem,
       [],
       [
@@ -142,13 +164,11 @@ describe("buildListingItem", () => {
   });
 
   it("uses default variant first media as thumbnail", () => {
-    const item = buildListingItem({ req: { url: "http://localhost/" } } as any, 
+    const item = buildListingItem(
+      { req: { url: "http://localhost/" } } as any,
       baseItem,
       [],
-      [
-        makeVariant({ id: 1, isDefault: true }),
-        makeVariant({ id: 2 }),
-      ],
+      [makeVariant({ id: 1, isDefault: true }), makeVariant({ id: 2 })],
       false,
     );
 
@@ -184,13 +204,11 @@ describe("buildListingItem", () => {
   });
 
   it("falls back to first variant with media when default has none", () => {
-    const item = buildListingItem({ req: { url: "http://localhost/" } } as any, 
+    const item = buildListingItem(
+      { req: { url: "http://localhost/" } } as any,
       baseItem,
       [],
-      [
-        makeVariant({ id: 1, isDefault: true }),
-        makeVariant({ id: 2 }),
-      ],
+      [makeVariant({ id: 1, isDefault: true }), makeVariant({ id: 2 })],
       false,
     );
 
@@ -198,7 +216,8 @@ describe("buildListingItem", () => {
   });
 
   it("returns null thumbnail when no variant has media", () => {
-    const item = buildListingItem({ req: { url: "http://localhost/" } } as any, 
+    const item = buildListingItem(
+      { req: { url: "http://localhost/" } } as any,
       baseItem,
       [],
       [makeVariant({ id: 1, isDefault: true })],
@@ -233,18 +252,35 @@ describe("buildListingItem", () => {
   });
 
   it("builds categorySummary from category names", () => {
-    const item = buildListingItem({ req: { url: "http://localhost/" } } as any, 
+    const item = buildListingItem(
+      { req: { url: "http://localhost/" } } as any,
       baseItem,
       ["Crystal", "Premium"],
       [makeVariant({ id: 1, isDefault: true })],
       false,
     );
 
-    expect(item.categorySummary).toBe("Crystal, Premium");
+    expect(item.categorySummary).toEqual({ vi: "Crystal, Premium", en: "Crystal, Premium" });
+  });
+
+  it("builds categorySummary per locale and falls back to Vietnamese names", () => {
+    const item = buildListingItem(
+      { req: { url: "http://localhost/" } } as any,
+      baseItem,
+      [
+        { vi: "Pha lê", en: "Crystal" },
+        { vi: "Cao cấp", en: "" },
+      ],
+      [makeVariant({ id: 1, isDefault: true })],
+      false,
+    );
+
+    expect(item.categorySummary).toEqual({ vi: "Pha lê, Cao cấp", en: "Crystal, Cao cấp" });
   });
 
   it("returns null categorySummary when no categories", () => {
-    const item = buildListingItem({ req: { url: "http://localhost/" } } as any, 
+    const item = buildListingItem(
+      { req: { url: "http://localhost/" } } as any,
       baseItem,
       [],
       [makeVariant({ id: 1, isDefault: true })],
@@ -255,7 +291,8 @@ describe("buildListingItem", () => {
   });
 
   it("marks product as customizable", () => {
-    const item = buildListingItem({ req: { url: "http://localhost/" } } as any, 
+    const item = buildListingItem(
+      { req: { url: "http://localhost/" } } as any,
       baseItem,
       [],
       [makeVariant({ id: 1, isDefault: true })],
@@ -266,7 +303,8 @@ describe("buildListingItem", () => {
   });
 
   it("marks product as non-customizable by default", () => {
-    const item = buildListingItem({ req: { url: "http://localhost/" } } as any, 
+    const item = buildListingItem(
+      { req: { url: "http://localhost/" } } as any,
       baseItem,
       [],
       [makeVariant({ id: 1, isDefault: true })],
@@ -343,9 +381,7 @@ describe("sanitizeShopperCustomization", () => {
   });
 
   it("preserves polygon geometry while sanitizing shopper customization", () => {
-    const imageLayer = DEFAULT_TEMPLATE.layers.find(
-      (layer) => layer.type === "image_shape",
-    );
+    const imageLayer = DEFAULT_TEMPLATE.layers.find((layer) => layer.type === "image_shape");
     if (!imageLayer || imageLayer.type !== "image_shape") {
       throw new Error("Missing image shape fixture");
     }
@@ -379,14 +415,14 @@ describe("sanitizeShopperCustomization", () => {
 
     const result = sanitizeShopperCustomization(customization);
     const resultLayer = result.layers[0];
-    expect(resultLayer && resultLayer.type === "image_shape" ? resultLayer.shape : null).toEqual(polygonShape);
+    expect(resultLayer && resultLayer.type === "image_shape" ? resultLayer.shape : null).toEqual(
+      polygonShape,
+    );
   });
 });
 
 describe("GET /:handle customization locale resolution", () => {
-  const badgeShapeLayer = DEFAULT_TEMPLATE.layers.find(
-    (layer) => layer.type === "image_shape",
-  );
+  const badgeShapeLayer = DEFAULT_TEMPLATE.layers.find((layer) => layer.type === "image_shape");
 
   function buildCustomizationRow() {
     if (!badgeShapeLayer || badgeShapeLayer.type !== "image_shape") {
@@ -431,16 +467,16 @@ describe("GET /:handle customization locale resolution", () => {
       from: vi.fn(() => chain),
       where: vi.fn(() => chain),
       orderBy: vi.fn(() => chain),
-      limit: vi.fn((count?: number) => count === 1 ? Promise.resolve(takeSingleRow(getQueue)) : chain),
+      limit: vi.fn((count?: number) =>
+        count === 1 ? Promise.resolve(takeSingleRow(getQueue)) : chain,
+      ),
       offset: vi.fn(() => chain),
       innerJoin: vi.fn(() => chain),
       leftJoin: vi.fn(() => chain),
       returning: vi.fn(() => chain),
       values: vi.fn(() => chain),
-      then: (
-        resolve: (value: unknown) => unknown,
-        reject?: (reason: unknown) => unknown,
-      ) => Promise.resolve(selectQueue.shift() ?? []).then(resolve, reject),
+      then: (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) =>
+        Promise.resolve(selectQueue.shift() ?? []).then(resolve, reject),
     };
     return chain;
   }
@@ -490,9 +526,7 @@ describe("GET /:handle customization locale resolution", () => {
       },
     ]);
     // clipart categories + assets rows
-    db.selectQueue.push([
-      { id: "sports", name: "Thể thao" },
-    ]);
+    db.selectQueue.push([{ id: "sports", name: "Thể thao" }]);
     db.selectQueue.push([
       {
         id: "clip_star",
@@ -509,10 +543,22 @@ describe("GET /:handle customization locale resolution", () => {
     ]);
     // clipart category + asset name translations (en)
     db.selectQueue.push([
-      { ownerType: "clipart_category", ownerKey: "sports", fieldName: "name", locale: "en", value: "Sports" },
+      {
+        ownerType: "clipart_category",
+        ownerKey: "sports",
+        fieldName: "name",
+        locale: "en",
+        value: "Sports",
+      },
     ]);
     db.selectQueue.push([
-      { ownerType: "clipart_asset", ownerKey: "clip_star", fieldName: "name", locale: "en", value: "Star" },
+      {
+        ownerType: "clipart_asset",
+        ownerKey: "clip_star",
+        fieldName: "name",
+        locale: "en",
+        value: "Star",
+      },
     ]);
   }
 
@@ -525,7 +571,7 @@ describe("GET /:handle customization locale resolution", () => {
     const res = await storefrontProductsRoute.request("/ao-dau?locale=en");
 
     expect(res.status).toBe(200);
-    const data = await res.json() as any;
+    const data = (await res.json()) as any;
     const customization = data.item.customization;
 
     expect(customization.formFields[0].label).toBe("Player name");
@@ -546,14 +592,17 @@ describe("GET /:handle customization locale resolution", () => {
     const res = await storefrontProductsRoute.request("/ao-dau");
 
     expect(res.status).toBe(200);
-    const data = await res.json() as any;
+    const data = (await res.json()) as any;
     const customization = data.item.customization;
 
     expect(customization.formFields[0].label).toBe("Tên cầu thủ");
     const textLayer = customization.layers.find((layer: any) => layer.id === "line_1");
     expect(textLayer.text.sampleText).toBe("LEAGUE CHAMPION");
     const imageLayer = customization.layers.find((layer: any) => layer.id === badgeShapeLayer?.id);
-    expect(imageLayer.allowedClipartCategories[0]).toMatchObject({ id: "sports", name: "Thể thao" });
+    expect(imageLayer.allowedClipartCategories[0]).toMatchObject({
+      id: "sports",
+      name: "Thể thao",
+    });
     expect(imageLayer.clipartAssets[0]).toMatchObject({ id: "clip_star", name: "Ngôi sao" });
   });
 });
@@ -570,13 +619,15 @@ describe("GET /:handle admin-authored product section content", () => {
           from: vi.fn(() => chain),
           where: vi.fn(() => chain),
           orderBy: vi.fn(() => chain),
-          limit: vi.fn((count?: number) => count === 1 ? Promise.resolve(takeSingleRow(getQueue)) : chain),
+          limit: vi.fn((count?: number) =>
+            count === 1 ? Promise.resolve(takeSingleRow(getQueue)) : chain,
+          ),
           offset: vi.fn(() => chain),
           innerJoin: vi.fn(() => chain),
           leftJoin: vi.fn(() => chain),
           returning: vi.fn(() => chain),
           values: vi.fn(() => chain),
-              then: (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) =>
+          then: (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) =>
             Promise.resolve(selectQueue.shift() ?? []).then(resolve, reject),
         };
         return chain;
@@ -605,10 +656,34 @@ describe("GET /:handle admin-authored product section content", () => {
     });
     // product title/subtitle/description/sections hydration
     db.selectQueue.push([
-      { ownerType: "product", ownerKey: "1", fieldName: "whyThisProductHtml", locale: "vi", value: "<p>Cốc in ấn hàng đầu</p>" },
-      { ownerType: "product", ownerKey: "1", fieldName: "whyThisProductHtml", locale: "en", value: "<p>Top printed cup</p>" },
-      { ownerType: "product", ownerKey: "1", fieldName: "specificationsHtml", locale: "en", value: "<p>Specs</p>" },
-      { ownerType: "product", ownerKey: "1", fieldName: "shippingHtml", locale: "vi", value: "<p>Giao nhanh</p>" },
+      {
+        ownerType: "product",
+        ownerKey: "1",
+        fieldName: "whyThisProductHtml",
+        locale: "vi",
+        value: "<p>Cốc in ấn hàng đầu</p>",
+      },
+      {
+        ownerType: "product",
+        ownerKey: "1",
+        fieldName: "whyThisProductHtml",
+        locale: "en",
+        value: "<p>Top printed cup</p>",
+      },
+      {
+        ownerType: "product",
+        ownerKey: "1",
+        fieldName: "specificationsHtml",
+        locale: "en",
+        value: "<p>Specs</p>",
+      },
+      {
+        ownerType: "product",
+        ownerKey: "1",
+        fieldName: "shippingHtml",
+        locale: "vi",
+        value: "<p>Giao nhanh</p>",
+      },
     ]);
     // Promise.all: categories, attributes, options, variants, media, variant media, variant customization media
     for (let i = 0; i < 7; i += 1) {
@@ -626,8 +701,11 @@ describe("GET /:handle admin-authored product section content", () => {
     const res = await storefrontProductsRoute.request("/champion-cup?locale=en");
 
     expect(res.status).toBe(200);
-    const item = (await res.json() as any).item;
-    expect(item.whyThisProductHtml).toEqual({ vi: "<p>Cốc in ấn hàng đầu</p>", en: "<p>Top printed cup</p>" });
+    const item = ((await res.json()) as any).item;
+    expect(item.whyThisProductHtml).toEqual({
+      vi: "<p>Cốc in ấn hàng đầu</p>",
+      en: "<p>Top printed cup</p>",
+    });
     expect(item.specificationsHtml).toEqual({ vi: "", en: "<p>Specs</p>" });
     expect(item.shippingHtml).toEqual({ vi: "<p>Giao nhanh</p>", en: "" });
   });
@@ -641,7 +719,7 @@ describe("GET /:handle admin-authored product section content", () => {
     const res = await storefrontProductsRoute.request("/champion-cup");
 
     expect(res.status).toBe(200);
-    const item = (await res.json() as any).item;
+    const item = ((await res.json()) as any).item;
     expect(item.whyThisProductHtml).toEqual({ vi: "", en: "" });
     expect(item.specificationsHtml).toEqual({ vi: "", en: "" });
     expect(item.shippingHtml).toEqual({ vi: "", en: "" });

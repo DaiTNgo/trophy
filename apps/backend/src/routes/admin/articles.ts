@@ -118,7 +118,10 @@ const LOCALIZED_FALLBACKS = [
 ];
 
 /** Hydrates localized `*Translations` records onto a single article DTO. */
-async function hydrateArticleTranslations(db: ReturnType<typeof getDb>, dto: Record<string, unknown>) {
+async function hydrateArticleTranslations(
+  db: ReturnType<typeof getDb>,
+  dto: Record<string, unknown>,
+) {
   const [hydrated] = await hydrateTranslations(
     db,
     "article",
@@ -206,22 +209,25 @@ export const adminArticlesRoute = new Hono<AppEnv>()
         ? or(
             like(articles.title, `%${q}%`),
             like(articles.slug, `%${q}%`),
-            inArray(articles.id, translatedIds.map((t) => t.articleId)),
+            inArray(
+              articles.id,
+              translatedIds.map((t) => t.articleId),
+            ),
           )
-        : or(
-            like(articles.title, `%${q}%`),
-            like(articles.slug, `%${q}%`),
-          );
+        : or(like(articles.title, `%${q}%`), like(articles.slug, `%${q}%`));
       conditions.push(qCondition);
     }
     if (statusFilter && articleStatusValues.includes(statusFilter)) {
       conditions.push(eq(articles.status, statusFilter));
     }
     if (categorySlug) {
-      const cat = (await db
-        .select({ id: articleCategories.id })
-        .from(articleCategories)
-        .where(eq(articleCategories.slug, categorySlug)).limit(1))[0];
+      const cat = (
+        await db
+          .select({ id: articleCategories.id })
+          .from(articleCategories)
+          .where(eq(articleCategories.slug, categorySlug))
+          .limit(1)
+      )[0];
       if (cat) {
         const articleIdsInCat = await db
           .select({ articleId: articleCategoryLinks.articleId })
@@ -230,7 +236,12 @@ export const adminArticlesRoute = new Hono<AppEnv>()
         if (articleIdsInCat.length === 0) {
           return c.json({ items: [], page, limit, total: 0 }, 200);
         }
-        conditions.push(inArray(articles.id, articleIdsInCat.map((r) => r.articleId)));
+        conditions.push(
+          inArray(
+            articles.id,
+            articleIdsInCat.map((r) => r.articleId),
+          ),
+        );
       }
     }
 
@@ -250,9 +261,11 @@ export const adminArticlesRoute = new Hono<AppEnv>()
         .limit(limit)
         .offset(offset),
       db
-        .select({ count: sql<number>`count(*)` })
+        .select({ count: sql`count(*)`.mapWith(Number) })
         .from(articles)
-        .where(where).limit(1).then((rows) => rows[0]),
+        .where(where)
+        .limit(1)
+        .then((rows) => rows[0]),
     ]);
 
     const total = countRows?.count ?? 0;
@@ -319,10 +332,13 @@ export const adminArticlesRoute = new Hono<AppEnv>()
     if (!baseSlug) return jsonError(c, 400, "Title or slug must produce a valid URL segment");
 
     const finalSlug = await uniqueSlug(baseSlug, async (candidate) => {
-      const existing = (await db
-        .select({ id: articles.id })
-        .from(articles)
-        .where(eq(articles.slug, candidate)).limit(1))[0];
+      const existing = (
+        await db
+          .select({ id: articles.id })
+          .from(articles)
+          .where(eq(articles.slug, candidate))
+          .limit(1)
+      )[0];
       return !!existing;
     });
 
@@ -365,22 +381,29 @@ export const adminArticlesRoute = new Hono<AppEnv>()
 
     // Category links
     if (body.categoryIds?.length) {
-      await db.insert(articleCategoryLinks).values(
-        body.categoryIds.map((cid) => ({ articleId: id, categoryId: cid })),
-      );
+      await db
+        .insert(articleCategoryLinks)
+        .values(body.categoryIds.map((cid) => ({ articleId: id, categoryId: cid })));
     }
 
     // Product links
     if (body.productIds?.length) {
-      await db.insert(articleProductLinks).values(
-        body.productIds.map((pid, i) => ({ articleId: id, productId: pid, displayOrder: i })),
-      );
+      await db
+        .insert(articleProductLinks)
+        .values(
+          body.productIds.map((pid, i) => ({ articleId: id, productId: pid, displayOrder: i })),
+        );
     }
 
     const created = (await db.select().from(articles).where(eq(articles.id, id)).limit(1))[0];
     if (!created) return c.json({ error: "Article creation failed" }, 500);
 
-    const createdDto = articleToDto(created, { name: session.user.name, username: (session.user as any).username ?? null }, [], body.productIds ?? []);
+    const createdDto = articleToDto(
+      created,
+      { name: session.user.name, username: (session.user as any).username ?? null },
+      [],
+      body.productIds ?? [],
+    );
     await hydrateArticleTranslations(db, createdDto as unknown as Record<string, unknown>);
 
     return c.json(createdDto, 201);
@@ -396,23 +419,25 @@ export const adminArticlesRoute = new Hono<AppEnv>()
 
     const db = getDb(c.env);
 
-    const row = (await db
-      .select({
-        article: articles,
-        authorName: users.name,
-        authorUsername: users.username,
-      })
-      .from(articles)
-      .leftJoin(users, eq(articles.authorId, users.id))
-      .where(eq(articles.id, params.output.id)).limit(1))[0];
+    const row = (
+      await db
+        .select({
+          article: articles,
+          authorName: users.name,
+          authorUsername: users.username,
+        })
+        .from(articles)
+        .leftJoin(users, eq(articles.authorId, users.id))
+        .where(eq(articles.id, params.output.id))
+        .limit(1)
+    )[0];
 
     if (!row) return c.json({ error: "Not found" }, 404);
 
     // Auto-publish a scheduled article whose time has arrived (cron only runs in prod)
-    const flippedIds = await flipDueScheduledArticles(
-      db,
-      [{ id: row.article.id, status: row.article.status, publishedAt: row.article.publishedAt }],
-    );
+    const flippedIds = await flipDueScheduledArticles(db, [
+      { id: row.article.id, status: row.article.status, publishedAt: row.article.publishedAt },
+    ]);
     markRowsPublished([row], flippedIds);
 
     const [categoryTags, prodLinks] = await Promise.all([
@@ -449,25 +474,35 @@ export const adminArticlesRoute = new Hono<AppEnv>()
 
     const db = getDb(c.env);
 
-    const existing = (await db
-      .select({ id: articles.id, slug: articles.slug, publishedAt: articles.publishedAt })
-      .from(articles)
-      .where(eq(articles.id, params.output.id)).limit(1))[0];
+    const existing = (
+      await db
+        .select({ id: articles.id, slug: articles.slug, publishedAt: articles.publishedAt })
+        .from(articles)
+        .where(eq(articles.id, params.output.id))
+        .limit(1)
+    )[0];
     if (!existing) return c.json({ error: "Not found" }, 404);
 
     // Compute final slug if provided
     let finalSlug: string | undefined;
-    if (body.slug !== undefined || body.title !== undefined || body.titleTranslations !== undefined) {
+    if (
+      body.slug !== undefined ||
+      body.title !== undefined ||
+      body.titleTranslations !== undefined
+    ) {
       const rawSlug = body.slug ?? body.titleTranslations?.vi ?? body.title!;
       const baseSlug = slugify(rawSlug);
       if (!baseSlug) return jsonError(c, 400, "Slug must produce a valid URL segment");
 
       if (baseSlug !== existing.slug) {
         finalSlug = await uniqueSlug(baseSlug, async (candidate) => {
-          const conflict = (await db
-            .select({ id: articles.id })
-            .from(articles)
-            .where(and(eq(articles.slug, candidate))).limit(1))[0];
+          const conflict = (
+            await db
+              .select({ id: articles.id })
+              .from(articles)
+              .where(and(eq(articles.slug, candidate)))
+              .limit(1)
+          )[0];
           return !!conflict && conflict.id !== existing.id;
         });
       }
@@ -492,23 +527,44 @@ export const adminArticlesRoute = new Hono<AppEnv>()
       .set({
         ...(finalSlug !== undefined && { slug: finalSlug }),
         ...(body.titleTranslations?.vi !== undefined && { title: body.titleTranslations.vi }),
-        ...(body.title !== undefined && body.titleTranslations === undefined && { title: body.title }),
+        ...(body.title !== undefined &&
+          body.titleTranslations === undefined && { title: body.title }),
         ...(body.excerptTranslations?.vi !== undefined && { excerpt: body.excerptTranslations.vi }),
-        ...(body.excerpt !== undefined && body.excerptTranslations === undefined && { excerpt: body.excerpt }),
-        ...(body.contentHtmlTranslations?.vi !== undefined && { contentHtml: body.contentHtmlTranslations.vi }),
-        ...(body.contentHtml !== undefined && body.contentHtmlTranslations === undefined && { contentHtml: body.contentHtml }),
-        ...(body.contentJsonTranslations?.vi !== undefined && { contentJson: body.contentJsonTranslations.vi }),
-        ...(body.contentJson !== undefined && body.contentJsonTranslations === undefined && { contentJson: body.contentJson }),
+        ...(body.excerpt !== undefined &&
+          body.excerptTranslations === undefined && { excerpt: body.excerpt }),
+        ...(body.contentHtmlTranslations?.vi !== undefined && {
+          contentHtml: body.contentHtmlTranslations.vi,
+        }),
+        ...(body.contentHtml !== undefined &&
+          body.contentHtmlTranslations === undefined && { contentHtml: body.contentHtml }),
+        ...(body.contentJsonTranslations?.vi !== undefined && {
+          contentJson: body.contentJsonTranslations.vi,
+        }),
+        ...(body.contentJson !== undefined &&
+          body.contentJsonTranslations === undefined && { contentJson: body.contentJson }),
         ...(body.featuredImageUrl !== undefined && { featuredImageUrl: body.featuredImageUrl }),
-        ...(body.featuredImageAltTranslations?.vi !== undefined && { featuredImageAlt: body.featuredImageAltTranslations.vi }),
-        ...(body.featuredImageAlt !== undefined && body.featuredImageAltTranslations === undefined && { featuredImageAlt: body.featuredImageAlt }),
+        ...(body.featuredImageAltTranslations?.vi !== undefined && {
+          featuredImageAlt: body.featuredImageAltTranslations.vi,
+        }),
+        ...(body.featuredImageAlt !== undefined &&
+          body.featuredImageAltTranslations === undefined && {
+            featuredImageAlt: body.featuredImageAlt,
+          }),
         ...(body.status !== undefined && { status: body.status }),
         ...(body.featured !== undefined && { featured: body.featured }),
         ...(publishedAt !== undefined && { publishedAt }),
-        ...(body.metaTitleTranslations?.vi !== undefined && { metaTitle: body.metaTitleTranslations.vi }),
-        ...(body.metaTitle !== undefined && body.metaTitleTranslations === undefined && { metaTitle: body.metaTitle }),
-        ...(body.metaDescriptionTranslations?.vi !== undefined && { metaDescription: body.metaDescriptionTranslations.vi }),
-        ...(body.metaDescription !== undefined && body.metaDescriptionTranslations === undefined && { metaDescription: body.metaDescription }),
+        ...(body.metaTitleTranslations?.vi !== undefined && {
+          metaTitle: body.metaTitleTranslations.vi,
+        }),
+        ...(body.metaTitle !== undefined &&
+          body.metaTitleTranslations === undefined && { metaTitle: body.metaTitle }),
+        ...(body.metaDescriptionTranslations?.vi !== undefined && {
+          metaDescription: body.metaDescriptionTranslations.vi,
+        }),
+        ...(body.metaDescription !== undefined &&
+          body.metaDescriptionTranslations === undefined && {
+            metaDescription: body.metaDescription,
+          }),
         ...(body.ogImageUrl !== undefined && { ogImageUrl: body.ogImageUrl }),
         ...(body.canonicalUrl !== undefined && { canonicalUrl: body.canonicalUrl }),
         updatedAt: new Date(),
@@ -522,9 +578,9 @@ export const adminArticlesRoute = new Hono<AppEnv>()
     if (body.categoryIds !== undefined) {
       await db.delete(articleCategoryLinks).where(eq(articleCategoryLinks.articleId, existing.id));
       if (body.categoryIds.length) {
-        await db.insert(articleCategoryLinks).values(
-          body.categoryIds.map((cid) => ({ articleId: existing.id, categoryId: cid })),
-        );
+        await db
+          .insert(articleCategoryLinks)
+          .values(body.categoryIds.map((cid) => ({ articleId: existing.id, categoryId: cid })));
       }
     }
 
@@ -542,15 +598,18 @@ export const adminArticlesRoute = new Hono<AppEnv>()
       }
     }
 
-    const updated = (await db
-      .select({
-        article: articles,
-        authorName: users.name,
-        authorUsername: users.username,
-      })
-      .from(articles)
-      .leftJoin(users, eq(articles.authorId, users.id))
-      .where(eq(articles.id, existing.id)).limit(1))[0];
+    const updated = (
+      await db
+        .select({
+          article: articles,
+          authorName: users.name,
+          authorUsername: users.username,
+        })
+        .from(articles)
+        .leftJoin(users, eq(articles.authorId, users.id))
+        .where(eq(articles.id, existing.id))
+        .limit(1)
+    )[0];
 
     if (!updated) return c.json({ error: "Article not found after update" }, 500);
 
@@ -584,10 +643,13 @@ export const adminArticlesRoute = new Hono<AppEnv>()
 
     const db = getDb(c.env);
 
-    const existing = (await db
-      .select({ id: articles.id })
-      .from(articles)
-      .where(eq(articles.id, params.output.id)).limit(1))[0];
+    const existing = (
+      await db
+        .select({ id: articles.id })
+        .from(articles)
+        .where(eq(articles.id, params.output.id))
+        .limit(1)
+    )[0];
     if (!existing) return c.json({ error: "Not found" }, 404);
 
     await db.delete(articles).where(eq(articles.id, existing.id));
