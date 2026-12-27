@@ -50,7 +50,7 @@ export function Combobox({
           role="combobox"
           aria-expanded={open}
           disabled={disabled}
-          className="flex h-12 w-full items-center justify-between gap-2 rounded-md border border-outline-variant bg-white px-3 py-2 text-left text-body-md text-on-surface shadow-sm focus-visible:border-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary disabled:cursor-not-allowed disabled:bg-surface-variant/30 disabled:opacity-60"
+          className="flex h-12 w-full items-center justify-between gap-2 rounded-md border border-text-base disabled:border-border-subtle bg-white px-3 py-2 text-left text-body-md text-on-surface shadow-sm focus-visible:border-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary disabled:cursor-not-allowed disabled:bg-surface-variant/30 disabled:opacity-60"
         >
           <span className={cn("truncate", !selected && "text-on-surface-variant")}>
             {selected?.label ?? placeholder}

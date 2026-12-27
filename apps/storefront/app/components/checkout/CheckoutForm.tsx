@@ -63,7 +63,7 @@ function CustomerInformationSection({
             required
             placeholder={t("customer.name_placeholder")}
             type="text"
-            className="border-outline-variant bg-white py-6 text-body-md focus-visible:border-primary focus-visible:ring-primary"
+            className="border-text-base disabled:border-border-subtle bg-white py-6 text-body-md focus-visible:border-primary focus-visible:ring-primary"
           />
         </div>
         <div>
@@ -75,7 +75,7 @@ function CustomerInformationSection({
             required
             placeholder={t("customer.phone_placeholder")}
             type="tel"
-            className="border-outline-variant bg-white py-6 text-body-md focus-visible:border-primary focus-visible:ring-primary"
+            className="border-text-base disabled:border-border-subtle bg-white py-6 text-body-md focus-visible:border-primary focus-visible:ring-primary"
           />
         </div>
         <div>
@@ -86,7 +86,7 @@ function CustomerInformationSection({
             name="customer.email"
             placeholder={t("customer.email_placeholder")}
             type="email"
-            className="border-outline-variant bg-white py-6 text-body-md focus-visible:border-primary focus-visible:ring-primary"
+            className="border-text-base disabled:border-border-subtle bg-white py-6 text-body-md focus-visible:border-primary focus-visible:ring-primary"
           />
         </div>
 
@@ -102,7 +102,7 @@ function CustomerInformationSection({
             required
             placeholder={t("customer.address_placeholder")}
             type="text"
-            className="border-outline-variant bg-white py-6 text-body-md focus-visible:border-primary focus-visible:ring-primary"
+            className="border-text-base disabled:border-border-subtle bg-white py-6 text-body-md focus-visible:border-primary focus-visible:ring-primary"
           />
         </div>
       </div>
@@ -162,7 +162,7 @@ function AdditionalRequirementsSection({
           </Label>
           <Textarea
             name="notes"
-            className="min-h-[100px] w-full border-outline-variant bg-white px-4 py-3 text-body-md focus-visible:border-primary focus-visible:ring-primary"
+            className="min-h-[100px] w-full border-text-base disabled:border-border-subtle bg-white px-4 py-3 text-body-md focus-visible:border-primary focus-visible:ring-primary"
             placeholder={t("additional.notes_placeholder")}
           />
         </div>
@@ -171,7 +171,7 @@ function AdditionalRequirementsSection({
             <Checkbox
               checked={vatChecked}
               onCheckedChange={(checked) => onVatCheckedChange(Boolean(checked))}
-              className="h-5 w-5 rounded-none border-2 border-outline-variant text-primary data-[state=checked]:border-primary data-[state=checked]:bg-primary"
+              className="h-5 w-5 rounded-none border-2 border-text-base disabled:border-border-subtle text-primary data-[state=checked]:border-primary data-[state=checked]:bg-primary"
             />
             <span>{t("additional.vat_toggle")}</span>
           </Label>
@@ -189,7 +189,7 @@ function AdditionalRequirementsSection({
                 name="vat.name"
                 aria-describedby={vatErrors.name ? "vat-name-error" : undefined}
                 aria-invalid={Boolean(vatErrors.name)}
-                className="border-outline-variant bg-white aria-invalid:border-error aria-invalid:ring-error"
+                className="border-text-base disabled:border-border-subtle bg-white aria-invalid:border-error aria-invalid:ring-error"
                 onChange={() => onVatFieldChange("name")}
                 required
                 type="text"
@@ -208,7 +208,7 @@ function AdditionalRequirementsSection({
                 name="vat.taxId"
                 aria-describedby={vatErrors.taxId ? "vat-tax-id-error" : undefined}
                 aria-invalid={Boolean(vatErrors.taxId)}
-                className="border-outline-variant bg-white aria-invalid:border-error aria-invalid:ring-error"
+                className="border-text-base disabled:border-border-subtle bg-white aria-invalid:border-error aria-invalid:ring-error"
                 onChange={() => onVatFieldChange("taxId")}
                 required
                 type="text"
@@ -227,7 +227,7 @@ function AdditionalRequirementsSection({
                 name="vat.email"
                 aria-describedby={vatErrors.email ? "vat-email-error" : undefined}
                 aria-invalid={Boolean(vatErrors.email)}
-                className="border-outline-variant bg-white aria-invalid:border-error aria-invalid:ring-error"
+                className="border-text-base disabled:border-border-subtle bg-white aria-invalid:border-error aria-invalid:ring-error"
                 onChange={() => onVatFieldChange("email")}
                 required
                 type="email"
@@ -246,7 +246,7 @@ function AdditionalRequirementsSection({
                 name="vat.address"
                 aria-describedby={vatErrors.address ? "vat-address-error" : undefined}
                 aria-invalid={Boolean(vatErrors.address)}
-                className="border-outline-variant bg-white aria-invalid:border-error aria-invalid:ring-error"
+                className="border-text-base disabled:border-border-subtle bg-white aria-invalid:border-error aria-invalid:ring-error"
                 onChange={() => onVatFieldChange("address")}
                 required
                 type="text"
@@ -454,7 +454,7 @@ export function CheckoutForm({
                 <Checkbox
                   checked={agreementChecked}
                   onCheckedChange={(checked) => onAgreementCheckedChange(Boolean(checked))}
-                  className="mt-0.5 h-5 w-5 rounded-none border-2 border-outline-variant text-primary data-[state=checked]:border-primary data-[state=checked]:bg-primary"
+                  className="mt-0.5 h-5 w-5 rounded-none border-2 border-text-base disabled:border-border-subtle text-primary data-[state=checked]:border-primary data-[state=checked]:bg-primary"
                 />
                 <span className="leading-tight">
                   {t("agreement_prefix")}{" "}

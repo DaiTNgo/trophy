@@ -46,7 +46,7 @@ export function NavbarMobileMenu({
         <div className="flex h-[70px] shrink-0 items-center justify-between border-b border-border-subtle px-6 text-brand-strong">
           <DrawerClose asChild>
             <Link to="/" className="shrink-0">
-              <img alt="TrophySmack" className="h-auto w-[90px] object-contain" src="/logo.png" />
+              <img alt="PHÙNG THỊ" className="h-auto w-[90px] object-contain" src="/logo.png" />
             </Link>
           </DrawerClose>
           <DrawerClose asChild>
