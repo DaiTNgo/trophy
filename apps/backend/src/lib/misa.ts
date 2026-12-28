@@ -1,3 +1,4 @@
+import { buildAdminOrderUrl } from "./admin-order-url";
 import { eq } from "drizzle-orm";
 import { getDb } from "../db/client";
 import { orderItems, orders } from "../db/schema";
@@ -744,6 +745,28 @@ function buildCompanyPhoneNotice(phone: string, used: string, others: string[]) 
 /** Notices about an order whose MISA records staff should double-check. */
 type MisaMatchNotices = { customer?: string | null; contact?: string | null };
 
+/** What staff must check about a SaleOrder that was created; undefined when nothing. */
+function collectMisaOrderWarnings(
+  customerIssue: MisaCustomerIssue | null,
+  hasDuplicateContactEmail: boolean,
+  notices: MisaMatchNotices,
+): string[] | undefined {
+  const warnings = [
+    notices.customer,
+    notices.contact,
+    customerIssue?.kind === "duplicate_tax_code"
+      ? "MST đã có trên MISA nhưng không tìm thấy khách hàng. Đơn chưa gắn khách hàng."
+      : null,
+    customerIssue?.kind === "rejected"
+      ? `MISA không nhận khách hàng: ${customerIssue.message}\nĐơn chưa gắn khách hàng.`
+      : null,
+    hasDuplicateContactEmail
+      ? "Email người đặt đã có trên MISA. Đơn chưa gắn người liên hệ."
+      : null,
+  ].filter((warning): warning is string => Boolean(warning));
+  return warnings.length > 0 ? warnings : undefined;
+}
+
 function buildMisaOrderDescription(
   source: MisaOrderSource,
   customerIssue: MisaCustomerIssue | null = null,
@@ -811,19 +834,6 @@ function buildMisaOrderDescription(
   ]
     .filter(Boolean)
     .join("\n\n");
-}
-
-function buildAdminOrderUrl(origin: string | undefined, orderId: unknown) {
-  if (!origin || typeof orderId !== "number" || !Number.isInteger(orderId) || orderId <= 0) {
-    return null;
-  }
-  try {
-    const url = new URL(origin);
-    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
-    return new URL(`/orders/${orderId}`, url).toString();
-  } catch {
-    return null;
-  }
 }
 
 export function buildMisaCustomerPayload(source: MisaCustomerSource): MisaCustomerPayload {
@@ -1235,7 +1245,11 @@ async function createMisaSaleOrder(
   const saleOrderId = extractId(response);
   if (!saleOrderId) throw new Error("MISA SaleOrder create response did not contain an ID");
 
-  return { saleOrderId, saleOrderNumber };
+  return {
+    saleOrderId,
+    saleOrderNumber,
+    warnings: collectMisaOrderWarnings(customerIssue, hasDuplicateContactEmail, notices),
+  };
 }
 
 function isDeletedMisaCustomerError(error: unknown) {
@@ -1367,7 +1381,19 @@ async function resolveMisaOrderCustomer(
   }
 }
 
-export async function syncMisaOrder(bindings: AppBindings, orderId: number) {
+export type SyncedMisaOrder = {
+  saleOrderId: string;
+  saleOrderNumber: string;
+  /** What staff must check in MISA, set when the SaleOrder was created just now. */
+  warnings?: string[];
+  /** The order already pointed at this SaleOrder, so nothing new happened. */
+  alreadyLinked?: true;
+};
+
+export async function syncMisaOrder(
+  bindings: AppBindings,
+  orderId: number,
+): Promise<SyncedMisaOrder> {
   const db = getDb(bindings);
   const order = (await db.select().from(orders).where(eq(orders.id, orderId)).limit(1))[0];
   if (!order) throw new Error("Order not found");
@@ -1389,6 +1415,7 @@ export async function syncMisaOrder(bindings: AppBindings, orderId: number) {
     return {
       saleOrderId: existing.id,
       saleOrderNumber: existing.sale_order_no,
+      ...(existing.id === order.misaSaleOrderId ? { alreadyLinked: true as const } : {}),
     };
   }
 

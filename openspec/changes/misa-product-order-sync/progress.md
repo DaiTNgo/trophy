@@ -97,3 +97,9 @@
 
 - 2026-12-27: the 70% is now `MISA_PRODUCT_COST_PERCENT` (whole percent 1-100, default 70; GitHub Actions variable in production). An invalid value fails the order sync with a clear error instead of sending a wrong code.
 - 2026-12-27: local orders are `DPT<n>_Local` in MISA (`MISA_ORDER_SUFFIX`, set in `.env.development`, empty in production), because each database counts orders from 1 and all share one MISA. Still open: an existing MISA order with the same number is linked without comparing phone or total.
+
+## SaleOrder notices in Telegram (2026-12-29, user request)
+
+- `runMisaOrderSync` reports each SaleOrder that is new in MISA (✅), each one staff must check (🟡, with the reason) and every failed attempt (⚠️, with the attempt number and next retry time). An order already linked to the same SaleOrder is not reported again.
+- Phones and emails are masked before the warning is logged or sent. Order notices have their own limit (60 per 15 minutes), apart from errors (20).
+- Verified: backend tests 703/703, type check, build. No real Telegram message was sent. `pnpm dev` does not load `apps/backend/.env`, so local orders send nothing (user decision).

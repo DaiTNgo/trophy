@@ -201,7 +201,9 @@ describe("SaleOrder Customer resolution with the mirror", () => {
     });
     const fetchMock = mockResponses(json({ data: { id: 556 } }));
 
-    await syncMisaOrder(bindings, 7);
+    const synced = await syncMisaOrder(bindings, 7);
+
+    expect(synced.warnings).toEqual([expect.stringContaining("CANH BAO GAN CONG TY THEO SDT")]);
 
     expect(requested(fetchMock)).not.toContain("POST /apis/amiscrm/v1/Customers");
     expect(sentOrder(fetchMock)).toMatchObject({

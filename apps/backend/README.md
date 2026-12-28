@@ -41,7 +41,9 @@ The admin UI signs in with `username + password`, not email.
 
 Every backend log line at `error` level or above is also sent to a Telegram chat, plus bank transfers
 that match no order. Browser logs are excluded (public endpoint). A repeated problem is sent once per
-15 minutes, then summarized. Only the fields listed in `src/lib/telegram-alert.ts` are sent.
+15 minutes, then summarized. MISA SaleOrders are reported one by one: ✅ created, 🟡 created but staff
+must check it (duplicate or missing Customer/Contact), ⚠️ every failed attempt with the next retry time.
+Order notices have their own limit (60 per 15 minutes), apart from errors (20). Only the fields listed in `src/lib/telegram-alert.ts` are sent.
 
 1. In Telegram, message `@BotFather`, send `/newbot`, and copy the token.
 2. Open the new bot and send it any message (or add it to a group and send a message there).

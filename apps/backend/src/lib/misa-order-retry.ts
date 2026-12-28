@@ -1,11 +1,13 @@
 import { and, eq, isNull, lt, lte, or, type SQL } from "drizzle-orm";
 import { getDb } from "../db/client";
 import { orders } from "../db/schema";
+import { buildAdminOrderUrl } from "./admin-order-url";
 import type { AppBindings } from "./env";
 import { logger } from "./logger";
-import { isMisaConfigured, syncMisaOrder } from "./misa";
+import { isMisaConfigured, syncMisaOrder, type SyncedMisaOrder } from "./misa";
 import { pushMisaPaymentsForOrders } from "./misa-payment-sync";
 import { OUTBOX_BATCH_SIZE, outboxRetryAt } from "./outbox-schedule";
+import { sanitizeAlertText } from "./telegram-alert";
 
 /** After this many failed attempts an order stays `failed` until an admin retries it by hand. */
 export const MISA_MAX_AUTO_ATTEMPTS = 10;
@@ -34,6 +36,47 @@ function dueOrderSync(now = new Date()) {
   );
 }
 
+function failureTitle(attempts: number, retryAt: Date) {
+  if (attempts >= MISA_MAX_AUTO_ATTEMPTS)
+    return `Đơn chưa gửi được sang MISA (lần ${attempts}). Đã hết lượt tự gửi lại, cần gửi lại trong admin.`;
+  const time = retryAt.toLocaleString("vi-VN", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    hour: "2-digit",
+    minute: "2-digit",
+    day: "2-digit",
+    month: "2-digit",
+  });
+  return `Đơn chưa gửi được sang MISA (lần ${attempts}/${MISA_MAX_AUTO_ATTEMPTS}). Tự gửi lại sau ${time}.`;
+}
+
+/** Tells the operator's Telegram chat about a SaleOrder that is new in MISA. */
+function reportSynced(
+  env: AppBindings,
+  orderId: number,
+  attempts: number,
+  synced: SyncedMisaOrder,
+) {
+  if (synced.alreadyLinked) return;
+  const { saleOrderId, saleOrderNumber, warnings } = synced;
+  const fields = {
+    event: "misa.order.synced",
+    orderId,
+    saleOrderNumber,
+    attempts,
+    adminUrl: buildAdminOrderUrl(env.ADMIN_APP_ORIGIN, orderId),
+    alertKey: `misa.order.synced:${orderId}:${saleOrderId}`,
+  };
+  if (warnings)
+    logger.warn({
+      ...fields,
+      // The log file is kept on disk, so the shopper's phone is masked here already.
+      warnings: warnings.map(sanitizeAlertText),
+      alertKind: "warning",
+      alertTitle: "Đơn đã sang MISA nhưng cần kiểm tra",
+    });
+  else logger.info({ ...fields, alertKind: "success", alertTitle: "Đơn mới đã sang MISA" });
+}
+
 export type MisaOrderSyncResult = { ok: true } | { ok: false; message: string };
 
 /**
@@ -47,8 +90,9 @@ export async function runMisaOrderSync(
   attempts: number,
 ): Promise<MisaOrderSyncResult> {
   const db = getDb(env);
+  let synced: SyncedMisaOrder;
   try {
-    const synced = await syncMisaOrder(env, orderId);
+    synced = await syncMisaOrder(env, orderId);
     await db
       .update(orders)
       .set({
@@ -63,19 +107,30 @@ export async function runMisaOrderSync(
       .where(eq(orders.id, orderId));
   } catch (error) {
     const message = error instanceof Error ? error.message : "MISA order synchronization failed";
+    const retryAt = nextMisaRetryAt(attempts);
     await db
       .update(orders)
       .set({
         misaSyncStatus: "failed",
         misaLastError: message,
         misaAttemptCount: attempts,
-        misaNextAttemptAt: nextMisaRetryAt(attempts),
+        misaNextAttemptAt: retryAt,
       })
       .where(eq(orders.id, orderId));
-    logger.error({ event: "misa.order.failed", orderId, attempts, message });
+    logger.error({
+      event: "misa.order.failed",
+      orderId,
+      attempts,
+      message,
+      adminUrl: buildAdminOrderUrl(env.ADMIN_APP_ORIGIN, orderId),
+      alertTitle: failureTitle(attempts, retryAt),
+      // Every order and every retry is its own alert, even when the reason is the same.
+      alertKey: `misa.order.failed:${orderId}:${attempts}`,
+    });
     return { ok: false, message };
   }
 
+  reportSynced(env, orderId, attempts, synced);
   await pushMisaPaymentsForOrders(env, [orderId]).catch((error) =>
     logger.error({ event: "misa.payment.trigger_failed", orderId, err: error }),
   );

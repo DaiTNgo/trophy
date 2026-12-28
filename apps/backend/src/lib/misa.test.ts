@@ -689,6 +689,7 @@ describe("MISA client", () => {
     await expect(syncMisaOrder(bindings, 6)).resolves.toEqual({
       saleOrderId: "124",
       saleOrderNumber: "DPTORD-6",
+      warnings: [expect.stringContaining("Email người đặt đã có trên MISA")],
     });
 
     const firstContactRequest = fetchMock.mock.calls[11]?.[1] as RequestInit;
@@ -784,6 +785,7 @@ describe("MISA client", () => {
     await expect(syncMisaOrder(bindings, 9)).resolves.toEqual({
       saleOrderId: "125",
       saleOrderNumber: "DPTORD-9",
+      warnings: [expect.stringContaining("MST đã có trên MISA")],
     });
 
     expect(fetchMock.mock.calls[9]?.[0]).toBe(
@@ -854,6 +856,7 @@ describe("MISA client", () => {
     await expect(syncMisaOrder(bindings, 10)).resolves.toEqual({
       saleOrderId: "126",
       saleOrderNumber: "DPTORD-10",
+      warnings: [expect.stringContaining("MISA không nhận khách hàng")],
     });
 
     const saleOrder = JSON.parse(String((fetchMock.mock.calls[9]?.[1] as RequestInit).body))[0];

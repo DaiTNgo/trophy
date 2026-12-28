@@ -77,6 +77,43 @@ describe("Telegram error alerts", () => {
     expect(texts()[20]).toContain("quá nhiều lỗi");
   });
 
+  it("keeps reporting errors after many order notices", () => {
+    for (let i = 0; i < 70; i += 1)
+      logger.info({ alertKind: "success", alertTitle: "Đơn mới", alertKey: `o${i}`, orderId: i });
+    expect(fetchMock).toHaveBeenCalledTimes(61);
+    logger.error({ event: "db.down" });
+    expect(texts().at(-1)).toContain("⚠️ Lỗi");
+    expect(texts().at(-1)).toContain("db.down");
+  });
+
+  it("sends each order warning without the shopper's phone", () => {
+    logger.warn({
+      alertKind: "warning",
+      alertTitle: "Đơn đã sang MISA nhưng cần kiểm tra",
+      alertKey: "o7",
+      warnings: [
+        "SDT 0901234567 dang co 2 Customer tren MISA.\nDa gan: KH00456",
+        "Email a@b.vn trùng",
+      ],
+      orderId: 7,
+      saleOrderNumber: "DPT7",
+      adminUrl: "https://admin.example.test/orders/7",
+    });
+    expect(texts()).toEqual([
+      [
+        "🟡 Đơn hàng cần kiểm tra · Trophy (test)",
+        "Đơn đã sang MISA nhưng cần kiểm tra",
+        "SDT [number] dang co 2 Customer tren MISA.",
+        "Da gan: KH00456",
+        "Email [email] trùng",
+        "",
+        "orderId: 7",
+        "saleOrderNumber: DPT7",
+        "adminUrl: https://admin.example.test/orders/7",
+      ].join("\n"),
+    ]);
+  });
+
   it("never sends SQL parameters, emails, phone numbers or fields outside the allowlist", () => {
     const cause = new Error("relation missing");
     logger.error({

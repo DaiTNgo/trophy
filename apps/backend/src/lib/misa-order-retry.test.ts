@@ -2,9 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 vi.mock("../db/client", () => ({ getDb: vi.fn() }));
 vi.mock("./misa", () => ({ isMisaConfigured: vi.fn(), syncMisaOrder: vi.fn() }));
+vi.mock("./logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 vi.mock("./misa-payment-sync", () => ({ pushMisaPaymentsForOrders: vi.fn(async () => undefined) }));
 
 import { getDb } from "../db/client";
+import { logger } from "./logger";
 import { isMisaConfigured, syncMisaOrder } from "./misa";
 import { processMisaOrderRetries, runMisaOrderSync, syncQueuedMisaOrder } from "./misa-order-retry";
 import { pushMisaPaymentsForOrders } from "./misa-payment-sync";
@@ -22,7 +24,9 @@ function createDb(candidates: Array<{ id: number }>, claimedAttempts: number | n
       return updateChain;
     }),
     where: vi.fn(() => updateChain),
-    returning: vi.fn(async () => (claimedAttempts === null ? [] : [{ id: 7, attempts: claimedAttempts }])),
+    returning: vi.fn(async () =>
+      claimedAttempts === null ? [] : [{ id: 7, attempts: claimedAttempts }],
+    ),
   };
   return { updates, select: vi.fn(() => selectChain), update: vi.fn(() => updateChain) };
 }
@@ -98,7 +102,11 @@ describe("syncQueuedMisaOrder", () => {
     expect(db.select).not.toHaveBeenCalled();
     expect(syncMisaOrder).toHaveBeenCalledWith(expect.anything(), 12);
     expect(db.updates).toContainEqual(
-      expect.objectContaining({ misaSyncStatus: "synced", misaSaleOrderId: "90", misaAttemptCount: 1 }),
+      expect.objectContaining({
+        misaSyncStatus: "synced",
+        misaSaleOrderId: "90",
+        misaAttemptCount: 1,
+      }),
     );
   });
 
@@ -125,11 +133,78 @@ describe("runMisaOrderSync", () => {
     vi.mocked(getDb).mockReturnValue(db as never);
     vi.mocked(syncMisaOrder).mockRejectedValue(new Error("tax_code: invalid"));
 
-    await expect(runMisaOrderSync({} as never, 5, 2)).resolves.toEqual({ ok: false, message: "tax_code: invalid" });
+    await expect(runMisaOrderSync({} as never, 5, 2)).resolves.toEqual({
+      ok: false,
+      message: "tax_code: invalid",
+    });
 
     expect(db.updates).toContainEqual(
-      expect.objectContaining({ misaSyncStatus: "failed", misaLastError: "tax_code: invalid", misaAttemptCount: 2 }),
+      expect.objectContaining({
+        misaSyncStatus: "failed",
+        misaLastError: "tax_code: invalid",
+        misaAttemptCount: 2,
+      }),
     );
     expect(pushMisaPaymentsForOrders).not.toHaveBeenCalled();
+  });
+
+  const env = { ADMIN_APP_ORIGIN: "https://admin.example.test" } as never;
+  const run = async (attempts: number) => {
+    vi.mocked(getDb).mockReturnValue(createDb([]) as never);
+    await runMisaOrderSync(env, 5, attempts);
+  };
+
+  it("announces a new SaleOrder with a link to the order", async () => {
+    vi.mocked(syncMisaOrder).mockResolvedValue({ saleOrderId: "90", saleOrderNumber: "DPT5" });
+    await run(1);
+    expect(logger.info).toHaveBeenCalledWith(
+      expect.objectContaining({
+        alertKind: "success",
+        saleOrderNumber: "DPT5",
+        adminUrl: "https://admin.example.test/orders/5",
+      }),
+    );
+    expect(logger.warn).not.toHaveBeenCalled();
+  });
+
+  it("announces a SaleOrder that staff must check as a warning", async () => {
+    const warnings = ["SDT 0901234567 dang co 2 Customer"];
+    vi.mocked(syncMisaOrder).mockResolvedValue({
+      saleOrderId: "90",
+      saleOrderNumber: "DPT5",
+      warnings,
+    });
+    await run(1);
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        alertKind: "warning",
+        warnings: ["SDT [number] dang co 2 Customer"],
+      }),
+    );
+    expect(logger.info).not.toHaveBeenCalled();
+  });
+
+  it("stays quiet when the order was already linked to that SaleOrder", async () => {
+    vi.mocked(syncMisaOrder).mockResolvedValue({
+      saleOrderId: "90",
+      saleOrderNumber: "DPT5",
+      alreadyLinked: true,
+    });
+    await run(2);
+    expect(logger.info).not.toHaveBeenCalled();
+    expect(logger.warn).not.toHaveBeenCalled();
+  });
+
+  it("alerts on every failed attempt and says when automatic retries end", async () => {
+    vi.mocked(syncMisaOrder).mockRejectedValue(new Error("MISA down"));
+    await run(2);
+    await run(10);
+    const alerts = vi.mocked(logger.error).mock.calls.map(([fields]) => fields as any);
+    expect(alerts.map((a) => a.alertKey)).toEqual([
+      "misa.order.failed:5:2",
+      "misa.order.failed:5:10",
+    ]);
+    expect(alerts[0].alertTitle).toContain("(lần 2/10). Tự gửi lại sau");
+    expect(alerts[1].alertTitle).toContain("Đã hết lượt tự gửi lại");
   });
 });

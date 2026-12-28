@@ -4,6 +4,8 @@ import { fetchWithRetry } from "./http-retry";
 export const ALERT_REPEAT_WINDOW_MS = 15 * 60 * 1000;
 /** Different problems sent per window, so an outage cannot flood the chat. */
 export const ALERT_MAX_PER_WINDOW = 20;
+/** Order notices have their own allowance, so busy days never silence real errors. */
+export const NOTICE_MAX_PER_WINDOW = 60;
 const SEND_TIMEOUT_MS = 10_000;
 const TEXT_LIMIT = 600;
 
@@ -15,6 +17,7 @@ const ALERT_FIELDS = [
   "resource",
   "orderId",
   "orderNumber",
+  "saleOrderNumber",
   "variantId",
   "productCode",
   "transId",
@@ -25,6 +28,7 @@ const ALERT_FIELDS = [
   "errorName",
   "attempts",
   "reqId",
+  "adminUrl",
 ] as const;
 
 type LogFields = Record<string, unknown>;
@@ -32,8 +36,18 @@ type RepeatedAlert = { text: string; repeats: number };
 
 const openAlerts = new Map<string, RepeatedAlert>();
 const inFlight = new Set<Promise<void>>();
-let windowStartedAt = 0;
-let sentInWindow = 0;
+const problems = { startedAt: 0, sent: 0, max: ALERT_MAX_PER_WINDOW, name: "lỗi khác nhau" };
+const notices = { startedAt: 0, sent: 0, max: NOTICE_MAX_PER_WINDOW, name: "thông báo đơn hàng" };
+
+/** `alertKind` of a log line that is news, not an error. */
+const NOTICE_HEADINGS: Record<string, string> = {
+  success: "✅ Đơn hàng",
+  warning: "🟡 Đơn hàng cần kiểm tra",
+};
+
+function noticeHeading(fields: LogFields) {
+  return typeof fields.alertKind === "string" ? NOTICE_HEADINGS[fields.alertKind] : undefined;
+}
 
 function getConfig() {
   const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
@@ -63,9 +77,11 @@ function errorText(value: unknown): string | null {
 }
 
 export function formatAlert(fields: LogFields, message: string | undefined, fatal = false) {
-  const event = typeof fields.event === "string" ? fields.event : null;
-  const title = event ?? (message ? sanitizeAlertText(message) : "Backend error");
-  const details = [fields.message, fields.cause, fields.err, fields.error]
+  const named = [fields.alertTitle, fields.event].find((value) => typeof value === "string");
+  const title =
+    (named as string | undefined) ?? (message ? sanitizeAlertText(message) : "Backend error");
+  const warnings = Array.isArray(fields.warnings) ? fields.warnings : [];
+  const details = [fields.message, fields.cause, fields.err, fields.error, ...warnings]
     .map(errorText)
     .filter(Boolean);
   const context = ALERT_FIELDS.flatMap((name) => {
@@ -75,7 +91,7 @@ export function formatAlert(fields: LogFields, message: string | undefined, fata
       : [];
   });
   return [
-    `${fatal ? "🔴 Backend dừng đột ngột" : "⚠️ Lỗi"} · Trophy (${process.env.NODE_ENV || "development"})`,
+    `${fatal ? "🔴 Backend dừng đột ngột" : (noticeHeading(fields) ?? "⚠️ Lỗi")} · Trophy (${process.env.NODE_ENV || "development"})`,
     title,
     ...details,
     ...(context.length > 0 ? ["", ...context] : []),
@@ -139,14 +155,17 @@ export function alertFromLog(fields: LogFields, message: string | undefined, fat
   }
 
   const now = Date.now();
-  if (now - windowStartedAt >= ALERT_REPEAT_WINDOW_MS) {
-    windowStartedAt = now;
-    sentInWindow = 0;
+  const allowance = noticeHeading(fields) ? notices : problems;
+  if (now - allowance.startedAt >= ALERT_REPEAT_WINDOW_MS) {
+    allowance.startedAt = now;
+    allowance.sent = 0;
   }
-  sentInWindow += 1;
-  if (!fatal && sentInWindow > ALERT_MAX_PER_WINDOW) {
-    if (sentInWindow === ALERT_MAX_PER_WINDOW + 1) {
-      send("⚠️ Trophy: quá nhiều lỗi khác nhau, tạm ngừng báo tối đa 15 phút. Xem log backend.");
+  allowance.sent += 1;
+  if (!fatal && allowance.sent > allowance.max) {
+    if (allowance.sent === allowance.max + 1) {
+      send(
+        `⚠️ Trophy: quá nhiều ${allowance.name}, tạm ngừng báo tối đa 15 phút. Xem log backend.`,
+      );
     }
     return;
   }
