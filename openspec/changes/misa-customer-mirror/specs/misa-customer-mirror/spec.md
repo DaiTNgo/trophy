@@ -21,13 +21,15 @@ The system SHALL keep a local table of MISA Customers holding the MISA id, `acco
 
 #### Scenario: Phone shared by several individuals
 
-- **WHEN** several individuals share the phone and none has the code `KH-<phone>`
-- **THEN** the lookup returns no Customer
+- **WHEN** several individuals share the phone
+- **THEN** the one MISA changed last is used and no Customer is created
+- **AND** the SaleOrder description names the Customer used and the others
 
 #### Scenario: Company phone
 
-- **WHEN** only a company has the phone
-- **THEN** the lookup returns no Customer
+- **WHEN** an order has no tax code and only companies have its phone
+- **THEN** the company MISA changed last is used and no Customer is created
+- **AND** the SaleOrder description asks staff to check the company
 
 #### Scenario: Removed Customers are not returned
 
@@ -99,6 +101,12 @@ The system SHALL mirror MISA Contacts with the same backfill and daily sync as C
 
 - **WHEN** the Customer has a mirrored Contact with the shopper's phone and MISA still has it
 - **THEN** the SaleOrder uses that Contact and no Contact is created or changed
+
+#### Scenario: Several Contacts of the company match
+
+- **WHEN** the Customer has several Contacts with the shopper's phone
+- **THEN** the one MISA changed last that still exists is used
+- **AND** the SaleOrder description names the Contact used and the others
 
 #### Scenario: Same phone under another company
 

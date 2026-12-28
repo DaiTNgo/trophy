@@ -435,7 +435,7 @@ export const misaCustomers = pgTable(
     phone: text("phone").notNull().default(""),
     /** Trimmed, lower-cased email, "" when MISA has none. */
     email: text("email").notNull().default(""),
-    /** An individual, not a company: only these may be matched by phone. */
+    /** An individual, not a company: a phone matches these before any company. */
     isPersonal: boolean("is_personal").notNull().default(false),
     misaModifiedAt: timestamp("misa_modified_at", { withTimezone: true, mode: "date" }),
     removedAt: timestamp("removed_at", { withTimezone: true, mode: "date" }),

@@ -156,19 +156,18 @@ export async function markMirroredCustomerRemoved(bindings: AppBindings, account
 export type MirrorLookup = { taxCode: string } | { phone: string } | { email: string };
 
 /**
- * Finds the live mirrored Customer for a lookup key.
+ * Finds the live mirrored Customer for a lookup key. When several match, the one MISA changed last is
+ * used (MISA may refuse yet another Customer with the same details) and the others are reported.
  *
- * A phone only identifies an individual Customer: a company's office phone must never attach a
- * shopper to that company. When several individuals share the phone (MISA holds placeholder
- * numbers), only the one this shop created for it (`KH-<phone>`) is used, otherwise none.
+ * A phone matches individuals first. Only when no individual has it does it match a company, flagged
+ * with `isCompany` so staff can check that the shopper really orders for that company.
  */
 export async function findMirroredCustomer(
   bindings: AppBindings,
   lookup: MirrorLookup,
-): Promise<{ misaId: string; accountNumber: string } | null> {
+): Promise<{ accountNumber: string; others: string[]; isCompany: boolean } | null> {
   const db = getDb(bindings);
   let where;
-  let ownCode: string | null = null;
   if ("taxCode" in lookup) {
     const taxCode = normalizeVietnamTaxId(lookup.taxCode);
     if (!taxCode) return null;
@@ -176,22 +175,25 @@ export async function findMirroredCustomer(
   } else if ("phone" in lookup) {
     const phone = mirrorPhoneKey(lookup.phone);
     if (!phone) return null;
-    ownCode = `KH-${normalizePhoneForLookup(lookup.phone)}`;
-    where = and(eq(misaCustomers.phone, phone), eq(misaCustomers.isPersonal, true));
+    where = eq(misaCustomers.phone, phone);
   } else {
     const email = lookup.email.trim().toLowerCase();
     if (!email) return null;
     where = eq(misaCustomers.email, email);
   }
   const rows = await db
-    .select({ misaId: misaCustomers.misaId, accountNumber: misaCustomers.accountNumber })
+    .select({ accountNumber: misaCustomers.accountNumber, isPersonal: misaCustomers.isPersonal })
     .from(misaCustomers)
     .where(and(where, isNull(misaCustomers.removedAt)))
-    .orderBy(sql`${misaCustomers.accountNumber} = ${ownCode ?? ""} desc`)
-    .limit(2);
-  const [row] = rows;
-  if (!row || (ownCode && rows.length > 1 && row.accountNumber !== ownCode)) return null;
-  return row;
+    .orderBy(sql`${misaCustomers.misaModifiedAt} desc nulls last`, misaCustomers.accountNumber);
+  const individuals = "phone" in lookup ? rows.filter((row) => row.isPersonal) : [];
+  const [latest, ...others] = individuals.length > 0 ? individuals : rows;
+  if (!latest) return null;
+  return {
+    accountNumber: latest.accountNumber,
+    others: others.map((row) => row.accountNumber),
+    isCompany: !latest.isPersonal,
+  };
 }
 
 /** What is safe to log about a mirror failure: Drizzle messages embed query parameters (phone, email). */

@@ -3,7 +3,7 @@ import { getDb } from "../db/client";
 import { orderItems, orders } from "../db/schema";
 import type { AppBindings } from "./env";
 import {
-  findMirroredContact,
+  findMirroredContacts,
   markMirroredContactRemoved,
   normalizeMirroredContact,
   upsertMirroredContacts,
@@ -704,11 +704,52 @@ export type MisaCustomerIssue =
   | { kind: "duplicate_tax_code" }
   | { kind: "rejected"; message: string };
 
+/** Most other codes a duplicate notice lists: MISA has placeholder phones shared by hundreds. */
+const MAX_NOTICE_CODES = 5;
+
+/** Tells MISA staff that several records matched and which one the order was attached to. */
+function buildDuplicateMatchNotice(
+  kind: "Customer" | "Contact",
+  matchedBy: string,
+  used: string,
+  others: string[],
+) {
+  if (others.length === 0) return null;
+  const hidden = others.length - MAX_NOTICE_CODES;
+  return [
+    kind === "Customer" ? "CANH BAO TRUNG KHACH HANG" : "CANH BAO TRUNG CONTACT",
+    `${matchedBy} dang co ${others.length + 1} ${kind} tren MISA.`,
+    `Da gan ${kind} cap nhat gan nhat: ${used}`,
+    `${kind} khac: ${others.slice(0, MAX_NOTICE_CODES).join(", ")}${hidden > 0 ? ` va ${hidden} ma nua` : ""}`,
+    `Admin kiem tra va gan lai ${kind} neu chua dung.`,
+  ].join("\n");
+}
+
+/** Tells MISA staff that an order without a tax code was attached to a company by phone alone. */
+function buildCompanyPhoneNotice(phone: string, used: string, others: string[]) {
+  const hidden = others.length - MAX_NOTICE_CODES;
+  return [
+    "CANH BAO GAN CONG TY THEO SDT",
+    `Don khong co MST. SDT ${phone} chi khop voi cong ty tren MISA.`,
+    `Da gan cong ty${others.length > 0 ? " cap nhat gan nhat" : ""}: ${used}`,
+    others.length > 0
+      ? `Cong ty khac: ${others.slice(0, MAX_NOTICE_CODES).join(", ")}${hidden > 0 ? ` va ${hidden} ma nua` : ""}`
+      : null,
+    "Admin kiem tra: neu la don ca nhan thi gan lai Customer.",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+/** Notices about an order whose MISA records staff should double-check. */
+type MisaMatchNotices = { customer?: string | null; contact?: string | null };
+
 function buildMisaOrderDescription(
   source: MisaOrderSource,
   customerIssue: MisaCustomerIssue | null = null,
   hasDuplicateContactEmail = false,
   adminAppOrigin?: string,
+  notices: MisaMatchNotices = {},
 ) {
   const note = source.order.notes?.trim();
   const noteBlock = note ? `GHI CHU KHACH\n${note}` : null;
@@ -726,7 +767,12 @@ function buildMisaOrderDescription(
         ].join("\n")
       : null;
   if (!vat || !Object.values(vat).some(Boolean)) {
-    return [adminOrderUrl ? `TROPHY ADMIN\n${adminOrderUrl}` : null, customerLines, noteBlock]
+    return [
+      adminOrderUrl ? `TROPHY ADMIN\n${adminOrderUrl}` : null,
+      customerLines,
+      notices.customer,
+      noteBlock,
+    ]
       .filter(Boolean)
       .join("\n\n");
   }
@@ -758,7 +804,9 @@ function buildMisaOrderDescription(
     customerLines,
     vatLines.join("\n"),
     duplicateVatTaxCodeNotice,
+    notices.customer,
     duplicateContactEmailNotice,
+    notices.contact,
     noteBlock,
   ]
     .filter(Boolean)
@@ -916,6 +964,7 @@ export function buildMisaSaleOrderPayload(
   hasDuplicateContactEmail = false,
   adminAppOrigin?: string,
   costPercent?: number,
+  notices: MisaMatchNotices = {},
 ): MisaSaleOrderPayload {
   const billingAddress = parseOrderAddress(source.order.primaryAddressJson);
   const differentShippingAddress = parseDifferentShippingAddress(source.order.shippingAddressJson);
@@ -928,6 +977,7 @@ export function buildMisaSaleOrderPayload(
     customerIssue,
     hasDuplicateContactEmail,
     adminAppOrigin,
+    notices,
   );
   const mappings = resolveMisaOrderLines(source, costPercent).map(
     ({ item, variant, vat, productCode }) => {
@@ -1072,30 +1122,35 @@ async function mirrorSavedContact(bindings: AppBindings, contactCode: string) {
 }
 
 /**
- * The Customer's Contact with the shopper's phone or email, from the mirror. MISA is asked once by
- * code, because it never reports deletions and a SaleOrder must not point at a missing Contact.
+ * The Customer's Contacts with the shopper's phone or email, from the mirror, last changed first. MISA
+ * is asked once by code, because it never reports deletions and a SaleOrder must not point at a
+ * missing Contact.
  */
-async function findExistingContact(
+async function findExistingContacts(
   bindings: AppBindings,
   source: MisaOrderSource,
   accountCode: string,
 ) {
   const mirrored = await mirrorSafely(async () => {
-    if (!(await isMirrorReady(bindings, CONTACT_SYNC))) return null;
-    return findMirroredContact(bindings, {
+    if (!(await isMirrorReady(bindings, CONTACT_SYNC))) return [];
+    return findMirroredContacts(bindings, {
       accountCode,
       phone: source.order.customerPhone,
       email: source.order.customerEmail,
     });
-  }, null);
-  if (!mirrored) return null;
-  const live = (await findMisaContactsByCodes(bindings, [mirrored.contactCode])).find(
-    (item) => item.contact_code === mirrored.contactCode,
+  }, []);
+  if (mirrored.length === 0) return [];
+  const live = new Map(
+    (await findMisaContactsByCodes(bindings, mirrored)).map((item) => [
+      item.contact_code,
+      item.account_code,
+    ]),
   );
-  if (live?.account_code === accountCode) return live.contact_code;
-  if (!live)
-    await mirrorSafely(() => markMirroredContactRemoved(bindings, mirrored.contactCode), undefined);
-  return null;
+  for (const code of mirrored) {
+    if (!live.has(code))
+      await mirrorSafely(() => markMirroredContactRemoved(bindings, code), undefined);
+  }
+  return mirrored.filter((code) => live.get(code) === accountCode);
 }
 
 /**
@@ -1106,9 +1161,20 @@ async function ensureMisaContact(
   bindings: AppBindings,
   source: MisaOrderSource,
   accountCode: string,
-): Promise<{ contactCode: string | undefined; hasDuplicateEmail: boolean }> {
-  const known = await findExistingContact(bindings, source, accountCode);
-  if (known) return { contactCode: known, hasDuplicateEmail: false };
+): Promise<{
+  contactCode: string | undefined;
+  hasDuplicateEmail: boolean;
+  notice?: string | null;
+}> {
+  const [known, ...others] = await findExistingContacts(bindings, source, accountCode);
+  if (known) {
+    const matchedBy = `SDT/email nguoi dat (${normalizePhoneForLookup(source.order.customerPhone)})`;
+    return {
+      contactCode: known,
+      hasDuplicateEmail: false,
+      notice: buildDuplicateMatchNotice("Contact", matchedBy, known, others),
+    };
+  }
 
   const contact = buildMisaContactPayload(source, accountCode);
   const baseCode = contact.contact_code;
@@ -1147,6 +1213,7 @@ async function createMisaSaleOrder(
   saleOrderNumber: string,
   customerIssue: MisaCustomerIssue | null = null,
   hasDuplicateContactEmail = false,
+  notices: MisaMatchNotices = {},
 ) {
   const saleOrder = buildMisaSaleOrderPayload(
     source,
@@ -1157,6 +1224,7 @@ async function createMisaSaleOrder(
     hasDuplicateContactEmail,
     bindings.ADMIN_APP_ORIGIN,
     readCostPercent(bindings.MISA_PRODUCT_COST_PERCENT),
+    notices,
   );
 
   const response = await misaFetch(bindings, "/SaleOrders", {
@@ -1181,6 +1249,7 @@ async function createMisaSaleOrderWithCustomerRecovery(
   contactCode: string | undefined,
   saleOrderNumber: string,
   hasDuplicateContactEmail = false,
+  notices: MisaMatchNotices = {},
 ) {
   try {
     return await createMisaSaleOrder(
@@ -1191,19 +1260,26 @@ async function createMisaSaleOrderWithCustomerRecovery(
       saleOrderNumber,
       null,
       hasDuplicateContactEmail,
+      notices,
     );
   } catch (error) {
     if (!isDeletedMisaCustomerError(error)) throw error;
     await mirrorSafely(() => markMirroredCustomerRemoved(bindings, accountCode), undefined);
-    const recreatedCustomer = await recreateMisaCustomer(bindings, source);
+    // Another Customer may match as well; only create one when none is left.
+    const next = await findCustomerInMirror(bindings, source);
+    const replacement =
+      next && next.customerCode !== accountCode
+        ? next
+        : { ...(await recreateMisaCustomer(bindings, source)), notice: null };
     return createMisaSaleOrder(
       bindings,
       source,
-      recreatedCustomer.customerCode,
+      replacement.customerCode,
       contactCode,
       saleOrderNumber,
       null,
       hasDuplicateContactEmail,
+      { ...notices, customer: replacement.notice },
     );
   }
 }
@@ -1227,7 +1303,7 @@ function isMisaCustomerRejection(error: unknown): error is MisaRequestError {
   );
 }
 
-/** Company orders match by tax code, individual orders by phone. */
+/** Orders with a tax code match by it; the others by phone, individuals before companies. */
 async function findCustomerInMirror(bindings: AppBindings, source: MisaCustomerSource) {
   const taxId = parseVatDetails(source.order.vatDetailsJson)?.taxId;
   const lookup = taxId
@@ -1235,7 +1311,19 @@ async function findCustomerInMirror(bindings: AppBindings, source: MisaCustomerS
     : { phone: normalizePhoneForLookup(source.order.customerPhone) };
   return mirrorSafely(async () => {
     if (!(await isMirrorReady(bindings))) return null;
-    return findMirroredCustomer(bindings, lookup);
+    const match = await findMirroredCustomer(bindings, lookup);
+    if (!match) return null;
+    if (lookup.phone !== undefined && match.isCompany) {
+      return {
+        customerCode: match.accountNumber,
+        notice: buildCompanyPhoneNotice(lookup.phone, match.accountNumber, match.others),
+      };
+    }
+    const matchedBy = lookup.phone === undefined ? `MST ${lookup.taxCode}` : `SDT ${lookup.phone}`;
+    return {
+      customerCode: match.accountNumber,
+      notice: buildDuplicateMatchNotice("Customer", matchedBy, match.accountNumber, match.others),
+    };
   }, null);
 }
 
@@ -1259,17 +1347,18 @@ async function resolveMisaOrderCustomer(
   bindings: AppBindings,
   source: MisaOrderSource,
 ): Promise<
-  { customer: { customerCode: string }; issue: null } | { customer: null; issue: MisaCustomerIssue }
+  | { customer: { customerCode: string; notice?: string | null }; issue: null }
+  | { customer: null; issue: MisaCustomerIssue }
 > {
   const mirrored = await findCustomerInMirror(bindings, source);
-  if (mirrored) return { customer: { customerCode: mirrored.accountNumber }, issue: null };
+  if (mirrored) return { customer: mirrored, issue: null };
   try {
     return { customer: await ensureMisaCustomer(bindings, source), issue: null };
   } catch (error) {
     if (isDuplicateMisaTaxCode(error)) {
       // The mirror missed a Customer MISA already owns: refresh it once and look again.
       const refreshed = await refreshMirrorThenFind(bindings, source);
-      if (refreshed) return { customer: { customerCode: refreshed.accountNumber }, issue: null };
+      if (refreshed) return { customer: refreshed, issue: null };
       return { customer: null, issue: { kind: "duplicate_tax_code" } };
     }
     if (isMisaCustomerRejection(error))
@@ -1311,6 +1400,7 @@ export async function syncMisaOrder(bindings: AppBindings, orderId: number) {
       ? await ensureMisaContact(bindings, source, customer.customerCode)
       : null;
   const hasDuplicateContactEmail = contact?.hasDuplicateEmail ?? false;
+  const notices = { customer: customer?.notice, contact: contact?.notice };
   try {
     // `await` so a rejected create reaches the catch below and is logged.
     return await (customer
@@ -1321,6 +1411,7 @@ export async function syncMisaOrder(bindings: AppBindings, orderId: number) {
           contact?.contactCode,
           originalNumber,
           hasDuplicateContactEmail,
+          notices,
         )
       : createMisaSaleOrder(
           bindings,
@@ -1358,7 +1449,7 @@ export async function syncMisaOrder(bindings: AppBindings, orderId: number) {
   for (let revision = 2; revision <= 99; revision += 1) {
     const saleOrderNumber = `${originalNumber}-R${revision}`;
     try {
-      return customer
+      return await (customer
         ? createMisaSaleOrderWithCustomerRecovery(
             bindings,
             source,
@@ -1366,6 +1457,7 @@ export async function syncMisaOrder(bindings: AppBindings, orderId: number) {
             contact?.contactCode,
             saleOrderNumber,
             hasDuplicateContactEmail,
+            notices,
           )
         : createMisaSaleOrder(
             bindings,
@@ -1375,7 +1467,7 @@ export async function syncMisaOrder(bindings: AppBindings, orderId: number) {
             saleOrderNumber,
             customerIssue,
             false,
-          );
+          ));
     } catch (error) {
       if (!isDuplicateSaleOrderError(error)) throw error;
     }

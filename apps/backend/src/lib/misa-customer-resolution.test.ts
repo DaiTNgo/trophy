@@ -11,14 +11,14 @@ vi.mock("./misa-customer-mirror", async (importOriginal) => ({
 
 vi.mock("./misa-contact-mirror", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./misa-contact-mirror")>()),
-  findMirroredContact: vi.fn(),
+  findMirroredContacts: vi.fn(),
   markMirroredContactRemoved: vi.fn(),
   upsertMirroredContacts: vi.fn(),
 }));
 
 import { getDb } from "../db/client";
 import { resetMisaTokenCache, syncMisaOrder } from "./misa";
-import { findMirroredContact, markMirroredContactRemoved } from "./misa-contact-mirror";
+import { findMirroredContacts, markMirroredContactRemoved } from "./misa-contact-mirror";
 import { resetMisaRateLimits } from "./misa-rate-limit";
 import {
   findMirroredCustomer,
@@ -78,6 +78,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   resetMisaTokenCache({ enabled: false });
   resetMisaRateLimits();
+  vi.mocked(findMirroredContacts).mockResolvedValue([]);
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -93,8 +94,9 @@ describe("SaleOrder Customer resolution with the mirror", () => {
     );
     vi.mocked(isMirrorReady).mockResolvedValue(true);
     vi.mocked(findMirroredCustomer).mockResolvedValue({
-      misaId: "9001",
       accountNumber: "KH-OLD-1",
+      others: [],
+      isCompany: true,
     });
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
@@ -131,7 +133,11 @@ describe("SaleOrder Customer resolution with the mirror", () => {
   it("looks an individual up by phone", async () => {
     mockOrder(null);
     vi.mocked(isMirrorReady).mockResolvedValue(true);
-    vi.mocked(findMirroredCustomer).mockResolvedValue({ misaId: "7", accountNumber: "KH-090123" });
+    vi.mocked(findMirroredCustomer).mockResolvedValue({
+      accountNumber: "KH-090123",
+      others: [],
+      isCompany: false,
+    });
     vi.spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(token())
       .mockResolvedValueOnce(json({ data: [] }))
@@ -145,6 +151,87 @@ describe("SaleOrder Customer resolution with the mirror", () => {
     await syncMisaOrder(bindings, 7);
 
     expect(findMirroredCustomer).toHaveBeenCalledWith(expect.anything(), { phone: "090123" });
+  });
+
+  const sentOrder = (fetchMock: { mock: { calls: unknown[][] } }) =>
+    JSON.parse(String((fetchMock.mock.calls.at(-1)?.[1] as RequestInit).body))[0];
+  const mockResponses = (...responses: Response[]) => {
+    const fetchMock = vi.spyOn(globalThis, "fetch");
+    for (const response of [
+      json({ data: [] }), // SaleOrders/code
+      json({ data: [{ product_code: "KYNC10_PT", product_name: "Kỷ niệm chương" }] }),
+      ...responses,
+    ])
+      fetchMock.mockResolvedValueOnce(token()).mockResolvedValueOnce(response);
+    return fetchMock;
+  };
+
+  it("creates no Customer for a shared phone and tells staff which one was used", async () => {
+    mockOrder(null);
+    vi.mocked(isMirrorReady).mockResolvedValue(true);
+    vi.mocked(findMirroredCustomer).mockResolvedValue({
+      accountNumber: "KH00456",
+      others: ["KH00123", "KH00124", "KH00125", "KH00126", "KH00127", "KH00128", "KH00129"],
+      isCompany: false,
+    });
+    const fetchMock = mockResponses(json({ data: { id: 556 } }));
+
+    await syncMisaOrder(bindings, 7);
+
+    expect(requested(fetchMock)).not.toContain("POST /apis/amiscrm/v1/Customers");
+    expect(sentOrder(fetchMock)).toMatchObject({
+      billing_account: "KH00456",
+      description: [
+        "CANH BAO TRUNG KHACH HANG",
+        "SDT 090123 dang co 8 Customer tren MISA.",
+        "Da gan Customer cap nhat gan nhat: KH00456",
+        "Customer khac: KH00123, KH00124, KH00125, KH00126, KH00127 va 2 ma nua",
+        "Admin kiem tra va gan lai Customer neu chua dung.",
+      ].join("\n"),
+    });
+  });
+
+  it("attaches an order without a tax code to the only company with the phone and tells staff", async () => {
+    mockOrder(null);
+    vi.mocked(isMirrorReady).mockResolvedValue(true);
+    vi.mocked(findMirroredCustomer).mockResolvedValue({
+      accountNumber: "KH00002",
+      others: [],
+      isCompany: true,
+    });
+    const fetchMock = mockResponses(json({ data: { id: 556 } }));
+
+    await syncMisaOrder(bindings, 7);
+
+    expect(requested(fetchMock)).not.toContain("POST /apis/amiscrm/v1/Customers");
+    expect(sentOrder(fetchMock)).toMatchObject({
+      billing_account: "KH00002",
+      description: [
+        "CANH BAO GAN CONG TY THEO SDT",
+        "Don khong co MST. SDT 090123 chi khop voi cong ty tren MISA.",
+        "Da gan cong ty: KH00002",
+        "Admin kiem tra: neu la don ca nhan thi gan lai Customer.",
+      ].join("\n"),
+    });
+  });
+
+  it("uses the next matching Customer when the last changed one was deleted in MISA", async () => {
+    mockOrder(null);
+    vi.mocked(isMirrorReady).mockResolvedValue(true);
+    vi.mocked(findMirroredCustomer)
+      .mockResolvedValueOnce({ accountNumber: "KH00456", others: ["KH00123"], isCompany: false })
+      .mockResolvedValueOnce({ accountNumber: "KH00123", others: [], isCompany: false });
+    const fetchMock = mockResponses(
+      json({ success: false, error_message: "Không thể lưu do khách hàng đã bị xóa." }),
+      json({ data: { id: 556 } }),
+    );
+
+    await syncMisaOrder(bindings, 7);
+
+    expect(markMirroredCustomerRemoved).toHaveBeenCalledWith(expect.anything(), "KH00456");
+    expect(requested(fetchMock)).not.toContain("POST /apis/amiscrm/v1/Customers");
+    expect(sentOrder(fetchMock).billing_account).toBe("KH00123");
+    expect(sentOrder(fetchMock).description).toBeUndefined();
   });
 
   it("ignores the mirror until its backfill has finished", async () => {
@@ -195,7 +282,11 @@ describe("SaleOrder Customer resolution with the mirror", () => {
   it("marks a mirrored Customer removed when MISA says it was deleted", async () => {
     mockOrder(null);
     vi.mocked(isMirrorReady).mockResolvedValue(true);
-    vi.mocked(findMirroredCustomer).mockResolvedValue({ misaId: "7", accountNumber: "KH-090123" });
+    vi.mocked(findMirroredCustomer).mockResolvedValue({
+      accountNumber: "KH-090123",
+      others: [],
+      isCompany: false,
+    });
     vi.spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(token())
       .mockResolvedValueOnce(json({ data: [] }))
@@ -245,7 +336,11 @@ describe("SaleOrder Contact resolution with the mirror", () => {
   function mockMisa(...responses: Response[]) {
     mockOrder(company);
     vi.mocked(isMirrorReady).mockResolvedValue(true);
-    vi.mocked(findMirroredCustomer).mockResolvedValue({ misaId: "9001", accountNumber: "KH00001" });
+    vi.mocked(findMirroredCustomer).mockResolvedValue({
+      accountNumber: "KH00001",
+      others: [],
+      isCompany: true,
+    });
     const fetchMock = vi.spyOn(globalThis, "fetch");
     for (const response of [
       json({ data: [] }), // SaleOrders/code
@@ -264,11 +359,11 @@ describe("SaleOrder Contact resolution with the mirror", () => {
 
   it("attaches the company's own Contact with that phone and writes no Contact", async () => {
     const fetchMock = mockMisa(contact("LH00012", "KH00001"));
-    vi.mocked(findMirroredContact).mockResolvedValue({ contactCode: "LH00012" });
+    vi.mocked(findMirroredContacts).mockResolvedValue(["LH00012"]);
 
     await syncMisaOrder(bindings, 7);
 
-    expect(findMirroredContact).toHaveBeenCalledWith(expect.anything(), {
+    expect(findMirroredContacts).toHaveBeenCalledWith(expect.anything(), {
       accountCode: "KH00001",
       phone: "090-123",
       email: null,
@@ -277,9 +372,36 @@ describe("SaleOrder Contact resolution with the mirror", () => {
     expect(contactWrites(fetchMock)).toEqual([]);
   });
 
+  it("uses the company's last changed live Contact and tells staff about the others", async () => {
+    const fetchMock = mockMisa(
+      json({
+        data: [
+          { contact_code: "LH00012", account_code: "KH00001" },
+          { contact_code: "LH00013", account_code: "KH00001" },
+        ],
+      }),
+    );
+    // LH00014 changed last but MISA no longer has it.
+    vi.mocked(findMirroredContacts).mockResolvedValue(["LH00014", "LH00013", "LH00012"]);
+
+    await syncMisaOrder(bindings, 7);
+
+    expect(markMirroredContactRemoved).toHaveBeenCalledWith(expect.anything(), "LH00014");
+    expect(contactWrites(fetchMock)).toEqual([]);
+    expect(saleOrder(fetchMock).contact_name).toBe("LH00013");
+    expect(saleOrder(fetchMock).description).toContain(
+      [
+        "CANH BAO TRUNG CONTACT",
+        "SDT/email nguoi dat (090123) dang co 2 Contact tren MISA.",
+        "Da gan Contact cap nhat gan nhat: LH00013",
+        "Contact khac: LH00012",
+      ].join("\n"),
+    );
+  });
+
   it("does not rewrite the shop's Contact when it already belongs to the company", async () => {
     const fetchMock = mockMisa(contact("LH-090123", "KH00001"));
-    vi.mocked(findMirroredContact).mockResolvedValue(null);
+    vi.mocked(findMirroredContacts).mockResolvedValue([]);
 
     await syncMisaOrder(bindings, 7);
 
@@ -302,7 +424,7 @@ describe("SaleOrder Contact resolution with the mirror", () => {
       json({ data: { id: 13 } }), // POST Contacts
       contact("LH-090123-2", "KH00001"), // read back
     );
-    vi.mocked(findMirroredContact).mockResolvedValue(null);
+    vi.mocked(findMirroredContacts).mockResolvedValue([]);
 
     await syncMisaOrder(bindings, 7);
 
@@ -318,7 +440,7 @@ describe("SaleOrder Contact resolution with the mirror", () => {
 
   it("reuses the separate Contact on the company's next order", async () => {
     const fetchMock = mockMisa(contact("LH-090123", "KH-OTHER"), contact("LH-090123-1", "KH00001"));
-    vi.mocked(findMirroredContact).mockResolvedValue(null);
+    vi.mocked(findMirroredContacts).mockResolvedValue([]);
 
     await syncMisaOrder(bindings, 7);
 
@@ -333,7 +455,7 @@ describe("SaleOrder Contact resolution with the mirror", () => {
       json({ data: { id: 12 } }), // POST Contacts
       json({ data: [{ id: 12, contact_code: "LH-090123", account_code: "KH00001" }] }), // read back
     );
-    vi.mocked(findMirroredContact).mockResolvedValue({ contactCode: "LH00012" });
+    vi.mocked(findMirroredContacts).mockResolvedValue(["LH00012"]);
 
     await syncMisaOrder(bindings, 7);
 
@@ -344,7 +466,7 @@ describe("SaleOrder Contact resolution with the mirror", () => {
 
   it("looks up the product code of the configured cost percent", async () => {
     const fetchMock = mockMisa(contact("LH-090123", "KH00001"));
-    vi.mocked(findMirroredContact).mockResolvedValue(null);
+    vi.mocked(findMirroredContacts).mockResolvedValue([]);
 
     // 10.000 đ gives KYNC10_PT at the default 70% and KYNC0_PT at 40%.
     await expect(
@@ -355,7 +477,7 @@ describe("SaleOrder Contact resolution with the mirror", () => {
 
   it("looks up and creates the order under its suffixed number outside production", async () => {
     const fetchMock = mockMisa(contact("LH-090123", "KH00001"));
-    vi.mocked(findMirroredContact).mockResolvedValue(null);
+    vi.mocked(findMirroredContacts).mockResolvedValue([]);
 
     await expect(
       syncMisaOrder(Object.assign({}, bindings, { MISA_ORDER_SUFFIX: "_Local" }), 7),

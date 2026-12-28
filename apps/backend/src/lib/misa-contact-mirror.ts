@@ -82,18 +82,19 @@ export async function markMirroredContactRemoved(bindings: AppBindings, contactC
 }
 
 /**
- * Finds the live Contact of one Customer by phone, then by email. A person known under another
- * Customer is not a match: that Contact belongs to the other company.
+ * Codes of one Customer's live Contacts with this phone, or with this email when none has the phone;
+ * the one MISA changed last comes first. A person known under another Customer is not a match: that
+ * Contact belongs to the other company.
  */
-export async function findMirroredContact(
+export async function findMirroredContacts(
   bindings: AppBindings,
   lookup: { accountCode: string; phone: string; email?: string | null },
-): Promise<{ contactCode: string } | null> {
+): Promise<string[]> {
   const phone = mirrorPhoneKey(lookup.phone);
   const email = lookup.email?.trim().toLowerCase() ?? "";
-  if (!lookup.accountCode || (!phone && !email)) return null;
-  const [row] = await getDb(bindings)
-    .select({ contactCode: misaContacts.contactCode })
+  if (!lookup.accountCode || (!phone && !email)) return [];
+  const rows = await getDb(bindings)
+    .select({ contactCode: misaContacts.contactCode, phone: misaContacts.phone })
     .from(misaContacts)
     .where(
       and(
@@ -105,7 +106,7 @@ export async function findMirroredContact(
         ),
       ),
     )
-    .orderBy(sql`${misaContacts.phone} = ${phone} desc`, misaContacts.contactCode)
-    .limit(1);
-  return row ?? null;
+    .orderBy(sql`${misaContacts.misaModifiedAt} desc nulls last`, misaContacts.contactCode);
+  const byPhone = phone ? rows.filter((row) => row.phone === phone) : [];
+  return (byPhone.length > 0 ? byPhone : rows).map((row) => row.contactCode);
 }

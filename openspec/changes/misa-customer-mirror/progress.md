@@ -81,3 +81,11 @@ The MISA webhook route, its tests and `fetchMisaCustomersByIds` are deleted. Thi
 - Order flow, company orders only: find the Contact with the shopper's phone, then email, inside the same Customer. A Contact of another company is never used or changed: when `LH-<phone>` belongs to one, this company gets its own `LH-<phone>-1`, `-2`… (user decision; the web no longer sends `PUT /Contacts`). The match is confirmed in MISA by code (one call), since MISA never reports deletions.
 - Fixed: MISA returns the company's name in `account_name` and its code in `account_code`. The code compared the name with the code, so every repeat company order sent a needless `PUT /Contacts`.
 - The sync command is bundled as `dist/backend/misa-customers.js`, so it also runs inside the production image (checked in a locally built image).
+
+## Several matches: last changed wins (2026-12-28, user decision)
+
+- When several individuals share a phone (or several Customers a tax code), the order uses the one with the newest MISA `modified_date` and creates nothing: the user reports that creating another one fails in MISA. The same applies to several Contacts inside one company. This supersedes "matches only this shop's `KH-<phone>`" above.
+- The SaleOrder description names the record used and up to five others.
+- If the chosen Customer was deleted in MISA, the next match is tried before a new one is created.
+- An order without a tax code whose phone belongs only to companies is attached to the company changed last, with its own notice (user decision). Individuals always win over companies. No Contact is attached to such an order.
+- Unchanged: a Contact of another company is never used.

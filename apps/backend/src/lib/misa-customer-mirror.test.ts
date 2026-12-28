@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 
 vi.mock("../db/client", () => ({ getDb: vi.fn() }));
 
+import { PgDialect } from "drizzle-orm/pg-core";
 import { getDb } from "../db/client";
 import {
   findMirroredCustomer,
@@ -70,33 +71,60 @@ describe("mirrorPhoneKey", () => {
 });
 
 describe("findMirroredCustomer", () => {
-  const found = (...accountNumbers: string[]) => {
+  const row = (accountNumber: string, isPersonal = true) => ({ accountNumber, isPersonal });
+  const found = (...rows: Array<ReturnType<typeof row>>) => {
     const query = {
       from: vi.fn().mockReturnThis(),
       where: vi.fn().mockReturnThis(),
-      orderBy: vi.fn().mockReturnThis(),
-      limit: vi
-        .fn()
-        .mockResolvedValue(
-          accountNumbers.map((accountNumber, i) => ({ misaId: String(i), accountNumber })),
-        ),
+      orderBy: vi.fn().mockResolvedValue(rows),
     };
     vi.mocked(getDb).mockReturnValue({ select: () => query } as never);
+    return query;
   };
   const byPhone = () => findMirroredCustomer({} as never, { phone: "0901234567" });
 
   it("returns the only individual with the phone, whatever its MISA code", async () => {
-    found("KH00123");
-    await expect(byPhone()).resolves.toMatchObject({ accountNumber: "KH00123" });
+    found(row("KH00123"));
+    await expect(byPhone()).resolves.toEqual({
+      accountNumber: "KH00123",
+      others: [],
+      isCompany: false,
+    });
   });
 
-  it("attaches nobody when several individuals share the phone", async () => {
-    found("KH00123", "KH00124");
+  it("uses the last changed of several individuals and reports the others", async () => {
+    const query = found(row("KH00124"), row("KH-0901234567"), row("KH00123"));
+    await expect(byPhone()).resolves.toEqual({
+      accountNumber: "KH00124",
+      others: ["KH-0901234567", "KH00123"],
+      isCompany: false,
+    });
+    const [order] = query.orderBy.mock.calls[0]!;
+    expect(new PgDialect().sqlToQuery(order).sql).toBe(
+      '"misa_customers"."misa_modified_at" desc nulls last',
+    );
+  });
+
+  it("prefers an individual over a company that changed later", async () => {
+    found(row("KH-CONGTY", false), row("KH00123"));
+    await expect(byPhone()).resolves.toEqual({
+      accountNumber: "KH00123",
+      others: [],
+      isCompany: false,
+    });
+  });
+
+  it("uses the last changed company when only companies have the phone", async () => {
+    found(row("KH00002", false), row("KH00001", false));
+    await expect(byPhone()).resolves.toEqual({
+      accountNumber: "KH00002",
+      others: ["KH00001"],
+      isCompany: true,
+    });
+  });
+
+  it("returns nobody when no Customer has the phone", async () => {
+    found();
     await expect(byPhone()).resolves.toBeNull();
-  });
-
-  it("prefers the Customer this shop created for a shared phone", async () => {
-    found("KH-0901234567", "KH00124");
-    await expect(byPhone()).resolves.toMatchObject({ accountNumber: "KH-0901234567" });
   });
 });
