@@ -1,4 +1,5 @@
 import { fetchWithRetry } from "./http-retry";
+import { sanitizeLogText } from "./log-sanitize";
 
 /** The same problem is sent once per window; repeats are counted and reported when the window ends. */
 export const ALERT_REPEAT_WINDOW_MS = 15 * 60 * 1000;
@@ -55,12 +56,9 @@ function getConfig() {
   return token && chatId ? { token, chatId } : null;
 }
 
-/** Drops SQL parameters (they hold customer data) and masks emails and phone-like numbers. */
+/** {@link sanitizeLogText}, cut to what a chat message can hold. */
 export function sanitizeAlertText(text: string) {
-  const safe = text
-    .replace(/\s*\bparams:[\s\S]*$/, "")
-    .replace(/[^\s@"'<>]+@[^\s@"'<>]+/g, "[email]")
-    .replace(/\+?\d(?:[ .-]?\d){8,}/g, "[number]");
+  const safe = sanitizeLogText(text);
   return safe.length > TEXT_LIMIT ? `${safe.slice(0, TEXT_LIMIT)}…` : safe;
 }
 

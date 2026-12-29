@@ -28,7 +28,7 @@ import {
   buildCatalogVariantMediaKey,
 } from "../../lib/storage-keys";
 import type { AppEnv } from "../../lib/env";
-import { jsonError, parseJson, parseParams } from "../../lib/validation";
+import { jsonError, parseJson, parseParams, UserFacingError } from "../../lib/validation";
 import { persistCustomizationTranslations } from "../../lib/customization-translation";
 import {
   ensureCustomizationCategory,
@@ -572,7 +572,7 @@ export const productCommandRoute = new Hono<AppEnv>()
           );
 
           if (!optionValueId) {
-            throw new Error(
+            throw new UserFacingError(
               `Variant ${localizedInputValue(variant.title)} references an unknown option value: ${selection.optionTitle} / ${selection.value}`,
             );
           }
@@ -581,13 +581,13 @@ export const productCommandRoute = new Hono<AppEnv>()
         }
 
         if (optionValueIds.length !== normalizedInput.options.length) {
-          throw new Error(
+          throw new UserFacingError(
             `Variant ${localizedInputValue(variant.title)} must include exactly one value for every option`,
           );
         }
         const combinationKey = [...optionValueIds].sort((left, right) => left - right).join(":");
         if (seenOptionCombinations.has(combinationKey)) {
-          throw new Error("Variant option combinations must be unique");
+          throw new UserFacingError("Variant option combinations must be unique");
         }
         seenOptionCombinations.add(combinationKey);
 
@@ -709,7 +709,7 @@ export const productCommandRoute = new Hono<AppEnv>()
 
         const publishError = validatePublishable(publishCandidate);
         if (publishError) {
-          throw new Error(publishError);
+          throw new UserFacingError(publishError);
         }
 
         await db
@@ -738,7 +738,8 @@ export const productCommandRoute = new Hono<AppEnv>()
             });
         });
       }
-      return jsonError(c, 500, error instanceof Error ? error.message : "Unable to create product");
+      if (error instanceof UserFacingError) return jsonError(c, 422, error.message);
+      throw error;
     }
   })
   .patch("/:id", async (c) => {

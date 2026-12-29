@@ -2,6 +2,15 @@
 
 ## Current Session
 
+- 2026-12-29: **Backend logs can be traced.**
+  - Every line logged while serving a request carries its `reqId` (`lib/request-context.ts`, pino `mixin`); each scheduled task run gets `cron-<task>-<uuid>`. Startup and shutdown lines have none.
+  - MISA mirror/sync failures now log the reason and Postgres code (`describeMirrorError`). MISA `console.*` calls in `misa.ts` moved to `logger.warn`, so they reach the log file.
+  - Error text is masked for phones and emails and SQL parameters are dropped, including `err.params` and the message pino derives from an error (`lib/log-sanitize.ts`).
+  - Verified: backend tests 725/725, `check`, `build`, `./init.sh`; built server smoke-tested with `LOG_DIR`. Not tested against real MISA; not deployed.
+  - Request lines (`lib/request-log.ts`) keep only tracing headers (client IP stays), strip the referer's query, and drop successful health checks and preflights unless `LOG_LEVEL=debug`. Replayed on the copied logs: 15% fewer lines, 39% smaller. Backend tests 728/728, `check`, `./init.sh`.
+  - Open: other `console.*` calls (media upload, storage cleanup) still skip the log file.
+  - 500 responses no longer carry the error message: `app.onError` and the product create, variant, media and customization routes answer `Internal Server Error` and log the reason. Messages written for the admin (variant combinations, publish readiness, expired operation lease) are now 422 (`UserFacingError`). Bootstrap no longer returns `error`. Backend tests 726/726, `check`, `./init.sh`; admin UI not clicked through.
+
 - 2026-12-27: **Checked the dependency upgrade (Hono 5) and fixed what it exposed.**
   - Hono 5.0.4 -> 5.0.6 in backend and admin; `body-parser` 2.4.0 and `qs` 6.17.2 in the lockfile. No code uses an API that Hono 5 removed. `c.req.json()` is now `unknown`; `routes/admin/brand-assets.ts` types its bodies.
   - List totals: `count(*)` reached the API as a string (Postgres bigint). All six list queries now map it to a number; `routes/list-totals.test.ts` covers three routes with a real Drizzle instance.

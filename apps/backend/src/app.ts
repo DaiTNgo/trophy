@@ -15,17 +15,22 @@ import { webhooksRoute } from "./routes/webhooks";
 import { logger } from "./lib/logger";
 import { logger as honoPino } from "hono-pino";
 import { requestId } from "hono/request-id";
+import { requestContext } from "./lib/request-context";
+import { requestLogBindings, requestLogLevel } from "./lib/request-log";
 
 const app = new Hono<AppEnv>();
 
 // Sets c.var.requestId and the X-Request-Id response header; hono-pino adds it as reqId.
 app.use("*", requestId());
+// Lets every line logged while serving the request carry the same reqId.
+app.use("*", (c, next) => requestContext.run(c.get("requestId"), next));
 
 app.use(
   "*",
   honoPino({
     pino: logger,
-  })
+    http: { onReqBindings: requestLogBindings, onResLevel: requestLogLevel },
+  }),
 );
 
 app.use("*", async (c, next) => {
@@ -77,7 +82,7 @@ app.onError((err, c) => {
     ? "*"
     : allowedOrigins.includes(requestOrigin ?? "")
       ? requestOrigin
-      : allowedOrigins[0] ?? "*";
+      : (allowedOrigins[0] ?? "*");
 
   const headers: Record<string, string> = {
     "Access-Control-Allow-Origin": origin ?? "*",
@@ -92,7 +97,8 @@ app.onError((err, c) => {
 
   return c.json(
     {
-      error: err.message || "Internal Server Error",
+      // The reason stays in the log: database messages quote the SQL and its values.
+      error: "Internal Server Error",
     },
     500,
     headers,

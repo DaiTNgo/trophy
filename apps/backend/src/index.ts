@@ -1,7 +1,9 @@
+import { randomUUID } from "node:crypto";
 import { serve } from "@hono/node-server";
 import { logger } from "./lib/logger";
 import { flushAlerts } from "./lib/telegram-alert";
 import { app } from "./app";
+import { requestContext } from "./lib/request-context";
 import { PUBLIC_ASSET_CORS_POLICY, createCorsMiddleware } from "./lib/cors";
 import { processStorageCleanupJobs } from "./lib/storage-cleanup-outbox";
 import { processMisaCustomerSync } from "./lib/misa-customer-sync";
@@ -33,8 +35,11 @@ const runScheduledTasks = async () => {
   };
   await Promise.all(
     Object.entries(tasks).map(([task, run]) =>
-      run(env).catch((err: unknown) =>
-        logger.error({ event: "cron.task.failed", task, err }, "[cron] task failed"),
+      // One id per task run, so its lines can be told apart from the other tasks'.
+      requestContext.run(`cron-${task}-${randomUUID()}`, () =>
+        run(env).catch((err: unknown) =>
+          logger.error({ event: "cron.task.failed", task, err }, "[cron] task failed"),
+        ),
       ),
     ),
   );

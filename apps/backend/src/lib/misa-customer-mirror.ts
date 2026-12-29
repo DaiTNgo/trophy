@@ -2,6 +2,7 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import { getDb } from "../db/client";
 import { misaCustomerSyncState, misaCustomers } from "../db/schema";
 import type { AppBindings } from "./env";
+import { sanitizeLogText } from "./log-sanitize";
 import { normalizePhoneForLookup, normalizeVietnamTaxId } from "./order-utils";
 
 /** A MISA Customer as the mirror stores it. */
@@ -196,9 +197,20 @@ export async function findMirroredCustomer(
   };
 }
 
-/** What is safe to log about a mirror failure: Drizzle messages embed query parameters (phone, email). */
+/** What is safe to log about a mirror failure: the reason, without customer data. */
 export function describeMirrorError(error: unknown) {
   if (!(error instanceof Error)) return { errorName: "UnknownError" };
+  const cause = error.cause instanceof Error ? error.cause : null;
   const status = (error as { status?: unknown }).status;
-  return { errorName: error.name, ...(typeof status === "number" ? { status } : {}) };
+  const code = ((cause ?? error) as { code?: unknown }).code;
+  // Drizzle's own message is the SQL and its parameters; the database's reason is in `cause`.
+  const reasons = error.message.startsWith("Failed query")
+    ? [cause?.message]
+    : [error.message, cause?.message];
+  return {
+    errorName: error.name,
+    ...(typeof status === "number" ? { status } : {}),
+    ...(typeof code === "string" ? { code } : {}),
+    message: sanitizeLogText(reasons.filter(Boolean).join(": ")),
+  };
 }

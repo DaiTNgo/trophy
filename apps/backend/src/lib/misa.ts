@@ -20,6 +20,7 @@ import {
   upsertMirroredCustomers,
   type MirroredCustomer,
 } from "./misa-customer-mirror";
+import { logger } from "./logger";
 import { toOrderReference } from "./payment-reference";
 import { fetchWithRetry } from "./http-retry";
 import { rateLimitedFetch, misaRateGroup } from "./misa-rate-limit";
@@ -353,7 +354,8 @@ async function misaFetch(
       if (error.status === 401 && !forceRefreshToken) {
         return misaFetch(bindings, resource, init, true, maxRateLimitWaitMs);
       }
-      console.error("MISA request rejected", {
+      logger.warn({
+        event: "misa.request.rejected",
         method: error.method,
         resource: error.resource,
         status: error.status,
@@ -497,7 +499,7 @@ async function mirrorSafely<T>(action: () => Promise<T>, fallback: T): Promise<T
   try {
     return await action();
   } catch (error) {
-    console.error("MISA customer mirror unavailable", describeMirrorError(error));
+    logger.warn(describeMirrorError(error), "MISA customer mirror unavailable");
     return fallback;
   }
 }
@@ -514,7 +516,7 @@ async function mirrorCreatedCustomer(bindings: AppBindings, accountNumber: strin
       .filter((item): item is MirroredCustomer => item !== null);
     await upsertMirroredCustomers(bindings, mirrored);
   } catch (error) {
-    console.error("MISA customer mirror update failed", describeMirrorError(error));
+    logger.warn(describeMirrorError(error), "MISA customer mirror update failed");
   }
 }
 
@@ -1450,7 +1452,8 @@ export async function syncMisaOrder(
           false,
         ));
   } catch (error) {
-    console.error("MISA SaleOrder synchronization failed", {
+    logger.warn({
+      event: "misa.sale_order.create_failed",
       orderId,
       orderNumber: originalNumber,
       productCodes: resolveMisaOrderLines(source, readProductCodeRule(bindings)).map(

@@ -302,7 +302,7 @@ export const productAtomicVariantCreateRoute = new Hono<AppEnv>().post(
             });
           });
       }
-      return jsonError(c, 500, error instanceof Error ? error.message : "Unable to create variant");
+      throw error;
     }
 
     return c.json({ item: await readProduct(c, db, product.id) }, 201);
