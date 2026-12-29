@@ -32,7 +32,7 @@ import {
   parseVariantSnapshot,
   parseVatDetails,
 } from "./order-utils";
-import { misaProductCode, readCostPercent } from "./misa-product-code";
+import { misaProductCode, readProductCodeRule, type ProductCodeRule } from "./misa-product-code";
 
 const DEFAULT_MISA_API_BASE_URL = "https://developer.misa.vn/apis/amiscrm/v1";
 
@@ -920,7 +920,7 @@ function parseQuotedVatLines(quoteSnapshotJson: string | null): QuotedVatLine[] 
 }
 
 /** The order's lines with the checkout VAT and the MISA product code each one is sold under. */
-function resolveMisaOrderLines(source: MisaOrderSource, costPercent?: number) {
+function resolveMisaOrderLines(source: MisaOrderSource, codeRule?: ProductCodeRule) {
   const vatLines = parseQuotedVatLines(source.order.quoteSnapshotJson);
   // Items are inserted in quote-line order, so the item ids line up with the snapshot lines.
   const items = [...source.items].sort((a, b) => a.id - b.id);
@@ -943,16 +943,16 @@ function resolveMisaOrderLines(source: MisaOrderSource, costPercent?: number) {
       item,
       variant,
       vat,
-      productCode: misaProductCode(item.unitPriceAmount, vat?.vatRate ?? null, costPercent),
+      productCode: misaProductCode(item.unitPriceAmount, vat?.vatRate ?? null, codeRule),
     };
   });
 }
 
 /** MISA must already have every product code of the order: Trophy never creates products there. */
 async function assertMisaProductsExist(bindings: AppBindings, source: MisaOrderSource) {
-  const costPercent = readCostPercent(bindings.MISA_PRODUCT_COST_PERCENT);
+  const codeRule = readProductCodeRule(bindings);
   const codes = [
-    ...new Set(resolveMisaOrderLines(source, costPercent).map((line) => line.productCode)),
+    ...new Set(resolveMisaOrderLines(source, codeRule).map((line) => line.productCode)),
   ];
   const found = new Set(
     (await findMisaProductsByCodes(bindings, codes)).map((product) => product.product_code),
@@ -973,7 +973,7 @@ export function buildMisaSaleOrderPayload(
   customerIssue: MisaCustomerIssue | null = null,
   hasDuplicateContactEmail = false,
   adminAppOrigin?: string,
-  costPercent?: number,
+  codeRule?: ProductCodeRule,
   notices: MisaMatchNotices = {},
 ): MisaSaleOrderPayload {
   const billingAddress = parseOrderAddress(source.order.primaryAddressJson);
@@ -989,7 +989,7 @@ export function buildMisaSaleOrderPayload(
     adminAppOrigin,
     notices,
   );
-  const mappings = resolveMisaOrderLines(source, costPercent).map(
+  const mappings = resolveMisaOrderLines(source, codeRule).map(
     ({ item, variant, vat, productCode }) => {
       const productTitle = parseProductSnapshot(item.productSnapshotJson)?.title;
       return {
@@ -1233,7 +1233,7 @@ async function createMisaSaleOrder(
     customerIssue,
     hasDuplicateContactEmail,
     bindings.ADMIN_APP_ORIGIN,
-    readCostPercent(bindings.MISA_PRODUCT_COST_PERCENT),
+    readProductCodeRule(bindings),
     notices,
   );
 
@@ -1453,10 +1453,9 @@ export async function syncMisaOrder(
     console.error("MISA SaleOrder synchronization failed", {
       orderId,
       orderNumber: originalNumber,
-      productCodes: resolveMisaOrderLines(
-        source,
-        readCostPercent(bindings.MISA_PRODUCT_COST_PERCENT),
-      ).map((line) => line.productCode),
+      productCodes: resolveMisaOrderLines(source, readProductCodeRule(bindings)).map(
+        (line) => line.productCode,
+      ),
       message: error instanceof Error ? error.message : "Unknown error",
     });
     if (!isDuplicateSaleOrderError(error)) throw error;

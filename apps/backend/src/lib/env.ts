@@ -17,6 +17,8 @@ export type AppBindings = {
   MISA_ORDER_SUFFIX?: string;
   /** Whole percent of the VAT-included unit price used for the MISA product code (default 70). */
   MISA_PRODUCT_COST_PERCENT?: string;
+  MISA_PRODUCT_CODE_MIN?: string;
+  MISA_PRODUCT_CODE_MAX?: string;
   JETPAY_AUTH_URL?: string;
   JETPAY_BANKHUB_URL?: string;
   JETPAY_CLIENT_ID?: string;
@@ -49,6 +51,8 @@ export function getAppBindings(base: Partial<AppBindings> = {}): AppBindings {
     MISA_ORDER_SUFFIX: base.MISA_ORDER_SUFFIX || process.env.MISA_ORDER_SUFFIX,
     MISA_PRODUCT_COST_PERCENT:
       base.MISA_PRODUCT_COST_PERCENT || process.env.MISA_PRODUCT_COST_PERCENT,
+    MISA_PRODUCT_CODE_MIN: base.MISA_PRODUCT_CODE_MIN || process.env.MISA_PRODUCT_CODE_MIN,
+    MISA_PRODUCT_CODE_MAX: base.MISA_PRODUCT_CODE_MAX || process.env.MISA_PRODUCT_CODE_MAX,
     JETPAY_AUTH_URL: base.JETPAY_AUTH_URL || process.env.JETPAY_AUTH_URL,
     JETPAY_BANKHUB_URL: base.JETPAY_BANKHUB_URL || process.env.JETPAY_BANKHUB_URL,
     JETPAY_CLIENT_ID: base.JETPAY_CLIENT_ID || process.env.JETPAY_CLIENT_ID,

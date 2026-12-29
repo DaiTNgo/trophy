@@ -137,7 +137,7 @@ A product that already exists in MISA, where it is created and managed. Trophy o
 _Avoid_: variant MISA link, MISA product sync
 
 **MISA Product Code of an order line**:
-The code derived from what the shopper paid: 70% (`MISA_PRODUCT_COST_PERCENT`) of the unit price including VAT, in thousand đồng, rounded half up to a step of 10, written `KYNC<number>_PT`. 365 gives `KYNC370_PT`, 364 gives `KYNC360_PT`. If MISA has no such code, the order is kept in Trophy and its MISA synchronization fails naming the missing code, until an operator creates it in MISA.
+The code derived from what the shopper paid: 70% (`MISA_PRODUCT_COST_PERCENT`) of the unit price including VAT, in thousand đồng, rounded half up to a step of 10 and kept within `MISA_PRODUCT_CODE_MIN`-`MISA_PRODUCT_CODE_MAX` (100-5000), written `KYNC<number>_PT`. 365 gives `KYNC370_PT`, 364 gives `KYNC360_PT`. If MISA has no such code, the order is kept in Trophy and its MISA synchronization fails naming the missing code, until an operator creates it in MISA.
 _Avoid_: variant ID as product code, SKU as product code, nearest existing code
 
 **Variant Management Action**:

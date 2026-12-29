@@ -31,7 +31,7 @@ const bindings = { MISA_CLIENT_ID: "id", MISA_CLIENT_SECRET: "secret" } as never
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
 const token = () => json({ data: "token" });
 
-function mockOrder(vatDetailsJson: string | null) {
+function mockOrder(vatDetailsJson: string | null, unitPriceAmount = 10000) {
   const order = {
     id: 7,
     orderNumber: "123",
@@ -57,7 +57,7 @@ function mockOrder(vatDetailsJson: string | null) {
         {
           id: 1,
           quantity: 1,
-          unitPriceAmount: 10000,
+          unitPriceAmount,
           lineSubtotalAmount: 10000,
           variantSnapshotJson: JSON.stringify({ id: 42, title: "Gold" }),
         },
@@ -104,7 +104,7 @@ describe("SaleOrder Customer resolution with the mirror", () => {
       .mockResolvedValueOnce(json({ data: [] })) // SaleOrders/code lookup
       .mockResolvedValueOnce(token())
       .mockResolvedValueOnce(
-        json({ data: [{ product_code: "KYNC10_PT", product_name: "Kỷ niệm chương" }] }),
+        json({ data: [{ product_code: "KYNC100_PT", product_name: "Kỷ niệm chương" }] }),
       )
       .mockResolvedValueOnce(token())
       .mockResolvedValueOnce(
@@ -143,7 +143,7 @@ describe("SaleOrder Customer resolution with the mirror", () => {
       .mockResolvedValueOnce(json({ data: [] }))
       .mockResolvedValueOnce(token())
       .mockResolvedValueOnce(
-        json({ data: [{ product_code: "KYNC10_PT", product_name: "Kỷ niệm chương" }] }),
+        json({ data: [{ product_code: "KYNC100_PT", product_name: "Kỷ niệm chương" }] }),
       )
       .mockResolvedValueOnce(token())
       .mockResolvedValueOnce(json({ data: { id: 556 } }));
@@ -159,7 +159,7 @@ describe("SaleOrder Customer resolution with the mirror", () => {
     const fetchMock = vi.spyOn(globalThis, "fetch");
     for (const response of [
       json({ data: [] }), // SaleOrders/code
-      json({ data: [{ product_code: "KYNC10_PT", product_name: "Kỷ niệm chương" }] }),
+      json({ data: [{ product_code: "KYNC100_PT", product_name: "Kỷ niệm chương" }] }),
       ...responses,
     ])
       fetchMock.mockResolvedValueOnce(token()).mockResolvedValueOnce(response);
@@ -245,7 +245,7 @@ describe("SaleOrder Customer resolution with the mirror", () => {
       .mockResolvedValueOnce(json({ data: [] }))
       .mockResolvedValueOnce(token())
       .mockResolvedValueOnce(
-        json({ data: [{ product_code: "KYNC10_PT", product_name: "Kỷ niệm chương" }] }),
+        json({ data: [{ product_code: "KYNC100_PT", product_name: "Kỷ niệm chương" }] }),
       )
       .mockResolvedValueOnce(token())
       .mockResolvedValueOnce(
@@ -269,7 +269,7 @@ describe("SaleOrder Customer resolution with the mirror", () => {
       .mockResolvedValueOnce(json({ data: [] }))
       .mockResolvedValueOnce(token())
       .mockResolvedValueOnce(
-        json({ data: [{ product_code: "KYNC10_PT", product_name: "Kỷ niệm chương" }] }),
+        json({ data: [{ product_code: "KYNC100_PT", product_name: "Kỷ niệm chương" }] }),
       )
       .mockResolvedValueOnce(token())
       .mockResolvedValueOnce(
@@ -294,7 +294,7 @@ describe("SaleOrder Customer resolution with the mirror", () => {
       .mockResolvedValueOnce(json({ data: [] }))
       .mockResolvedValueOnce(token())
       .mockResolvedValueOnce(
-        json({ data: [{ product_code: "KYNC10_PT", product_name: "Kỷ niệm chương" }] }),
+        json({ data: [{ product_code: "KYNC100_PT", product_name: "Kỷ niệm chương" }] }),
       )
       .mockResolvedValueOnce(token())
       .mockResolvedValueOnce(
@@ -316,7 +316,7 @@ describe("SaleOrder Customer resolution with the mirror", () => {
       .mockResolvedValueOnce(token())
       .mockResolvedValueOnce(json({ data: [] })); // Products/code lookup
 
-    await expect(syncMisaOrder(bindings, 7)).rejects.toThrow("MISA chưa có mã hàng hóa KYNC10_PT");
+    await expect(syncMisaOrder(bindings, 7)).rejects.toThrow("MISA chưa có mã hàng hóa KYNC100_PT");
 
     expect(requested(fetchMock).filter((call) => !call.endsWith("/Account"))).toEqual([
       "GET /apis/amiscrm/v1/SaleOrders/code",
@@ -346,7 +346,7 @@ describe("SaleOrder Contact resolution with the mirror", () => {
     const fetchMock = vi.spyOn(globalThis, "fetch");
     for (const response of [
       json({ data: [] }), // SaleOrders/code
-      json({ data: [{ product_code: "KYNC10_PT", product_name: "Kỷ niệm chương" }] }),
+      json({ data: [{ product_code: "KYNC100_PT", product_name: "Kỷ niệm chương" }] }),
       ...responses,
       json({ data: { id: 555 } }), // SaleOrders
     ]) {
@@ -469,11 +469,12 @@ describe("SaleOrder Contact resolution with the mirror", () => {
   it("looks up the product code of the configured cost percent", async () => {
     const fetchMock = mockMisa(contact("LH-090123", "KH00001"));
     vi.mocked(findMirroredContacts).mockResolvedValue([]);
+    mockOrder(company, 1_000_000);
 
-    // 10.000 đ gives KYNC10_PT at the default 70% and KYNC0_PT at 40%.
+    // 1.000.000 đ gives KYNC700_PT at the default 70% and KYNC400_PT at 40%.
     await expect(
       syncMisaOrder(Object.assign({}, bindings, { MISA_PRODUCT_COST_PERCENT: "40" }), 7),
-    ).rejects.toThrow("KYNC0_PT");
+    ).rejects.toThrow("KYNC400_PT");
     expect(contactWrites(fetchMock)).toEqual([]);
   });
 

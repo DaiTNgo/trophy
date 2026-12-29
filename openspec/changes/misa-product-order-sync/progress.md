@@ -103,3 +103,9 @@
 - `runMisaOrderSync` reports each SaleOrder that is new in MISA (✅), each one staff must check (🟡, with the reason) and every failed attempt (⚠️, with the attempt number and next retry time). An order already linked to the same SaleOrder is not reported again.
 - Phones and emails are masked before the warning is logged or sent. Order notices have their own limit (60 per 15 minutes), apart from errors (20).
 - Verified: backend tests 703/703, type check, build. No real Telegram message was sent. `pnpm dev` does not load `apps/backend/.env`, so local orders send nothing (user decision).
+
+## Codes kept within 100-5000 (2026-12-29, user decision)
+
+- A cost below 100 uses `KYNC100_PT`, one above 5000 uses `KYNC5000_PT`. This removes the "no code" case for cheap items.
+- Probed on live MISA the same day: only 100-2000 exist (191 codes). Until 2010-5000 are created there, lines in that range still fail with the missing-code message and are retried.
+- Both limits are settings: `MISA_PRODUCT_CODE_MIN` and `MISA_PRODUCT_CODE_MAX` (GitHub Actions variables in production, multiples of 10). An invalid value fails the order sync with a clear message.

@@ -169,7 +169,7 @@ describe("MISA client", () => {
       .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ data: [] }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
-      .mockResolvedValueOnce(productCodes("KYNC10_PT"))
+      .mockResolvedValueOnce(productCodes("KYNC100_PT"))
       .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ data: [] }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
@@ -385,7 +385,7 @@ describe("MISA client", () => {
       .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ data: [] }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
-      .mockResolvedValueOnce(productCodes("KYNC0_PT"))
+      .mockResolvedValueOnce(productCodes("KYNC100_PT"))
       .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
       .mockResolvedValueOnce(
         new Response(
@@ -429,7 +429,7 @@ describe("MISA client", () => {
       "https://developer.misa.vn/apis/amiscrm/v1/Account",
       "https://developer.misa.vn/apis/amiscrm/v1/SaleOrders/code?code=DPTORD-5",
       "https://developer.misa.vn/apis/amiscrm/v1/Account",
-      "https://developer.misa.vn/apis/amiscrm/v1/Products/code?code=KYNC0_PT",
+      "https://developer.misa.vn/apis/amiscrm/v1/Products/code?code=KYNC100_PT",
       "https://developer.misa.vn/apis/amiscrm/v1/Account",
       "https://developer.misa.vn/apis/amiscrm/v1/Customers/code?code=KH-TAX-0314042508",
       "https://developer.misa.vn/apis/amiscrm/v1/Account",
@@ -535,7 +535,7 @@ describe("MISA client", () => {
       .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ data: [] }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
-      .mockResolvedValueOnce(productCodes("KYNC10_PT"))
+      .mockResolvedValueOnce(productCodes("KYNC100_PT"))
       .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
       .mockResolvedValueOnce(
         new Response(
@@ -592,7 +592,7 @@ describe("MISA client", () => {
       "https://developer.misa.vn/apis/amiscrm/v1/Account",
       "https://developer.misa.vn/apis/amiscrm/v1/SaleOrders/code?code=DPT124",
       "https://developer.misa.vn/apis/amiscrm/v1/Account",
-      "https://developer.misa.vn/apis/amiscrm/v1/Products/code?code=KYNC10_PT",
+      "https://developer.misa.vn/apis/amiscrm/v1/Products/code?code=KYNC100_PT",
       "https://developer.misa.vn/apis/amiscrm/v1/Account",
       "https://developer.misa.vn/apis/amiscrm/v1/Customers/code?code=KH-TAX-0314042508",
       "https://developer.misa.vn/apis/amiscrm/v1/Account",
@@ -666,7 +666,7 @@ describe("MISA client", () => {
       .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ data: [] }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
-      .mockResolvedValueOnce(productCodes("KYNC0_PT"))
+      .mockResolvedValueOnce(productCodes("KYNC100_PT"))
       .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ data: [] }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
@@ -766,7 +766,7 @@ describe("MISA client", () => {
       .mockResolvedValueOnce(token())
       .mockResolvedValueOnce(new Response(JSON.stringify({ data: [] }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
-      .mockResolvedValueOnce(productCodes("KYNC0_PT"))
+      .mockResolvedValueOnce(productCodes("KYNC100_PT"))
       .mockResolvedValueOnce(token())
       .mockResolvedValueOnce(new Response(JSON.stringify({ data: [] }), { status: 200 }))
       .mockResolvedValueOnce(token())
@@ -840,7 +840,7 @@ describe("MISA client", () => {
       .mockResolvedValueOnce(token())
       .mockResolvedValueOnce(new Response(JSON.stringify({ data: [] }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ data: "token" }), { status: 200 }))
-      .mockResolvedValueOnce(productCodes("KYNC0_PT"))
+      .mockResolvedValueOnce(productCodes("KYNC100_PT"))
       .mockResolvedValueOnce(token())
       .mockResolvedValueOnce(new Response(JSON.stringify({ data: [] }), { status: 200 }))
       .mockResolvedValueOnce(token())
@@ -1010,7 +1010,7 @@ describe("MISA client", () => {
       shipping_address: "1 Main, HCM, VN",
       sale_order_product_mappings: [
         {
-          product_code: "KYNC0_PT",
+          product_code: "KYNC100_PT",
           amount: 2,
           shipping_amount: 2,
           price: "5000",
@@ -1101,7 +1101,7 @@ describe("MISA client", () => {
     });
     expect(payload.sale_order_product_mappings).toEqual([
       {
-        product_code: "KYNC80_PT",
+        product_code: "KYNC100_PT",
         amount: 2,
         shipping_amount: 2,
         price: "100000",
@@ -1112,7 +1112,7 @@ describe("MISA client", () => {
         description: "Champion Cup - Gold",
       },
       {
-        product_code: "KYNC70_PT",
+        product_code: "KYNC100_PT",
         amount: 1,
         shipping_amount: 1,
         price: "100000",

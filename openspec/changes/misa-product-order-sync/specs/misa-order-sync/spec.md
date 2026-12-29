@@ -150,7 +150,7 @@ Trophy SHALL permit only a super-admin to manually disconnect, connect, or refre
 
 ### Requirement: Order lines use a price-based MISA product code
 
-Each SaleOrder line SHALL use `KYNC<n>_PT` where n is `MISA_PRODUCT_COST_PERCENT`% (default 70) of the unit price including VAT, in thousand đồng, rounded half up to a step of 10. This replaces the variant ID as `product_code`.
+Each SaleOrder line SHALL use `KYNC<n>_PT` where n is `MISA_PRODUCT_COST_PERCENT`% (default 70) of the unit price including VAT, in thousand đồng, rounded half up to a step of 10 and kept within `MISA_PRODUCT_CODE_MIN` (default 100) and `MISA_PRODUCT_CODE_MAX` (default 5000). This replaces the variant ID as `product_code`.
 
 #### Scenario: Rounding
 
