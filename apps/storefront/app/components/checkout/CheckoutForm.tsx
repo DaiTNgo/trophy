@@ -484,7 +484,7 @@ export function CheckoutForm({
                   contactRequired !== null ||
                   !totals
                 }
-                className="w-full rounded-md bg-action-positive py-8 text-label-md uppercase tracking-widest text-white shadow-xl transition-all hover:bg-action-positive-hover hover:shadow-2xl active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+                className="h-auto min-h-16 w-full whitespace-normal rounded-md bg-action-positive px-4 py-4 text-center text-label-md uppercase leading-snug tracking-wide text-white sm:tracking-widest shadow-xl transition-all hover:bg-action-positive-hover hover:shadow-2xl active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {submitting ? t("submitting") : t("submit")}
               </Button>
